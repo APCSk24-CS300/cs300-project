@@ -1,3 +1,4 @@
+import { compiledDisplay } from './PolicySelectorDisplay.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { declarativeActivityBaseRule, readActivityBinding } from '../repositories/ActivityTrainingPolicyRepository.ts';
@@ -56,7 +57,16 @@ export class ActivityPolicyPublisher {
 			if (head.officeOverride) throw new Function7Error(403, 'FORBIDDEN', 'Explicit Activity assignment is required');
 			const activity = await publicationActivity(db, activityId);
 			const binding = await readActivityBinding(db, { activityId, scoringSemesterId: activity.semester });
-			if (binding) return { state: 'bound' as const, binding: receipt(binding) };
+			if (binding) {
+				// Read-only labels from the exact admitted semester policy. Keep the publication receipt unchanged.
+				const policy = binding.baseRuleKey ? await readDeclarativeWorkflowPolicy(db, binding.semesterId) : null;
+				const exact = policy?.kind === 'resolved' && policy.binding.policyKey === binding.policyKey &&
+				    policy.binding.interpretationRevision === binding.interpretationRevision ? policy : null;
+				const rule = exact && binding.baseRuleKey ? declarativeActivityBaseRule(exact, binding.baseRuleKey) : null;
+				const ruleDisplay = rule && exact ? compiledDisplay(exact.compiled, 'rule', rule.ruleKey) : undefined;
+				return { state: 'bound' as const, binding: receipt(binding),
+				    ...(rule && ruleDisplay ? { criterionCode: rule.sectionKey, ruleDisplay } : {}) };
+			}
 			if (head.status !== 'draft' || activity.hasScoringHistory) return { state: 'closed' as const };
 			if (!activity.semester || !activity.semesterName || !activity.categoryId) return { state: 'save_required' as const };
 			const policy = await designatedPolicy(db, activity.semester);
@@ -74,11 +84,11 @@ export class ActivityPolicyPublisher {
 			const sections = policy.compiled.canonicalPackage.sections.flatMap(({ sectionKey, category }) => {
 				const ruleKeys = rules.filter(rule => rule.sectionKey === sectionKey).map(rule => rule.ruleKey);
 				const label = labels.find(item => item.kind === 'section' && item.key === sectionKey);
-				return ruleKeys.length ? [{ sectionKey, category, ruleKeys, vi: label?.vi, en: label?.en }] : [];
+				return ruleKeys.length ? [{ sectionKey, category, ruleKeys, vi: label?.vi, en: label?.en, categoryDisplay:compiledDisplay(policy.compiled,'category',String(category)) }] : [];
 			});
 			const { semesterId, policyKey, interpretationRevision, packageDigest } = policy.binding;
 			return { state: 'available' as const, semesterId, semesterName: activity.semesterName, activityVersion: head.version,
-				policyKey, interpretationRevision, packageDigest, rules, sections, noBaseModes,
+				policyKey, interpretationRevision, packageDigest, rules, sections, noBaseModes: ["participation_only" as const],
 				suggestedRuleKeys: activity.classificationPolicy === policyKey
 					? rules.filter(rule => rule.sectionKey === activity.sectionKey).map(rule => rule.ruleKey) : [],
 				tuples: [] };
@@ -86,9 +96,7 @@ export class ActivityPolicyPublisher {
 	}
 }
 
-/** Call inside UC18's open write transaction. The callback performs the existing Activity publish transition. */
-export async function publishActivityWithScoring(db: PoolClient, input: ActivityScoringPublication,
-	publishActivity: (db: PoolClient) => Promise<void>) {
+export function validateActivityPublication(input: ActivityScoringPublication): void {
 	const numeric = input.mode === 'required_numeric_base';
 	if (![input.activityId, input.policyKey, input.interpretationRevision, input.publicationRef, input.reason].every(text) ||
 		!Number.isSafeInteger(input.expectedActivityVersion) || input.expectedActivityVersion < 1 ||
@@ -97,6 +105,12 @@ export async function publishActivityWithScoring(db: PoolClient, input: Activity
 		(numeric ? !text(input.ruleKey) : !noBaseModes.includes(input.mode) || input.ruleKey !== undefined)) {
 		throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply a valid Activity scoring selection');
 	}
+}
+
+/** Call inside UC18's open write transaction. The callback performs the existing Activity publish transition. */
+export async function publishActivityWithScoring(db: PoolClient, input: ActivityScoringPublication,
+	publishActivity: (db: PoolClient) => Promise<void>) {
+	validateActivityPublication(input);
 
 	// A savepoint requires an open transaction and keeps callback and binding writes inseparable.
 	await db.query('SAVEPOINT activity_scoring_publication');
@@ -128,6 +142,9 @@ async function publishInTransaction(db: PoolClient, input: ActivityScoringPublic
 			  AND action='training.activity.publish' AND after_values->>'requestFingerprint'=$3`,
 		[input.activityId, input.actor, requestFingerprint]);
 		if (replay.rowCount === 1) return receipt(existing);
+	}
+	if (input.mode === 'outcome_deferred') {
+		throw new Function7Error(422, 'VALIDATION_FAILED', 'Select a Base rule or no participation points');
 	}
 	if (existing || head.status !== 'draft' || activity.hasScoringHistory) {
 		throw new Function7Error(409, 'INVALID_STATE', 'Scoring can only be bound on the first Activity publication');

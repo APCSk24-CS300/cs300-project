@@ -1,6 +1,7 @@
 "use client";
 
-import { policyDisplay } from "@/features/participation-shared/policy-display";
+import { CriterionSelect } from "../participation-shared/CriterionSelect";
+import { criterionOption } from "../participation-shared/criterion-options";
 import { useLocale } from "next-intl";
 import { parseLocale } from "@/i18n/config";
 
@@ -294,8 +295,8 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
             {value:"",label:d.select},{value:"completed",label:d.completed},{value:"mandatory_not_completed",label:d.notCompleted}]} />
         </FormField>}
         {scored && (recognition || nonActivity && !statusSubject && subject.claim!=="revoke") && <>
-          <FormField label={d.policyRule} required hideRequirementBadge><Select value={ruleKey} onChange={event=>setRuleKey(event.target.value)}
-            options={[{value:"",label:d.select},...(review?.policyChoices ?? []).map(choice=>({value:choice.rule.ruleKey,label:policyDisplay(locale,choice.display,"label",choice.label)}))]} /></FormField>
+          <FormField label={d.policyRule} required hideRequirementBadge><CriterionSelect value={ruleKey} onValueChange={setRuleKey}
+            options={[{value:"",label:d.select},...(review?.policyChoices ?? []).map(choice=>criterionOption(locale,choice.rule.ruleKey,choice,choice.label,choice.rule.ruleKey))]} /></FormField>
           {!needsProof && <FormField label={d.reviewedPoints} hideRequirementBadge>
             <TextInput type="number" step={1} value={points} onChange={event=>setPoints(event.target.value)} />
           </FormField>}

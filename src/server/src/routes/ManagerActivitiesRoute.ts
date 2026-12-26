@@ -28,7 +28,7 @@ export function createManagerActivitiesRoute(controller: ManagerActivityControll
 		(req: Request, res: Response) => controller.history(req, res)
 	);
 	router.all('/:activityId/publish',
-		access.method([HTTPMethod.POST]), ...guard,
+		access.method([HTTPMethod.POST]), ...guard, access.json([HTTPMethod.POST]),
 		(req: Request, res: Response) => controller.publish(req, res)
 	);
 	router.all('/:activityId/transitions',

@@ -1,4 +1,6 @@
+import { compiledDisplay } from './PolicySelectorDisplay.ts';
 import { bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
+import { presentSemesterReferences, type SemesterReferenceRow } from './StudentScoreSemesterService.ts';
 import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
@@ -471,10 +473,10 @@ export class TrainingEvidenceReviewService {
 			const ids=await this.options.listFacultyIds?.(db,actor);
 			if (!ids) throw new Function7Error(503,'FACULTY_EVIDENCE_UNAVAILABLE','Faculty assignments are unavailable');
 			if (!ids.includes(facultyId)) throw new Function7Error(403,'FORBIDDEN','The faculty is outside your assigned scope');
-			const { rows } = await db.query(`SELECT semester_id::text AS "semesterId", substr(quarter_academic_year,2,1) AS name,
-				'20'||substr(quarter_academic_year,3,2)||'-20'||substr(quarter_academic_year,5,2) AS "academicYear",
-				starts_at::text AS "startsOn", ends_at::text AS "endsOn" FROM "Semester" ORDER BY starts_at DESC, semester_id DESC`);
-			return { items:year ? rows.filter(row => row.academicYear === year) : rows };
+			const { rows } = await db.query<SemesterReferenceRow>(`SELECT semester_id::text AS "semesterId",
+				btrim(quarter_academic_year) AS code, to_char(starts_at, 'YYYY-MM-DD') AS "startsOn",
+				to_char(ends_at, 'YYYY-MM-DD') AS "endsOn" FROM "Semester" ORDER BY starts_at DESC, semester_id DESC`);
+			return presentSemesterReferences(rows, year);
 		});
 	}
 
@@ -501,7 +503,6 @@ export class TrainingEvidenceReviewService {
 			const bound = await readDeclarativeWorkflowPolicy(db,scope.semesterId);
 			if (bound?.kind === 'resolved') {
 				const policy = bound.compiled.interpretation;
-				const display = await new TrainingPolicyTextRepository(db).load(policy.policyKey);
 				const baseRule = scope.kind === 'activity' && lane === 'base_activity' ? (await db.query<{ rule:string|null }>(
 					`SELECT base_rule_key AS rule FROM "ActivityTrainingPolicy" WHERE activity_id=$1 AND policy_key=$2`,[scope.activityId,policy.policyKey])).rows[0]?.rule : null;
 				const groups = Object.values(policy.groups).flatMap(group => {
@@ -511,7 +512,8 @@ export class TrainingEvidenceReviewService {
 						(scope.kind !== 'activity' || group.scope === 'occurrence' && rule.metadata.points >= 0 &&
 							(lane !== 'base_activity' || (baseProjection === 'native_occurrence' || baseProjection === 'semester_assessment') && rule.ruleKey === baseRule)));
 					if (!rules.length) return [];
-					return [{ groupKey:group.key,sectionKey:group.sectionKey,category:rules[0].category,display:display.display('scoring_group',group.key),
+					return [{ groupKey:group.key,sectionKey:group.sectionKey,category:rules[0].category,display:compiledDisplay(bound.compiled,'scoring_group',group.key),
+                        criterionDisplay:compiledDisplay(bound.compiled,'section',group.sectionKey),categoryDisplay:compiledDisplay(bound.compiled,'category',String(rules[0].category)),
 						identity:group.scope === 'occurrence' ? 'occurrence' : 'semester_assessment',occurrenceKind:group.occurrenceKind,
 						awardEffect:rules.length > 1 ? 'replacement' : 'contribution',requiresOccurrenceRef:group.scope === 'occurrence',
 						requiresVerificationBasis:true,allowedStatuses:[],allowedPoints:[],
@@ -521,7 +523,7 @@ export class TrainingEvidenceReviewService {
 							if (group.key !== '2.2' && group.assessment?.measurement) ids.push(group.assessment.measurement.fact);
 							const proofFacts = [...new Set(ids)].filter(id => !['participation.officialEligible','participation.requiredSessionsMet'].includes(id))
 								.map(id => ({ id,...policyFactDefinition(id) }));
-							return { ruleKey:rule.ruleKey,label:rule.metadata.description,display:display.display('rule',rule.ruleKey),
+							return { ruleKey:rule.ruleKey,label:rule.metadata.description,display:compiledDisplay(bound.compiled,'rule',rule.ruleKey),
 								fixedPoints:rule.metadata.points,minimumPoints:null,maximumPoints:null,proofFacts };
 						}) }];
 				});
@@ -541,7 +543,7 @@ export class TrainingEvidenceReviewService {
 				groups:[...groups.entries()].map(([groupKey,rules]) => {
 					const rule=rules[0];
 					return { groupKey,sectionKey:rule.section,category:rule.category,
-						display: text.display('scoring_group',groupKey),
+						display: text.display('scoring_group',groupKey), criterionDisplay:text.display('section',rule.section), categoryDisplay:text.display('category',String(rule.category)),
 						identity:scope.kind === 'activity' ? 'activity_group' : rule.scope === 'occurrence' ? 'occurrence' : 'semester_assessment',
 						awardEffect:rule.override ? 'context' : rule.requires ? 'supplementary' : rules.length > 1 ? 'replacement' : 'contribution',
 						requiresOccurrenceRef:scope.kind === 'faculty' && rule.scope === 'occurrence',

@@ -19,6 +19,7 @@ function entry(id: string, title: string, outcome: Detail["outcome"], extra: Par
   const completedAt = "2026-12-04T03:00:00.000Z";
   return {
     registrationId: id, activity: { activityId: `HISTORY-${id}`, title, completedAt, scoringSemesterId: "20261" },
+    scheduleTimes: [{sessionId:"1",startsAt:"2026-12-04T01:00:00Z",endsAt:completedAt}],
     semesterIds: ["20261"], outcome, corrected: false, deadlineAt: "2026-12-09T03:00:00.000Z",
     verifiedAt: outcome === "verified" ? completedAt : null, integrityIssue: null, officialVersion: null,
     attendance: { countedSessions: outcome === "not_eligible" ? 0 : 1, minimumAttendedSessions: 1 }, ...extra,
@@ -27,7 +28,7 @@ function entry(id: string, title: string, outcome: Detail["outcome"], extra: Par
 
 const ownFixture = [
   entry("106", "Research skills workshop", "pending_verification"),
-  entry("104", "Community service day", "verified", {
+  entry("104", "Community service day – Sinh hoạt", "verified", {
     officialVersion: { version: 1, confirmedAt: "2026-12-05T03:00:00.000Z", state: "pending_reconfirmation" },
   }),
   entry("103", "Campus cleanup", "not_eligible", { corrected: true }),
@@ -59,19 +60,25 @@ export const function7HistoryHandlers = [
     const query = new URL(request.url).searchParams;
     const semester = query.get("semesterId");
     const activity = query.get("activityId");
+    const ids = query.get("semesterIds");
+    const q = query.get("q");
+    const fold=(v:string)=>v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d");
     const pageValue = query.get("page") || "1";
     const limitValue = query.get("limit") || "10";
     const page = Number(pageValue);
     const limit = Number(limitValue);
-    if ([...query.keys()].some(key => !["semesterId", "activityId", "page", "limit"].includes(key) || query.getAll(key).length !== 1) ||
+    if ([...query.keys()].some(key => !["semesterId", "semesterIds", "activityId", "q", "page", "limit"].includes(key) || query.getAll(key).length !== 1) ||
       !/^\d+$/.test(pageValue) || !/^\d+$/.test(limitValue) ||
       !Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
       page > 1_000_000 || (semester !== null && (!/^[1-9][0-9]{0,9}$/.test(semester) || Number(semester) > 2147483647)) ||
-      (activity !== null && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(activity))) {
+      (activity !== null && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(activity)) ||
+      (ids !== null && (semester !== null || ids.length > 1099 || !ids.split(",").every(id=>/^[1-9][0-9]{0,9}$/.test(id)&&Number(id)<=2147483647))) ||
+      (q !== null && (!q.trim() || q.length>120 || /[\u0000-\u001f\u007f]/.test(q)))) {
       return problem(400, "VALIDATION_FAILED");
     }
     const rows = historyFor(user.id).filter(row => (!semester || row.semesterIds.includes(semester)) &&
-      (!activity || row.activity.activityId === activity));
+      (!activity || row.activity.activityId === activity) && (!ids || row.semesterIds.some(id=>ids.split(",").includes(id))) &&
+      (!q || [row.activity.title,row.activity.activityId].some(v=>fold(v).includes(fold(q.trim())))));
     const items = rows.slice((page - 1) * limit, page * limit).map(
       ({ attendance: _attendance, ...item }) => item);
     return ok({ items, pagination: { page, limit, totalItems: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / limit)) } }, 200, headers);

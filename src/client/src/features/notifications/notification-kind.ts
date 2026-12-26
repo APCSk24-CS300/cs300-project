@@ -54,6 +54,8 @@ const BY_TYPE: Record<string, NotificationKind> = {
 	request_decision: 'update',
 	request_assigned: 'update',
 	request_updated: 'update',
+	training_score_preliminary: 'system',
+	training_score_final: 'system',
 	ai_flag_created: 'system'
 };
 

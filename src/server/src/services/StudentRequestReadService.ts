@@ -6,6 +6,8 @@ import type { RequestEvidenceService } from './RequestEvidenceService.ts';
 import type { RequestEditContext } from './StudentRequestMutationService.ts';
 import type { RequestSchemas } from './RequestInputs.ts';
 import { requestContributionRef } from './RequestScoringContext.ts';
+import { bindPrivateScoringScope } from '../repositories/PrivateScoringScope.ts';
+import { TrainingPolicyTextRepository, type PolicyTextCatalogue } from '../repositories/TrainingPolicyTextRepository.ts';
 
 type LegacyType = 'recognition' | 'participation_correction' | 'score_correction';
 type CardRow = {
@@ -21,6 +23,55 @@ export const requestCard = ({ submittedAt, cursorAt: _cursor, legacyType, ...row
 	...row, submittedAt: submittedAt.toISOString(), subjectState: row.type ? 'known' : 'legacy',
 	...(legacyType ? { legacyType } : {}),
 });
+// A display-only catalogue must never turn a previously readable legacy request into a scoring write or a missing record.
+async function requestTextAvailable(db: PoolClient, requireBinding = false) {
+ const { rows: [access] } = await db.query<{ text: boolean; binding: boolean }>(`SELECT
+  COALESCE(has_table_privilege(to_regclass('public."TrainingPolicyLocalizedText"'), 'SELECT'), false) AS text,
+  COALESCE(has_table_privilege(to_regclass('public."SemesterTrainingPolicy"'), 'SELECT'), false) AS binding`);
+ return !!access?.text && (!requireBinding || !!access?.binding);
+}
+function requestCatalogue(db: PoolClient) {
+ const reader = new TrainingPolicyTextRepository(db);
+ const cache = new Map<string, Promise<PolicyTextCatalogue>>();
+ return (policyKey: string) => {
+  let loaded = cache.get(policyKey);
+  if (!loaded) { loaded = reader.load(policyKey); cache.set(policyKey, loaded); }
+  return loaded;
+ };
+}
+async function decorateOwnedCards(db: PoolClient, rows: CardRow[], ownerId: string): Promise<RequestSchemas['RequestCard'][]> {
+ const cards = rows.map(requestCard);
+ const candidates = cards.flatMap((card, index) => {
+  if (card.type !== 'non_activity_score_appeal' || !card.semesterId) return [];
+  const match = /^(achievement|assessment):([1-6]\.\d+)$/.exec(card.subjectLabel);
+  const occurrence = /^occurrence:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(card.subjectLabel);
+  return match ? [{ card, index, kind: match[1], group: match[2], occurrenceId: undefined as string|undefined }] :
+   occurrence ? [{card,index,kind:'occurrence',group:'',occurrenceId:occurrence[1]}] : [];
+ });
+ if (!candidates.length || !await requestTextAvailable(db, true)) return cards;
+ const { rows: bindings } = await db.query<{ semesterId: string; policyKey: string }>(`SELECT semester_id::text AS "semesterId", policy_key AS "policyKey"
+  FROM "SemesterTrainingPolicy" WHERE semester_id = ANY($1::int[])`, [[...new Set(candidates.map(item => item.card.semesterId))]]);
+ const catalogue = requestCatalogue(db);
+ for (const item of candidates) {
+  // Occurrence refs are opaque; only an owner+semester-matched record may establish its group.
+  let group=item.group;
+  let recordedPolicy:string|undefined;
+  if(item.occurrenceId) {
+   const {rows:[access]}=await db.query<{allowed:boolean}>(`SELECT COALESCE(has_table_privilege(to_regclass('public."TrainingEvidenceState"'),'SELECT'),false) AS allowed`);
+   if(!access?.allowed || !await bindPrivateScoringScope(db,{operation:'student_subject',actor:ownerId,student:ownerId,semester:item.card.semesterId})) continue;
+   const {rows: [record]}=await db.query<{group:string;policyKey:string}>(`SELECT group_key AS "group", policy_key AS "policyKey" FROM "TrainingEvidenceState"
+    WHERE record_id::text=$1 AND student_user_id=$2 AND semester_id=$3 AND activity_id IS NULL AND occurrence_ref IS NOT NULL`,[item.occurrenceId,ownerId,item.card.semesterId]);
+   group=record?.group??''; recordedPolicy=record?.policyKey;
+  }
+  if (!/^[1-6]\.\d+$/.test(group)) continue;
+  const matches = bindings.filter(binding => binding.semesterId === item.card.semesterId);
+  if (!recordedPolicy && matches.length !== 1) continue;
+  const text = await catalogue(recordedPolicy ?? matches[0].policyKey);
+  const display = text.display('scoring_group', group) ?? (item.kind === 'assessment' ? text.display('assessment_group', group) : undefined);
+  cards[item.index] = { ...item.card, criterionCode:group, ...(display ? {subjectDisplay:display}: {}) };
+ }
+ return cards;
+}
 const unavailableEvidenceName = 'legacy-evidence';
 const legacyColumns = `a.appeal_id::text AS "requestId", NULL::text AS type, a.status, 0 AS version,
 	a.submitted_at AS "submittedAt", a.submitted_at::text AS "cursorAt", d.target_semester_id::text AS "semesterId",
@@ -93,7 +144,7 @@ export class StudentRequestReadService {
 			[actor, type, status, ...cursor, pageSize + 1]);
 			const items = rows.slice(0, pageSize);
 			const tail = items[items.length - 1];
-			return { items: items.map(requestCard), nextCursor: rows.length > pageSize
+			return { items: await decorateOwnedCards(db, items, actor), nextCursor: rows.length > pageSize
 				? Buffer.from(`${tail.cursorAt}|${tail.requestId}`).toString('base64url') : null };
 		});
 	}
@@ -161,9 +212,15 @@ export class StudentRequestReadService {
 				}
 			}
 			const decision = await this.decision(db,head);
+            const catalogue = rows.some(row => row.proposedRule) && await requestTextAvailable(db) ? requestCatalogue(db) : undefined;
+            const revisions = [];
+            for (const { revision, recordedAt, ...entry } of rows) {
+                const display = catalogue && entry.proposedRule ? (await catalogue(entry.proposedRule.policyKey)).display('rule', entry.proposedRule.ruleKey) : undefined;
+                revisions.push({ ...entry, revisionId: String(revision), number: revision, recordedAt: recordedAt.toISOString(),
+                    evidence: evidence.get(revision) ?? [], ...(display ? { proposedRuleDisplay: display } : {}) });
+            }
 			return { request: requestCard(summary), description: rows[0].description,
-				revisions: rows.map(({ revision, recordedAt, ...entry }) => ({ ...entry, revisionId: String(revision),
-					number: revision, recordedAt: recordedAt.toISOString(), evidence: evidence.get(revision) ?? [] })),
+				revisions,
 				prompts, actions, blockerCodes, subjectDetails,
 				...(editContextToken ? { editContextToken } : {}), ...(decision ? { decision } : {}) };
 	}

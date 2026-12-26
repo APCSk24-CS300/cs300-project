@@ -29,6 +29,7 @@ export function historyView(row: HistoryEvidence, now: Date) {
 		registrationId: row.registrationId,
 		activity: { activityId: row.activityId, title: row.title, completedAt: completed?.toISOString() ?? null,
 			scoringSemesterId: row.scoringSemesterId },
+		scheduleTimes: row.scheduleTimes ?? [],
 		semesterIds: row.semesterIds.filter((id): id is string => id !== null),
 		...status, corrected: row.corrected,
 		officialVersion: row.officialVersion ? {
@@ -61,7 +62,7 @@ export class ParticipationHistoryService {
 		return detail;
 	}
 
-	async list(subject: string, filter: { semesterId?: string; activityId?: string }, paging: PageParams) {
+	async list(subject: string, filter: { semesterId?: string; activityId?: string; semesterIds?: string[]; q?: string }, paging: PageParams) {
 		const { rows, total } = await readParticipationHistory(this.pool, subject, filter, paging);
 		const now = this.clock();
 		const items = [];

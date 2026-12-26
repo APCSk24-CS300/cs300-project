@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { registrationService } from "@/features/registrations/services/registration.service";
 import type { ActivityRegistrationDetail } from "@/features/registrations/types/registration";
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { trainingScoresApi } from "@/features/student-training-scores/training-scores-api";
 import { policyScoreMessages } from "@/features/student-training-scores/messages";
 
@@ -60,13 +61,13 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
 
 function MetricCard({ title, value, detail, href, actionLabel }: { title: string; value: string; detail: ReactNode; href: string; actionLabel: string }) {
   return (
-    <article className="flex min-h-40 flex-col justify-between gap-4 rounded-card border border-divider bg-surface p-5 shadow-card">
+    <article className="flex min-h-32 flex-col justify-between gap-3 rounded-card border border-divider bg-surface p-4 shadow-card">
       <div>
-        <h3 className="text-base font-semibold text-heading">{title}</h3>
-        <p className="mt-3 text-3xl font-bold tabular-nums text-primary">{value}</p>
-        <p className="mt-1.5 text-sm leading-relaxed text-text-muted">{detail}</p>
+        <h3 className="text-sm font-semibold text-heading">{title}</h3>
+        <p className="mt-2 text-2xl font-bold tabular-nums text-primary">{value}</p>
+        <p className="mt-1 text-xs leading-relaxed text-text-muted sm:text-[0.8125rem]">{detail}</p>
       </div>
-      <div className="border-t border-divider pt-3">
+      <div className="border-t border-divider pt-2.5">
         <Button href={href} variant="outline" size="sm">{actionLabel}</Button>
       </div>
     </article>
@@ -80,14 +81,15 @@ export function StudentSemesterSummary() {
   const summary = useAsyncResource(loadSemesterSummary, ["student-current-semester-summary"]);
   const score = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
   const scoreCopy = policyScoreMessages[locale === "vi" ? "vi" : "en"];
-  const provisional = score.data?.provisionalTotal;
+  const provisional = score.data?.resultStage === "final" ? null : score.data?.provisionalTotal;
   const total = provisional ?? (score.data?.classificationStatus === "requires_review" ? null : score.data?.total) ?? null;
   const maximum = score.data?.maximum;
   const stage = score.data?.resultStage;
   const detail = score.status === "loading" ? scoreCopy.loadingCurrent
     : stage === "final" ? <>{scoreCopy.final}
       {score.data?.confirmedZero && <> · <span>{scoreCopy.effects.confirmed_zero}</span></>}</>
-    : provisional != null ? scoreCopy.provisional
+    : provisional != null ? <>{scoreCopy.provisional}
+      {stage && stage !== "live" && <> · {scoreCopy[stage]}</>}</>
     : total !== null && stage ? <>
       <span>{scoreCopy.liveScore}</span>
       {stage !== "live" && <> · <span>{scoreCopy[stage]}</span></>}
@@ -97,7 +99,8 @@ export function StudentSemesterSummary() {
     : score.data?.classificationStatus === "requires_review" ? scoreCopy.classificationStates.requires_review
     : scoreCopy.states[score.data?.status ?? "unavailable"];
   const value = total === null ? "—" : String(total) + (maximum == null ? "" : ` / ${maximum}`);
-  const scores = <MetricCard title={scoreCopy.dashboardTitle} value={value} detail={detail}
+  const scores = <MetricCard title={scoreCopy.dashboardTitle} value={value} detail={<>{detail}{score.data?.classification && <> · {policyDisplay(locale === "vi" ? "vi" : "en", score.data.classificationDisplay, "label",
+      (scoreCopy.grades as Record<string,string>)[score.data.classification] ?? score.data.classification)}</>}</>}
     href="/student/training-scores" actionLabel={scoreCopy.dashboardAction} />;
   if (summary.status === "loading") {
     return <>

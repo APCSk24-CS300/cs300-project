@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within, configure } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, http } from "msw";
+import { http } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { setTokenProvider } from "@/libs/api-client";
@@ -57,6 +57,11 @@ it("renders the server queue in completion order and preserves applied filters i
   expect(screen.getByText(m.load)).toBeVisible();
   const links = await screen.findAllByRole("link", { name: /Community outreach|Lab workshop|Legacy activity/ });
   expect(links.map(link => link.textContent)).toEqual(["Community outreach", "Lab workshop", "Legacy activity"]);
+  expect(screen.getByRole("button", { name: m.grid })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: m.list })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: m.grid })).toHaveTextContent(/^$/);
+  click(m.list);
+  expect(router.push).toHaveBeenLastCalledWith(expect.stringContaining("view=list"), { scroll: false });
   expect(screen.getByText(m.overdue)).toBeVisible();
   expect(screen.getByText(m.timingUnavailable)).toBeVisible();
   expect(screen.queryByText("Restricted workshop")).toBeNull();
@@ -101,10 +106,21 @@ it("shows configured session cards, missing versus saved empty, and localized re
   expect(create).toHaveAttribute("href", expect.stringContaining("/sessions/810?q=outreach"));
   expect(manage).toHaveAttribute("href", expect.stringContaining("/sessions/811?q=outreach"));
   expect(create.compareDocumentPosition(manage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const attendanceSection=screen.getByRole("region",{name:viCopy.sessions});
+  const resultSection=screen.getByRole("region",{name:viCopy.results});
+  expect(attendanceSection).toContainElement(create);
+  expect(attendanceSection).not.toContainElement(resultSection);
+  expect(within(attendanceSection).getByRole("button",{name:viCopy.history})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Điểm danh"})).toHaveAttribute("aria-pressed","true");
   expect(screen.getByText(viCopy.resultsUnavailable)).toBeVisible();
   expect(await screen.findByText("Chưa có đề xuất tham gia")).toBeVisible();
   expect(screen.getByText("Hãy lưu danh sách điểm danh cho tất cả các buổi đã thiết lập.")).toBeVisible();
   expect(await screen.findByRole("button", { name: "Xác nhận tham gia" })).toBeDisabled();
+  click("Điểm cộng thêm");
+  expect(screen.getByText("Xác nhận danh sách tham gia trước khi ghi nhận điểm cộng thêm.")).toBeVisible();
+  expect(screen.queryByRole("link", { name: viCopy.create + " · " + viCopy.session + " 810" })).toBeNull();
+  click("Điểm danh");
+  expect(create).toBeVisible();
 });
 
 it("shows unconfirmed eligibility and confirmation blockers from the revised proposal", async () => {
@@ -142,7 +158,7 @@ it("reads the UC18 binding without publishing and refreshes the proposal before 
     http.patch(`http://localhost:8080/api/v1/manager/activities/${id}`, () => { activityWrites.push("edit"); return Response.error(); }),
     http.post(`http://localhost:8080/api/v1/manager/activities/${id}/publish`, () => { activityWrites.push("publish"); return Response.error(); }),
     http.get(scoringPath(id), () => Response.json({ success: true, data: published ? {
-      state: "bound", binding: { semesterId: "20261", mode: "required_numeric_base", ruleKey: "3.1.workshop",
+      state: "bound", criterionCode: "3.1", ruleDisplay: {en:{label:"Workshop participation",description:null},vi:{label:"Tham gia hội thảo",description:null}}, binding: { semesterId: "20261", mode: "required_numeric_base", ruleKey: "3.1.workshop",
         publicationRef: "fixture-receipt", publishedAt: "2026-12-01T00:00:00Z" },
     } : { state: "closed" } })),
     http.get(api + `/activities/${id}/proposal`, async () => {
@@ -168,7 +184,8 @@ it("reads the UC18 binding without publishing and refreshes the proposal before 
   published = true;
   fireEvent.click(policy.getByRole("button"));
   try {
-    expect(await policy.findByText(/Published and locked/)).toBeVisible();
+    expect(await policy.findByText("3.1 – Workshop participation")).toBeVisible();
+    expect(policy.queryByText(/fixture-receipt|3\.1\.workshop|20261/)).toBeNull();
     expect(screen.queryByRole<HTMLButtonElement>("button", { name: "Confirm participation" })?.disabled ?? true).toBe(true);
     expect(confirmations).toEqual([]);
   } finally { releaseProposal(); }
@@ -304,6 +321,7 @@ it("creates, adds, removes individually and in bulk, saves empty and deletes via
     openEditor();
     await screen.findByText(m.missing);
     await pick(first);
+    expect(screen.queryByRole("button",{name:`${m.pickStudent} ${first}`})).toBeNull();
     expect(screen.getByText(m.draft)).toBeVisible();
     await review();
     await submit();
@@ -329,12 +347,9 @@ it("creates, adds, removes individually and in bulk, saves empty and deletes via
     fireEvent.click(screen.getByRole("checkbox", { name: m.acknowledge }));
     await submit();
     expect(await screen.findByText(m.saved_empty)).toBeVisible();
-    click(m.delete);
-    const dialog = screen.getByRole("dialog", { name: m.confirmDelete });
-    expect(within(dialog).getByText(m.deleteWarning)).toBeVisible();
-    fireEvent.click(within(dialog).getByRole("button", { name: m.delete }));
-    expect(await screen.findByText(m.missing)).toBeVisible();
-    expect((await attendanceApi.snapshot(activityId, sessionId)).data.session.listState).toBe("missing");
+    expect(screen.queryByRole("button", {name:m.delete})).toBeNull();
+    expect(screen.queryByRole("button", {name:m.replace})).toBeNull();
+    expect((await attendanceApi.snapshot(activityId, sessionId)).data.session.listState).toBe("saved_empty");
     expect(paths.length).toBeGreaterThan(8);
     expect(paths.every(path => path.startsWith("/api/v1/manager/attendance-result/"))).toBe(true);
   } finally {
@@ -371,31 +386,19 @@ it("cancels an unsaved draft and requests a new review after a different writer 
   await submit();
 });
 
-it("requires reviewed replacement acknowledgement and a backend-required delete reason", async () => {
+it("requires acknowledgement for mixed additions and removals without whole-list buttons", async () => {
   const draft = await attendanceApi.create(activityId, sessionId, { operation: "create", registrationIds: ["1"] });
   await attendanceApi.confirm(draft, { confirmed: true });
   openEditor();
-  fireEvent.click(await screen.findByRole("button", { name: m.replace }));
-  const replace = screen.getByRole("dialog", { name: m.replacePrompt });
-  fireEvent.click(within(replace).getByRole("button", { name: m.beginReplacement }));
-  await pick(names()[1]);
+  const [first,second]=names();
+  await screen.findByRole("button", { name: m.remove+" "+first });
+  click(m.remove+" "+first);
+  await pick(second);
   await review();
-  expect(screen.getByText(m.replaceWarning)).toBeVisible();
   expect(button(m.confirm)).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox", { name: m.acknowledge }));
+  fireEvent.click(screen.getByRole("checkbox", {name:m.acknowledge}));
   await submit();
-  server.use(http.post(api + "/activities/:id/sessions/:sid/delete-list", async ({ request }) => {
-    const body = await request.clone().json() as { reason?: string };
-    if (!body.reason) return Response.json({ success: false, code: "VALIDATION_ERROR" }, { status: 422 });
-    await delay(20);
-  }));
-  click(m.delete);
-  const dialog = screen.getByRole("dialog", { name: m.confirmDelete });
-  fireEvent.click(within(dialog).getByRole("button", { name: m.delete }));
-  expect(await within(dialog).findByText(m.requiredReason)).toBeVisible();
-  fireEvent.change(within(dialog).getByLabelText(m.reason), { target: { value: "Correct historical attendance" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: m.delete }));
-  expect(await screen.findByText(m.missing)).toBeVisible();
+  expect((await attendanceApi.snapshot(activityId,sessionId)).data.items.map(row=>row.student.registrationId)).toEqual(["2"]);
 });
 
 it("shows a scoped unavailable state with no editor for an unauthorized session", async () => {

@@ -12,7 +12,7 @@ import type { AddressInfo } from 'node:net';
 process.env.JWT_SECRET = 'manager-matrix-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
-const { ManagerWorld, ManagerImportFake, ManagerReportFake, MemoryFileStorage } = await import('../helpers/managerWorld.ts');
+const { ManagerWorld, publicationFixture, ManagerImportFake, ManagerReportFake, MemoryFileStorage } = await import('../helpers/managerWorld.ts');
 const { FakeOrgMemberStore } = await import('../helpers/orgMemberFake.ts');
 
 let world: InstanceType<typeof ManagerWorld>;
@@ -55,7 +55,7 @@ const OPS: Op[] = [
 	{ key: 'POST /manager/activities', method: 'POST', path: '/manager/activities', body: { title: 'Matrix', organizationId: '1' }, expect: { ...NOT_MANAGER, M1: 201, M2: 201, M3: 403, M4: 403 } },
 	{ key: 'GET /manager/activities/{activityId}', method: 'GET', path: '/manager/activities/ACT-1', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
 	{ key: 'PATCH /manager/activities/{activityId}', method: 'PATCH', path: '/manager/activities/ACT-1', body: { title: 'Matrix edit' }, ifMatch: true, expect: { ...NOT_MANAGER, M1: 200, M2: 403, M3: 404, M4: 404 } },
-	{ key: 'POST /manager/activities/{activityId}/publish', method: 'POST', path: '/manager/activities/ACT-DRAFT/publish', ifMatch: true, expect: { ...NOT_MANAGER, M1: 422, M2: 403, M3: 404, M4: 404 } },
+	{ key: 'POST /manager/activities/{activityId}/publish', method: 'POST', path: '/manager/activities/ACT-DRAFT/publish', body: publicationFixture, ifMatch: true, expect: { ...NOT_MANAGER, M1: 422, M2: 403, M3: 404, M4: 404 } },
 	{ key: 'POST /manager/activities/{activityId}/transitions', method: 'POST', path: '/manager/activities/ACT-1/transitions', body: { to: 'cancelled' }, ifMatch: true, expect: { ...NOT_MANAGER, M1: 200, M2: 403, M3: 404, M4: 404 } },
 	// the change history (D-100): the same readers as the activity itself
 	{ key: 'GET /manager/activities/{activityId}/history', method: 'GET', path: '/manager/activities/ACT-1/history', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
@@ -104,7 +104,7 @@ const HIERARCHY: Record<string, Partial<Record<'MC' | 'MF' | 'MO', number>>> = {
 	'POST /manager/activities': { MC: 403, MF: 201, MO: 201 },
 	'GET /manager/activities/{activityId}': { MC: 404, MF: 200, MO: 200 },
 	'PATCH /manager/activities/{activityId}': { MC: 404, MF: 403, MO: 200 },
-	'POST /manager/activities/{activityId}/publish': { MC: 404, MF: 403, MO: 422 },
+	'POST /manager/activities/{activityId}/publish': { MC: 404, MF: 403, MO: 403 },
 	'POST /manager/activities/{activityId}/transitions': { MC: 404, MF: 403, MO: 200 },
 	'GET /manager/activities/{activityId}/history': { MC: 404, MF: 200, MO: 200 },
 	'GET /manager/activities/{activityId}/announcements': { MC: 404, MF: 200, MO: 200 },

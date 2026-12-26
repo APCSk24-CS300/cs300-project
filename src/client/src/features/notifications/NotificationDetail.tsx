@@ -36,6 +36,8 @@ export function NotificationDetail({
 	const { Icon, tint } = NOTIFICATION_KINDS[kind];
 	const { body, reason } = splitReason(item.message);
 	const hasTarget = Boolean(item.targetType && item.targetId);
+	const requestNotice = ["request_submitted","request_decision","request_assigned","request_updated"].includes(item.type);
+	const verificationNotice = ["participation_verification_reminder","participation_verification_overdue"].includes(item.type);
 	const relatedActivityTitle = activityTitleOf(body);
 
 	useEffect(() => {
@@ -71,17 +73,17 @@ export function NotificationDetail({
 				</div>
 			) : null}
 
-			{hasTarget && item.activityId && relatedActivityTitle ? (
+			{hasTarget && (requestNotice || (item.activityId && relatedActivityTitle)) ? (
 				<div className="mt-4 rounded-lg border border-divider bg-surface-muted/50 px-3.5 py-2.5">
-					<p className="text-[0.6875rem] font-bold uppercase tracking-wider text-text-muted">{t('detail.relatedActivity')}</p>
+					<p className="text-xs font-bold uppercase tracking-wider text-text-muted">{requestNotice ? (text.locale === "vi" ? "Yêu cầu liên quan" : "Related request") : t('detail.relatedActivity')}</p>
 					<div className="mt-1 flex items-center justify-between gap-3">
-						{targetStatus === 'ready' && targetResolution?.available && targetResolution.href ? (
+						{!requestNotice && targetStatus === 'ready' && targetResolution?.available && targetResolution.href ? (
 							<Link href={targetResolution.href} className="min-w-0 truncate text-sm font-semibold text-primary hover:underline">
 								{relatedActivityTitle}
 							</Link>
 						) : (
 							<p className="min-w-0 truncate text-sm font-semibold text-heading">
-								{relatedActivityTitle}
+								{requestNotice ? text.title(item) : relatedActivityTitle}
 							</p>
 						)}
 						<span className={cn('shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold', tint)}>{text.kindLabel(item)}</span>
@@ -99,7 +101,7 @@ export function NotificationDetail({
 
 			<div className="mt-4 flex flex-wrap gap-2">
 				{targetStatus === 'ready' && targetResolution?.available && targetResolution.href ? (
-					<Button href={targetResolution.href} variant="primary" size="sm">{t('detail.viewActivity')}</Button>
+					<Button href={targetResolution.href} variant="primary" size="sm">{requestNotice ? (text.locale === 'vi' ? 'Xem yêu cầu' : 'View request') : verificationNotice ? (text.locale === 'vi' ? 'Xem điểm danh và kết quả' : 'View attendance and results') : t('detail.viewActivity')}</Button>
 				) : null}
 				{item.type === AI_FLAG_NOTICE_TYPE ? <Button href={AI_FLAGS_HREF} variant="primary" size="sm">{t('detail.openAiFlags')}</Button> : null}
 				{registrationsHref ? <Button href={registrationsHref} variant="outline" size="sm">{t('detail.myRegistrations')}</Button> : null}

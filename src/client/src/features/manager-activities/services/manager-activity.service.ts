@@ -1,3 +1,4 @@
+import type { operations } from "@/types/openapi.gen";
 import { api, unwrap, versionFromEtag, type ApiResponse } from "@/libs/api-client";
 import type {
   ActivityListQuery, ActivityStatus, ManagerActivity, ManagerActivityInput, ManagerActivityPatch, ManagerActivitySummary, ManagerFaculty,
@@ -47,8 +48,8 @@ export const managerActivityService = {
     return versioned(await api.request<Envelope<ManagerActivity>>(`/manager/activities/${encodeURIComponent(activityId)}`, "PATCH", { body: patch, ...ifMatch(version) }));
   },
 
-  async publish(activityId: string, version: number): Promise<VersionedActivity> {
-    return versioned(await api.request<Envelope<ManagerActivity>>(`/manager/activities/${encodeURIComponent(activityId)}/publish`, "POST", ifMatch(version)));
+  async publish(activityId: string, version: number, body: operations["publishManagerActivity"]["requestBody"]["content"]["application/json"]): Promise<VersionedActivity> {
+    return versioned(await api.request<Envelope<ManagerActivity>>(`/manager/activities/${encodeURIComponent(activityId)}/publish`, "POST", { body, ...ifMatch(version) }));
   },
 
   async transition(activityId: string, to: Exclude<ActivityStatus, "draft" | "published">, version: number): Promise<VersionedActivity> {

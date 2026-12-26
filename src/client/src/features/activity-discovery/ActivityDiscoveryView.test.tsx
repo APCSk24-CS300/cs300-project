@@ -24,6 +24,7 @@ describe('Activity Discovery',()=>{
   signInAs(STUDENT);const {container}=renderWithProviders(<ActivityDiscoveryView />);
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  expect(screen.getByText('Potential participation points: 5')).toBeVisible();
   const activity=readRegistrationDb().activities.find(a=>a.id==='ACT-M01')!;
   expect(within(form).queryByRole('textbox',{name:'Faculty ID'})).not.toBeInTheDocument();
   await userEvent.click(within(form).getByRole('button',{name:'Filters'}));
@@ -138,7 +139,7 @@ describe('Activity Discovery',()=>{
  it('shows a schedule conflict from the overview and registers only after acknowledgement',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest<HTMLElement>('[data-card]')!;
-  await userEvent.click(within(card).getByRole('button',{name:/^Register/}));
+  await userEvent.click(await within(card).findByRole('button',{name:/^Register/}));
   await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
   const warning=await screen.findByText('Schedule conflict');
   expect(warning.closest('[role="status"]')).toHaveTextContent('Overlaps with');

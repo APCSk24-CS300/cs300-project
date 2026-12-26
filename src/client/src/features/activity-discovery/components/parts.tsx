@@ -37,12 +37,18 @@ export const organizerLine = (model: ActivityCardModel) => [model.organizer, mod
 
 /** The title is the card's link; its ::after stretches it over the whole card. Other controls sit above with z-10. */
 export function TitleLink({ model, href, className }: { model: ActivityCardModel; href: string; className?: string }) {
+	const t = useTranslations('discovery.card');
 	return (
+		<>
 		<h2 className={cn('min-w-0 break-words font-extrabold leading-snug tracking-tight text-heading', className)}>
 			<Link href={href} title={model.title} className="line-clamp-2 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline focus-visible:after:rounded-[20px] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus-ring">
 				{model.title}
 			</Link>
 		</h2>
+		{model.publishedScore && <p className="text-sm text-text-muted">
+			{t('potentialPoints', { points: model.publishedScore.basePoints })}
+		</p>}
+		</>
 	);
 }
 

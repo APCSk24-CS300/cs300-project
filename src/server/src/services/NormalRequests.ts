@@ -1,3 +1,4 @@
+import { compiledDisplay, criterionMetadata } from './PolicySelectorDisplay.ts';
 import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import { readRequestActor, requestUnavailable, requireRequestActor } from '../middleware/RequireRequestAccess.ts';
@@ -77,22 +78,23 @@ export async function readNonActivityAppealSubjects(db: PoolClient, actor: strin
 		const selections:NonNullable<Awaited<ReturnType<AppealAuthority['subjects']>>> = [];
 		const status = await readCurrentAssessment(db,actor,semester);
 		if (status && isManualAssessment(status)) selections.push({
-			subject:{ subjectRef:assessmentContextSubject,label:'Scoring assessment context',kind:'status' },
+			subject:{ subjectRef:assessmentContextSubject,label:'Scoring assessment context',kind:'status',
+                ...(includeDisplay ? {display:{vi:{label:'Bối cảnh đánh giá điểm rèn luyện',description:null},en:{label:'Scoring assessment context',description:null}}} : {}) },
 			record:{ state:'recorded',ref:assessmentContextSubject,revision:status.verifiedAt },
 			disputedRevisionRef:assessmentContextSubject+':'+status.verifiedAt,
 		});
 		const result = await readDeclarativeScoreEntitlements(db,bound,actor,semester);
 		if (result.kind !== 'resolved') return selections.length ? selections : null;
 		const records = await readTrainingEvidenceForStudents(db,semester,[actor]);
-		const text = includeDisplay ? await new TrainingPolicyTextRepository(db).load(bound.binding.policyKey) : undefined;
 		const groups = new Map(nonActivityRules(bound).map(item => [item.group.key,item]));
 		for (const [key,item] of groups) {
 			const label = item.rule.metadata.description ?? key;
-			const display = text?.display('scoring_group',key) ?? text?.display('rule',item.rule.ruleKey);
+			const display = includeDisplay ? compiledDisplay(bound.compiled,'scoring_group',key) ?? compiledDisplay(bound.compiled,'section',item.group.sectionKey) : undefined;
 			const add = (subjectRef:string,kind:'semester_assessment'|'occurrence',current?:typeof records[number]) => {
 				const record = declarativeNonActivityRecord(bound,current,result.resolution);
 				if (item.group.assessment?.measurement && record.state === 'missing') return;
-				selections.push({ subject:{ subjectRef,kind,label,display },record,
+				selections.push({ subject:{ subjectRef,kind,label,display:includeDisplay && current?.ruleKey && current.policyKey===bound.binding.policyKey && current.interpretationRevision===bound.binding.interpretationRevision ? compiledDisplay(bound.compiled,'rule',current.ruleKey) ?? display : display,
+                    criterionCode:item.group.sectionKey,...(includeDisplay ? criterionMetadata(bound.compiled,item.group.sectionKey) : {}) },record,
 					...(current && record.state === 'recorded' && { disputedRevisionRef:nonActivityRevisionRef(current) }) });
 			};
 			if (item.group.scope === 'semester') {
@@ -124,7 +126,8 @@ export async function readNonActivityAppealSubjects(db: PoolClient, actor: strin
 		if (policy.policy.config && !rule) continue;
 		result.push({
 			subject:{ subjectRef:`assessment:${group}`, label:rule?.applicability ?? group,
-				kind:group === 'orientation' ? 'status' : 'semester_assessment', display:text?.display('assessment_group',group) },
+				kind:group === 'orientation' ? 'status' : 'semester_assessment', display:text?.display('assessment_group',group),
+                ...(rule ? {criterionCode:rule.section,criterionDisplay:text?.display('section',rule.section),categoryDisplay:text?.display('category',String(rule.category))}: {}) },
 			record:!known ? { state:'missing' } : known.status === 'unknown' ? { state:'unavailable' } :
 				known.status === 'revoked' ? { state:'revoked',ref:nonActivityResultRef(known.recordId),revision:String(known.revision) } :
 				{ state:'recorded',ref:nonActivityResultRef(known.recordId),revision:String(known.revision),
@@ -136,16 +139,18 @@ export async function readNonActivityAppealSubjects(db: PoolClient, actor: strin
 		const rule = policy.policy.rules.get(record.ruleKey ?? '');
 		const label = rule?.applicability ?? record.group;
 		result.push({ subject:{ subjectRef:`occurrence:${record.recordId}`, label, kind:'occurrence',
-			display:(rule ? text?.display('rule',rule.key) : undefined) ?? text?.display('scoring_group',record.group) },
+			display:(rule ? text?.display('rule',rule.key) : undefined) ?? text?.display('scoring_group',record.group),
+            ...(rule ? {criterionCode:rule.section,criterionDisplay:text?.display('section',rule.section),categoryDisplay:text?.display('category',String(rule.category))}: {}) },
 			record:record.status === 'revoked' ? { state:'revoked',ref:nonActivityResultRef(record.recordId),revision:String(record.revision) } :
 				{ state:'recorded',ref:nonActivityResultRef(record.recordId),revision:String(record.revision),
 					...(record.points !== null && { effectivePoints:String(record.points) }) } });
 	}
 	const occurrenceGroups = new Map([...policy.policy.rules.values()].filter(rule =>
 		rule.scope === 'occurrence' && !rule.override && rule.config?.eligibility !== 'review_required')
-		.map(rule => [rule.group,rule.applicability]));
-	for (const [group,label] of occurrenceGroups) {
-		result.push({ subject:{ subjectRef:`achievement:${group}`, label:`Missing achievement · ${label}`, kind:'occurrence', display:text?.display('scoring_group',group) },
+		.map(rule => [rule.group,rule]));
+	for (const [group,rule] of occurrenceGroups) {
+		result.push({ subject:{ subjectRef:`achievement:${group}`, label:`Missing achievement · ${rule.applicability}`, kind:'occurrence', display:text?.display('scoring_group',group),
+            criterionCode:rule.section,criterionDisplay:text?.display('section',rule.section),categoryDisplay:text?.display('category',String(rule.category)) },
 			record:{ state:'missing' } });
 	}
 	return result;

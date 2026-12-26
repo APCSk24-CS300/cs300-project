@@ -150,9 +150,8 @@ it("offers an authorized appeal entry scoped to the selected semester",async()=>
   render(<TrainingScoresView language="en"/>);
   await screen.findByText("5 / 100");
   // The button is remounted when the authoritative semester resolves.
-  await waitFor(()=>expect(screen.getByRole("button",{name:"Appeal"})).toBeEnabled());
-  fireEvent.click(screen.getByRole("button",{name:"Appeal"}));
-  expect(screen.getByRole("link",{name:"Other score appeal"})).toHaveAttribute("href","/student/requests/new?type=non_activity_score_appeal&semesterId=20261");
+  await waitFor(()=>expect(screen.getByRole("link",{name:"Appeal"})).toBeVisible());
+  expect(screen.getByRole("link",{name:"Appeal"})).toHaveAttribute("href","/student/requests/new?type=non_activity_score_appeal&semesterId=20261");
 });
 
 it("shows a cumulative zero from finalized results alongside ongoing and incomplete coverage", async()=>{
@@ -175,18 +174,30 @@ it("shows a cumulative zero from finalized results alongside ongoing and incompl
   }));
   render(<TrainingScoresView language="en"/>);
   const section=within(await screen.findByRole("region",{name:"Final-result averages"}));
-  expect(section.getByText("0 / 100")).toBeVisible();
+  expect(section.getByText("0")).toBeVisible();
   expect(section.getByRole("heading",{name:"Cumulative academic-year average · 2026-2027"})).toBeVisible();
   expect(section.getByRole("heading",{name:"Cumulative degree average"})).toBeVisible();
-  expect(section.getByText("Incomplete final-result coverage")).toBeVisible();
-  expect(section.getByText("Finalized, assessed semesters: 1")).toBeVisible();
-  expect(section.getByText("Ended semesters awaiting final results: 1")).toBeVisible();
-  expect(section.getByText("Ongoing semesters: 1")).toBeVisible();
-  expect(section.getByText("Terms without a semester mapping: 1")).toBeVisible();
-  expect(section.getByText("Final results use incompatible score scales.")).toBeVisible();
+  expect(section.queryByText("Incomplete final-result coverage")).toBeNull();
+  expect(section.queryByText("Finalized, assessed semesters: 1")).toBeNull();
+  expect(section.getByText("—")).toBeVisible();
   expect(queries).toEqual(["true"]);
   fireEvent.change(screen.getByRole("combobox",{name:"Academic year"}),{target:{value:"2025-2026"}});
   await screen.findByText("No training-score policy is available for this semester.");
-  expect(screen.queryByText("0 / 100")).toBeNull();
+  expect(within(screen.getByRole("region",{name:"Final-result averages"})).queryByText("0")).toBeNull();
   expect(queries).toEqual(["true","true"]);
+});
+
+
+it("shows All as separate semester results and keeps real IDs in requests",async()=>{
+ signIn();fixture();
+ const calls:string[]=[];
+ server.use(http.get(endpoint+"/semesters",()=>ok({items:[...semesters,{semesterId:"20263",academicYear:"2026-2027",name:"Semester 3, 2026-2027",startsOn:"2027-07-01",endsOn:"2027-08-15"}]})),
+ http.get(endpoint+"/policy-summary",({request})=>{const id=new URL(request.url).searchParams.get("semesterId")??"";calls.push(id);return ok({...available,semesterId:id});}));
+ render(<TrainingScoresView language="en"/>);
+ await screen.findByText("5 / 100");
+ fireEvent.change(screen.getByRole("combobox",{name:scoreMessages.en.semester}),{target:{value:"all"}});
+ await waitFor(()=>expect(calls).toContain("20263"));
+ await waitFor(()=>expect(screen.getAllByText("5 / 100")).toHaveLength(2));
+ expect(calls).not.toContain("all");
+ expect(screen.getByRole("link",{name:"Appeal"})).toHaveAttribute("href","/student/requests");
 });

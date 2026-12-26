@@ -1,3 +1,4 @@
+import { compiledDisplay, criterionMetadata } from './PolicySelectorDisplay.ts';
 import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -221,11 +222,11 @@ export class RecognitionApproval {
 				const { rule } = candidate;
 				if (await readDeclarativeScoreProjection(db,bound,rule.ruleKey,'recognition',rule.metadata.points,false)) choices.push(candidate);
 			}
-			const text = ready && includeDisplay ? await new TrainingPolicyTextRepository(db).load(bound.binding.policyKey) : undefined;
 			return { blockerCodes:choices.length ? [] : ['SCORING_CONFIGURATION_REQUIRED'],recognitionProofRequired:true,
 				duplicateReview:{ priorResults:[],comparators:'essential_unavailable' as const },
-				policyChoices:choices.map(({ rule }) => ({ rule:{ policyKey:bound.compiled.policyKey,ruleKey:rule.ruleKey },
-					semesterId:String(head.semesterId),label:rule.metadata.description ?? rule.ruleKey,display:text?.display('rule',rule.ruleKey),
+				policyChoices:choices.map(({ rule,group }) => ({ rule:{ policyKey:bound.compiled.policyKey,ruleKey:rule.ruleKey },
+					semesterId:String(head.semesterId),label:rule.metadata.description ?? rule.ruleKey,display:includeDisplay ? compiledDisplay(bound.compiled,'rule',rule.ruleKey) : undefined,
+                    ...(includeDisplay ? criterionMetadata(bound.compiled,group.sectionKey) : {}),
 					proofFacts:policyProofFactControls(rule,'recognition') })) };
 		}
 		const context = await this.compare(db,head,assignment);
@@ -237,6 +238,9 @@ export class RecognitionApproval {
 				rule:{ policyKey:context.historical.binding.policyKey,ruleKey:choice.ruleKey },
 				semesterId:context.semesterId,label:context.historical.policy.rules.get(choice.ruleKey)!.applicability,
 				display:text?.display('rule',choice.ruleKey),
+                criterionCode:context.historical.policy.rules.get(choice.ruleKey)!.section,
+                criterionDisplay:text?.display('section',context.historical.policy.rules.get(choice.ruleKey)!.section),
+                categoryDisplay:text?.display('category',String(context.historical.policy.rules.get(choice.ruleKey)!.category)),
 			})) }),
 		};
 	}

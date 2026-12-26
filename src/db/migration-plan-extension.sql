@@ -981,5 +981,27 @@ BEGIN
  END IF;
 END $evidence_cleanup_writer_barrier_receipt$;
 
+DO $room_floor$
+BEGIN
+  IF NOT EXISTS (SELECT FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='Room' AND column_name='floor' AND is_nullable='YES') THEN
+    RAISE EXCEPTION 'Room floor postcondition failed';
+  END IF;
+END $room_floor$;
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v28',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v27' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $room_floor_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v27'
+  WHERE current_plan.version='d3.2-v28' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Room floor release receipt is missing or incompatible';
+ END IF;
+END $room_floor_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v27';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v28';

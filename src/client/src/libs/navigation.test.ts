@@ -33,7 +33,7 @@ describe("navigation", () => {
       ["Activity Reports", "/manager/reports"],
     ]);
     expect(NAVIGATION.administrator.map((i) => tEnglish(i.label))).toEqual([
-      "Dashboard", "User Management", "Organization Managers", "Programs & calendars", "Locations", "Activity Categories",
+      "Dashboard", "User Management", "Organization Managers", "Programs & calendars", "Locations",
       "System Configuration", "Reports and Analytics", "Audit Logs", "AI Flag Review", "AI Monitoring", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)

@@ -2,9 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
@@ -82,8 +84,8 @@ export function MappingsSection({ year, onNotice }: { year: AcademicYear; onNoti
       key: "actions", header: tc("actions"), className: "text-right whitespace-nowrap",
       cell: (m) => (
         <div className="flex flex-nowrap justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => open(m)} aria-label={`${t("edit")}: ${m.programCode}`}>{t("edit")}</Button>
-          <Button size="sm" variant="dangerOutline" onClick={() => setRemoving(m)} aria-label={`${tc("remove")}: ${m.programCode}`}>{tc("remove")}</Button>
+          <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${t("edit")}: ${m.programCode}`} onClick={() => open(m)} />
+          <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${tc("remove")}: ${m.programCode}`} onClick={() => setRemoving(m)} />
         </div>
       ),
     },

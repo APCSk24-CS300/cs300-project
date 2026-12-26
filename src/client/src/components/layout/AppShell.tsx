@@ -85,7 +85,7 @@ export function AppShell({
         renderAvatar={renderAvatar}
         nav={hasNav ? { open: drawerOpen, controlsId: navId, onToggle: () => setDrawerOpen((v) => !v) } : undefined}
       />
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1520px] flex-1 gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-5 lg:px-5 xl:gap-6 xl:px-6">
         {hasNav ? (
           <>
             {drawerOpen ? (
@@ -156,7 +156,7 @@ export function AppShell({
           </ViewTransition>
         </main>
       </div>
-      <CompactFooter />
+      <CompactFooter fullWidthOnDesktop />
     </div>
     </NotificationsProvider>
   );

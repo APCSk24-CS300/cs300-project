@@ -3162,6 +3162,7 @@
       "title": "You can't register for this activity",
       "openTo": "It is open to: {faculties}.",
       "years": "Enrollment years: {years}.",
+      "termNotInProgram": "Your study program has no semester 3 (HK3), so you cannot register for or join the waiting list of an activity held in that semester.",
       "requirements": "You do not meet its participation requirements."
     },
     "outcome": {

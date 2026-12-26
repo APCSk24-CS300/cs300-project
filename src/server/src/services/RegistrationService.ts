@@ -30,6 +30,7 @@ export type RegisterOutcome =
 	| { kind: 'not_found' }
 	| { kind: 'closed' }
 	| { kind: 'not_eligible' }
+	| { kind: 'term_not_offered', termCode: 'HK3' }
 	| { kind: 'already_registered', registration: MyRegistrationView }
 	| { kind: 'session_required', sessions: SelectedSessionView[] }
 	| { kind: 'invalid_session', sessions: SelectedSessionView[] }
@@ -153,9 +154,10 @@ export class RegistrationService {
 		};
 	}
 
-	private detail(activity: ActivityRecord, mine: RegistrationRecord | null, student: StudentRecord | null, at: Date): ActivityDetailView {
+	private detail(activity: ActivityRecord, mine: RegistrationRecord | null, student: StudentRecord | null, at: Date,
+		missingTerm: 'HK3' | null = null): ActivityDetailView {
 		const state = this.registrationState(activity, at);
-		const eligible = this.isEligible(activity, student);
+		const eligible = this.isEligible(activity, student) && missingTerm === null;
 		return {
 			...this.summary(activity, mine, at),
 			activityStatus: activity.status,
@@ -163,6 +165,7 @@ export class RegistrationService {
 			eligibilityNotes: activity.eligibilityNotes,
 			eligibleFaculties: activity.eligibleFaculties.map((f) => ({ ...f })),
 			eligible: student ? eligible : null,
+			ineligibleReason: student && missingTerm !== null ? 'TERM_NOT_IN_PROGRAM' : null,
 			sessions: activity.sessions.map((s) => ({ ...selectedSession(s), capacity: s.capacity, confirmedCount: s.confirmedCount })),
 			minSessionsRequired: activity.minSessionsRequired,
 			cancellationDeadline: this.cancellationDeadline(activity).toISOString(),
@@ -250,7 +253,8 @@ export class RegistrationService {
 		const mine = (await this.store.listStudentRegistrations(studentId))
 			.find((r) => r.activityId === activityId && ACTIVE_STATUSES.includes(r.status)) ?? null;
 		const student = await this.store.findStudent(studentId);
-		return this.detail(activity, mine, student, at);
+		const missingTerm = student && this.store.missingTerm ? await this.store.missingTerm(activityId, studentId) : null;
+		return this.detail(activity, mine, student, at, missingTerm);
 	}
 
 	/**
@@ -280,6 +284,9 @@ export class RegistrationService {
 
 		const student = await tx.student(studentId);
 		if (!this.isEligible(activity, student)) return { kind: 'not_eligible' };
+		// UI-009: covers registering and joining the waiting list alike, since both pass through here.
+		const missingTerm = tx.missingTerm ? await tx.missingTerm(studentId) : null;
+		if (missingTerm !== null) return { kind: 'term_not_offered', termCode: missingTerm };
 
 		const existing = await tx.activeRegistration(studentId);
 		if (existing) return { kind: 'already_registered', registration: this.myView(existing, activity, at) };

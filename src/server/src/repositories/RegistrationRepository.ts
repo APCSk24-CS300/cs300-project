@@ -138,6 +138,42 @@ async function findStudent(db: Queryable, userId: string): Promise<StudentRecord
 	return rows[0] ? toStudent(rows[0]) : null;
 }
 
+/**
+ * UI-009: 'HK3' when every session of the activity falls (by its Vietnam date) inside a regular HK3 term of an active
+ * calendar of one academic year, and the student's own program calendar for that year is active, has no HK3, and has no
+ * regular term on those dates. Null when the student has no program, no calendar maps to them, the activity has no
+ * sessions, or its sessions are not all in a semester 3: the guard refuses only a case it is sure about. The calendar
+ * row is chosen like `calendarFor` (faculty row first). Dates decide, because `Semester` labels are calendar quarters.
+ */
+async function missingTerm(db: Queryable, activityId: string, userId: string): Promise<'HK3' | null> {
+	const { rows } = await db.query<{ missing: boolean }>(
+		`WITH days AS (
+			SELECT DISTINCT (sch.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+			FROM "ActivitySchedule" sch WHERE sch.activity_id = $1
+		), span AS (
+			SELECT min(y.academic_year_id) AS year_id
+			FROM days JOIN "AcademicYear" y ON days.day BETWEEN y.start_date AND y.end_date
+			HAVING count(DISTINCT y.academic_year_id) = 1 AND count(DISTINCT days.day) = (SELECT count(*) FROM days)
+				AND bool_and(EXISTS (SELECT 1 FROM "Term" t JOIN "TermCalendar" c USING (calendar_id)
+					WHERE c.is_active AND c.academic_year_id = y.academic_year_id AND t.code = 'HK3' AND t.type = 'regular'
+						AND days.day BETWEEN t.start_date AND COALESCE(t.end_date, 'infinity'::date)))
+		), mapping AS (
+			SELECT pc.calendar_id
+			FROM span
+			JOIN "Student" st ON st.user_id = $2 AND st.program_id IS NOT NULL
+			JOIN "ProgramCalendar" pc ON pc.program_id = st.program_id AND pc.academic_year_id = span.year_id
+				AND (pc.faculty_id = st.faculty_id OR pc.faculty_id IS NULL)
+			ORDER BY pc.faculty_id IS NULL
+			LIMIT 1
+		)
+		SELECT NOT EXISTS (SELECT 1 FROM "Term" t WHERE t.calendar_id = m.calendar_id AND t.code = 'HK3')
+			AND NOT EXISTS (SELECT 1 FROM "Term" t CROSS JOIN days WHERE t.calendar_id = m.calendar_id AND t.type = 'regular'
+				AND days.day BETWEEN t.start_date AND COALESCE(t.end_date, 'infinity'::date)) AS missing
+		FROM mapping m JOIN "TermCalendar" c ON c.calendar_id = m.calendar_id AND c.is_active`,
+		[activityId, userId]);
+	return rows[0]?.missing ? 'HK3' : null;
+}
+
 async function findRegistration(db: Queryable, registrationId: string): Promise<RegistrationRecord | null> {
 	const { rows } = await db.query<RegistrationRow>(`${REGISTRATION_SELECT} WHERE r.registration_id = $1::bigint`, [registrationId]);
 	return rows[0] ? toRegistration(rows[0]) : null;
@@ -159,6 +195,10 @@ class PgRegistrationTx implements RegistrationTx {
 
 	student(userId: string): Promise<StudentRecord | null> {
 		return findStudent(this.client, userId);
+	}
+
+	missingTerm(userId: string): Promise<'HK3' | null> {
+		return missingTerm(this.client, this.activityId, userId);
 	}
 
 	async activeRegistration(userId: string): Promise<RegistrationRecord | null> {
@@ -306,6 +346,10 @@ export class RegistrationRepository implements RegistrationStore {
 
 	findStudent(userId: string): Promise<StudentRecord | null> {
 		return findStudent(this.pool, userId);
+	}
+
+	missingTerm(activityId: string, userId: string): Promise<'HK3' | null> {
+		return missingTerm(this.pool, activityId, userId);
 	}
 
 	async isManager(managerId: string, activityId: string): Promise<boolean> {

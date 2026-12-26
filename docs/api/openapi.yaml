@@ -18134,6 +18134,13 @@ components:
                   type: string
           eligible:
             type: boolean
+          ineligibleReason:
+            type: string
+            nullable: true
+            enum:
+            - TERM_NOT_IN_PROGRAM
+            - null
+            description: UI-009. TERM_NOT_IN_PROGRAM when every session falls in a regular semester 3 (HK3) term of an active calendar of one academic year, and the student's own program calendar for that year has no HK3 and no regular term on those dates; `eligible` is then false and registering or joining the waiting list answers 409 NOT_ELIGIBLE. Null otherwise, including students with no program or no calendar.
           sessions:
             type: array
             items:

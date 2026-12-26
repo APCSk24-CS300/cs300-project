@@ -8,7 +8,8 @@ import { MANUAL_SECTION_REASON, TrainingSectionField } from "@/features/manager-
 import { emptyForm, toPayload, type ActivityFormValues } from "@/features/manager-activities/mappers/activity-form";
 import { setMockFailures } from "@/mocks/db/store";
 import { textToDoc } from "@/libs/rich-document";
-import type { ActivityTrainingSection } from "@/features/manager-activities/types/manager-activities";
+import type { ActivityTrainingSection, TrainingSectionSuggestionResult } from "@/features/manager-activities/types/manager-activities";
+import { ApiError } from "@/libs/api-client";
 import { renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
 
 const BLOOD = "Ngày hội hiến máu tình nguyện cho sinh viên toàn trường, đăng ký hiến máu tại sảnh nhà I.";
@@ -137,6 +138,54 @@ describe("training policy section drop-down on the activity form (spec 010)", { 
     // reopening keeps the suggestions above the line
     const again = await openList();
     expect(within(again).getByRole("group", { name: "Suggested sections" })).toBeInTheDocument();
+  });
+
+  it("shows a working animation while the AI thinks, then says it is done, also under the closed field", async () => {
+    signInAs("manager1@example.invalid");
+    let resolve: (r: TrainingSectionSuggestionResult) => void = () => {};
+    const suggest = vi.spyOn(trainingSectionService, "suggest").mockImplementation(() => new Promise((r) => { resolve = r; }));
+    try {
+      renderWithProviders(<Harness description={BLOOD} />);
+      const panel = await openList();
+      await listReady(panel);
+      await userEvent.click(within(panel).getByRole("button", { name: "Suggestion by AI" }));
+      expect(await within(panel).findByText(/The AI is reading your description/)).toBeInTheDocument();
+      expect(within(panel).getByRole("progressbar")).toBeInTheDocument();
+      act(() => resolve({
+        requestId: "r1", status: "ok", grounded: true, notice: "server text",
+        suggestions: [{ policyKey: "hcmus-1028-2020-v1", sectionKey: "4.1", category: 4, title: "Voluntary blood donation",
+          reason: "A blood donation day.", distance: 0.1, confidence: "high" }],
+      }));
+      expect(await within(panel).findByText(/Done\. The AI found 1 section that may fit\./)).toBeInTheDocument();
+      expect(within(panel).queryByText("server text")).not.toBeInTheDocument();
+      expect(within(panel).queryByRole("progressbar")).not.toBeInTheDocument();
+
+      await userEvent.click(document.body);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByText("AI suggestions are ready. Open the list to see them.")).toBeInTheDocument();
+    } finally {
+      suggest.mockRestore();
+    }
+  });
+
+  it("explains a failed request in plain words and lets the manager ask again after an answer", async () => {
+    signInAs("manager1@example.invalid");
+    const suggest = vi.spyOn(trainingSectionService, "suggest")
+      .mockRejectedValueOnce(new ApiError({ status: 0, code: "NETWORK_ERROR" }))
+      .mockResolvedValue({ requestId: "r2", status: "no_match", grounded: false, notice: "", suggestions: [] });
+    try {
+      renderWithProviders(<Harness description={BLOOD} />);
+      const panel = await openList();
+      await listReady(panel);
+      await userEvent.click(within(panel).getByRole("button", { name: "Suggestion by AI" }));
+      expect(await within(panel).findByText(/Could not reach the server/)).toBeInTheDocument();
+      await userEvent.click(within(panel).getByRole("button", { name: "Suggestion by AI" }));
+      expect(await within(panel).findByText(/No section matches this description/)).toBeInTheDocument();
+      await userEvent.click(within(panel).getByRole("button", { name: "Ask the AI again" }));
+      await waitFor(() => expect(suggest).toHaveBeenCalledTimes(3));
+    } finally {
+      suggest.mockRestore();
+    }
   });
 
   it("an unrelated description gets the closest sections marked as weak, with a warning", async () => {

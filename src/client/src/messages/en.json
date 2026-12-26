@@ -2011,6 +2011,8 @@
       "unlimited": "Unlimited capacity",
       "waitlist": "Enable a waiting list",
       "waitlistOne": "(only available with one session)",
+      "waitlistOneSession": "A waiting list is only available when the activity has exactly one session. Clear the waiting list or keep one session.",
+      "waitlistTurnedOff": "The waiting list was turned off because the activity has several sessions. You can turn it back on when only one session is left.",
       "sessions": "Sessions",
       "addSession": "Add a session",
       "noSessions": "No sessions yet. Add a session to set when and where the activity takes place.",

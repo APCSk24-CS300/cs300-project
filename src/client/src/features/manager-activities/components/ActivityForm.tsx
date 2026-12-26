@@ -106,6 +106,18 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   }, [activity, knownOrganizations, getValues, setValue]);
   const sessions = useFieldArray({ control, name: "sessions" });
   const sessionCount = useWatch({ control, name: "sessions" }).length;
+  const waitlistOn = useWatch({ control, name: "waitlistEnabled" });
+  // BR-REG-26: a waiting list needs exactly one session. Adding a second session turns it off, except on a published activity whose
+  // saved waiting list is on: students may already be queued there, so the manager clears it on purpose (UI-020).
+  const keepSavedWaitlist = Boolean(activity && activity.activity.status !== "draft" && activity.activity.waitlistEnabled);
+  const [waitlistTurnedOff, setWaitlistTurnedOff] = useState(false);
+  function addSession() {
+    if (sessions.fields.length >= 1 && getValues("waitlistEnabled") && !keepSavedWaitlist) {
+      setValue("waitlistEnabled", false, { shouldDirty: true });
+      setWaitlistTurnedOff(true);
+    }
+    sessions.append({ ...EMPTY_SESSION });
+  }
 
   async function save(values: ActivityFormValues, confirmCapacityReduction = false) {
     if (pending || drafting || readOnly) return;
@@ -127,7 +139,11 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
       } else if (error.code === "PRECONDITION_FAILED") {
         setBanner({ kind: "warning", text: msg("managerActivities.form.conflict"), reload: true });
       } else if (error.code === "VALIDATION_FAILED" && error.details.length > 0) {
-        for (const d of error.details) setError(fieldOf(d.field) as never, { type: "server", message: d.message });
+        for (const d of error.details) {
+          // The server explains in English; the rules the form knows are shown in the manager's language.
+          const message = d.field === "waitlistEnabled" && d.code === "RULE_VIOLATION" ? msg("managerActivities.form.waitlistOneSession") : d.message;
+          setError(fieldOf(d.field) as never, { type: "server", message });
+        }
         setBanner({ kind: "error", text: msg("managerActivities.form.attention") });
       } else if (error.status === 403) {
         setBanner({ kind: "error", text: msg("managerActivities.form.notAllowed") });
@@ -285,16 +301,18 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
           </p>
            <p className="text-sm text-text-muted">{t("sessionCapacityOnly")}</p>
           <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
-            <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
+            {/* Locked only while it is off: a checked box with several sessions can always be cleared. */}
+            <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1 && !waitlistOn} />
             {t("waitlist")} {sessionCount > 1 ? t("waitlistOne") : ""}
           </label>
+          {waitlistTurnedOff && sessionCount > 1 && !waitlistOn ? <p className="text-sm text-text-muted" role="status">{t("waitlistTurnedOff")}</p> : null}
           {err("waitlistEnabled") ? <p className="text-sm text-danger">{tm(err("waitlistEnabled"))}</p> : null}
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-heading">{t("sessions")}</h2>
-            <Button type="button" variant="outline" size="sm" onClick={() => sessions.append({ ...EMPTY_SESSION })}>
+            <Button type="button" variant="outline" size="sm" onClick={addSession}>
               {t("addSession")}
             </Button>
           </div>

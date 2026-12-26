@@ -2011,6 +2011,8 @@
       "unlimited": "Không giới hạn sức chứa",
       "waitlist": "Bật danh sách chờ",
       "waitlistOne": "(chỉ dùng được khi có một buổi)",
+      "waitlistOneSession": "Danh sách chờ chỉ dùng được khi hoạt động có đúng một buổi. Hãy bỏ chọn danh sách chờ hoặc giữ lại một buổi.",
+      "waitlistTurnedOff": "Danh sách chờ đã được tắt vì hoạt động có nhiều buổi. Khi chỉ còn một buổi, bạn có thể bật lại.",
       "sessions": "Các buổi",
       "addSession": "Thêm buổi",
       "noSessions": "Chưa có buổi nào. Hãy thêm buổi để đặt thời gian và địa điểm của hoạt động.",

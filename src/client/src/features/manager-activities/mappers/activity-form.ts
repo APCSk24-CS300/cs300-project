@@ -152,6 +152,9 @@ export const activityFormSchema = z
   .passthrough()
   .superRefine((v, ctx) => {
     if (!v.unlimited && v.capacity.trim() !== "" && !/^\d+$/.test(v.capacity.trim())) ctx.addIssue({ code: "custom", path: ["capacity"], message: msg("validation.wholeNumberOrUnlimited") });
+    // BR-REG-26, mirrored from the server so the manager reads it in their language before anything is sent.
+    const shape = v as unknown as Pick<ActivityFormValues, "waitlistEnabled" | "sessions">;
+    if (shape.waitlistEnabled === true && (shape.sessions?.length ?? 0) > 1) ctx.addIssue({ code: "custom", path: ["waitlistEnabled"], message: msg("managerActivities.form.waitlistOneSession") });
     const section = v as unknown as Pick<ActivityFormValues, "trainingSectionKey" | "trainingSectionReason">;
     if (section.trainingSectionKey) {
       const reason = (section.trainingSectionReason ?? "").trim();

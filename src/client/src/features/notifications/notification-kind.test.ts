@@ -7,6 +7,8 @@ describe('notification kinds', () => {
 		expect(kindOf({ type: 'activity_cancelled', message: '' })).toBe('cancelled');
 		expect(kindOf({ type: 'activity_reminder', message: '' })).toBe('reminder');
 		expect(kindOf({ type: 'activity_schedule_changed', message: '' })).toBe('update');
+		expect(kindOf({ type: 'training_score_final', message: 'confirmed' })).toBe('system');
+		expect(kindOf({ type: 'training_score_preliminary', message: 'confirmed' })).toBe('system');
 	});
 
 	it('reads an unknown type from the text, then falls back to system', () => {

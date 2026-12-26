@@ -4,7 +4,7 @@ import { msg } from "@/i18n/message";
 import { useTranslations, useLocale } from "next-intl";
 import { useMessage } from "@/i18n/useMessage";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -21,8 +21,9 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { formatQuarterName } from "@/libs/semester";
+import { plainTextOf, type RichDoc } from "@/libs/rich-document";
 import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
-import { TrainingSectionField } from "@/features/manager-activities/components/TrainingSectionField";
+import { CriterionSelect } from "@/features/participation-shared/CriterionSelect";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
 import {
@@ -42,6 +43,9 @@ type Props = {
   onReload?: () => void;
   /** The files as last listed in the Files tab, when newer than the ones read with the activity. */
   files?: ActivityAttachment[];
+  scoringField?: (context: {title:string;description:string}) => ReactNode;
+  onFormBlocked?: (key: string, blocked: boolean) => void;
+  lifecycleBusy?: boolean;
 };
 
 type Banner = { kind: "error" | "warning"; text: string; reload?: boolean } | null;
@@ -62,7 +66,7 @@ function fieldOf(path: string): string {
  * shown next to the fields, every typed value is kept on any failure, the button is disabled while a save is pending, and a lowered
  * capacity below the confirmed count asks for confirmation before it is applied.
  */
-export function ActivityForm({ activity, readOnly = false, onSaved, onReload, files }: Props) {
+export function ActivityForm({ activity, readOnly = false, onSaved, onReload, files, scoringField, onFormBlocked, lifecycleBusy = false }: Props) {
   const locale = useLocale();
   const t = useTranslations("managerActivities.form");
   const lookups = useActivityLookups();
@@ -96,6 +100,8 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   });
   const { register, control, handleSubmit, setError, setValue, getValues, reset, formState: { errors, isDirty } } = form;
   const guard = useUnsavedChangesGuard(isDirty && !readOnly);
+  const formKey = activity ? `${activity.activity.activityId}:${activity.version}` : "new";
+  useEffect(() => { onFormBlocked?.(formKey, isDirty || pending || !lookups.data || readOnly); }, [onFormBlocked, formKey, isDirty, pending, lookups.data, readOnly]);
   useEffect(() => {
     draftValues.current = () => ({ title: getValues("title").trim(), organizationId: getValues("organizationId") });
   }, [getValues]);
@@ -106,14 +112,19 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   }, [activity, knownOrganizations, getValues, setValue]);
   const sessions = useFieldArray({ control, name: "sessions" });
   const sessionCount = useWatch({ control, name: "sessions" }).length;
+  const scoringTitle = useWatch({control,name:"title"}) ?? "";
+  const scoringDescription = plainTextOf(useWatch({control,name:"descriptionDoc"}) as RichDoc | null).trim();
 
   async function save(values: ActivityFormValues, confirmCapacityReduction = false) {
-    if (pending || drafting || readOnly) return;
+    if (pending || drafting || readOnly || lifecycleBusy) return;
     setPending(true);
     setBanner(null);
     try {
+      // The old reference-only classification is no longer edited in this field.
+      // Omit it on PATCH so existing proposals/confirmations remain untouched.
+      const { trainingSection: _legacyReference, ...patch } = toPayload(values);
       const saved = current
-        ? await managerActivityService.update(current.activity.activityId, { ...toPayload(values), ...(confirmCapacityReduction ? { confirmCapacityReduction: true } : {}) }, current.version)
+        ? await managerActivityService.update(current.activity.activityId, { ...patch, ...(confirmCapacityReduction ? { confirmCapacityReduction: true } : {}) }, current.version)
         : await managerActivityService.create(toCreateInput(values));
       setAsk(null);
       reset(values); // saved: nothing is unsaved any more, so leaving is not blocked
@@ -175,7 +186,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
       <div className="flex flex-col gap-6">
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">{t("basics")}</h2>
-          <fieldset disabled={readOnly || pending}>
+          <fieldset disabled={readOnly || pending || lifecycleBusy}>
             <FormField label={t("title")} size="comfortable" required error={err("title")}>
               <TextInput {...register("title")} maxLength={200} />
             </FormField>
@@ -184,7 +195,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             control={control}
             lookups={lookups.data}
             readOnly={readOnly}
-            disabled={pending}
+            disabled={pending || lifecycleBusy}
             hint={current ? t("descriptionHint") : `${t("descriptionHint")} ${t("firstImage")}`}
             error={err("descriptionDoc")}
             loadImage={images.loadImage}
@@ -193,7 +204,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             maxImages={images.maxImages}
             files={current ? (files ?? current.activity.files ?? []) : null}
           />
-          <fieldset disabled={readOnly || pending}>
+          <fieldset disabled={readOnly || pending || lifecycleBusy}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label={t("organization")} size="comfortable" required error={err("organizationId")}>
               <Select {...register("organizationId")} disabled={Boolean(current) || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: tm(organizationOptionLabel(o)) }))} placeholder={t("choose")} />
@@ -204,19 +215,15 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             <FormField label={t("topic")} size="comfortable" error={err("topic")} className="sm:col-start-1">
               <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: tm(TOPIC_LABEL[v]) }))} />
             </FormField>
-            <TrainingSectionField
-              control={control}
-              setValue={setValue}
-              readOnly={readOnly}
-              saved={current?.activity.trainingSection ?? null}
-              sectionError={err("trainingSectionKey")}
-              reasonError={err("trainingSectionReason")}
-            />
+            {scoringField?.({title:scoringTitle,description:scoringDescription}) ?? ((!current || current.activity.status === "draft") && <FormField
+              label={locale === "vi" ? "Mục quy định tính điểm rèn luyện" : "Participation scoring criterion"} size="comfortable" required>
+              <CriterionSelect disabled value="" onValueChange={()=>{}} options={[{value:"",label:locale === "vi" ? "Lưu bản nháp để chọn mục" : "Save draft to choose a criterion"}]}/>
+            </FormField>)}
           </div>
           </fieldset>
         </SurfaceCard>
 
-        <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">
+        <fieldset disabled={readOnly || pending || lifecycleBusy} className="flex flex-col gap-6">
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">{t("semesters")}</h2>
@@ -359,7 +366,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
 
       {readOnly ? null : (
         <div className="flex flex-wrap gap-3 border-t border-divider pt-4">
-          <Button type="submit" isLoading={pending} disabled={pending || drafting}>
+          <Button type="submit" isLoading={pending} disabled={pending || drafting || lifecycleBusy}>
             {pending ? t("saving") : editing ? t("saveChanges") : t("saveDraft")}
           </Button>
           <Button href="/manager/activities" variant="outline">

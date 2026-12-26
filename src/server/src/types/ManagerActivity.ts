@@ -1,3 +1,8 @@
+import type { ActivityScoringPublication } from '../services/ActivityPolicyPublisher.ts';
+
+export type PublicationCheck = (activity: Activity, semesters: SemesterRef[]) => FieldError[];
+export type PublicationOutcome = TransitionOutcome | { kind: 'not_publishable', errors: FieldError[] } | { kind: 'forbidden' };
+
 // Types of the manager's Activity Management area (UC-18, UC-19), shaped like openapi.yaml 1.5.0 (specs/007-activity-management).
 
 import type { RichDocument } from '../helper/richDocument.ts';
@@ -283,6 +288,7 @@ export interface ManagerActivityStore {
 	find(activityId: string, viewerId: string): Promise<Activity | null>,
 	create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity>,
 	update(input: UpdateInput): Promise<UpdateOutcome>,
+	publish(input: ActivityScoringPublication, check: PublicationCheck): Promise<PublicationOutcome>,
 	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome>,
 	/** Creates the notifications after the business change is committed; returns how many recipients got one. */
 	queueNotices(input: NoticeInput): Promise<number>,

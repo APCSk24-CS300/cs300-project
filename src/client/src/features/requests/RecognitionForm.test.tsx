@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setTokenProvider } from "@/libs/api-client";
@@ -6,10 +6,13 @@ import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
 import { createRecognitionFixtures } from "@/mocks/requestRecognitionHandlers";
 import { issueToken } from "@/mocks/utils/token";
+import { pickCriterion } from "../participation-shared/criterion-test-utils";
 import { RecognitionForm } from "./RecognitionForm";
 import { StudentRequestDetail } from "./StudentRequestDetail";
 import { StudentRequestList } from "./StudentRequestList";
 import { requestsApi } from "./requests-api";
+import { refreshTestLocale } from "../../../tests/intl";
+function changeLanguage(locale: "vi" | "en") { document.cookie = `locale=${locale}; Path=/`; act(()=>refreshTestLocale()); }
 
 beforeEach(() => {
   document.cookie = "locale=en; Path=/";
@@ -60,10 +63,10 @@ it("keeps valid input on missing evidence and can cancel without writing, with a
   await userEvent.click(screen.getByRole("button", { name: "Review request" }));
   expect(screen.getByText("Choose at least one evidence file.")).toBeInTheDocument();
   expect(screen.getByLabelText("External activity title")).toHaveValue("External workshop");
-  await userEvent.selectOptions(screen.getByLabelText("Language"), "vi");
+  changeLanguage("vi");
   expect(screen.getByText("Chọn ít nhất một tệp minh chứng.")).toBeInTheDocument();
   expect(screen.getByLabelText("Tên hoạt động bên ngoài")).toHaveValue("External workshop");
-  await userEvent.selectOptions(screen.getByLabelText("Ngôn ngữ"), "en");
+  changeLanguage("en");
   expect(screen.getByText("Choose at least one evidence file.")).toBeInTheDocument();
   await userEvent.upload(screen.getByLabelText("Evidence"), pdf());
   await userEvent.click(screen.getByRole("button", { name: "Review request" }));
@@ -74,7 +77,7 @@ it("keeps valid input on missing evidence and can cancel without writing, with a
   expect((await requestsApi.list()).items).toHaveLength(0);
   expect(screen.getByLabelText("External activity title")).toHaveValue("");
   await userEvent.type(screen.getByLabelText("External activity title"), "Draft preserved");
-  await userEvent.selectOptions(screen.getByLabelText("Language"), "vi");
+  changeLanguage("vi");
   expect(document.cookie).toContain("locale=vi");
   expect(screen.getByRole("heading", { name: "Đề nghị công nhận hoạt động" })).toBeInTheDocument();
   expect(screen.getByLabelText("Tên hoạt động bên ngoài")).toHaveValue("Draft preserved");
@@ -107,15 +110,15 @@ it("switches Handbook rule text in a prepared Recognition confirmation without c
   try {
     render(<RecognitionForm />);
     await fill();
-    const choice=await screen.findByRole("option",{name:"Community event"});
-    await userEvent.selectOptions(choice.closest("select")!,rule.ruleKey);
+    await pickCriterion(screen,"Suggested criterion",rule.ruleKey);
+    expect(screen.getByLabelText("Suggested criterion")).toHaveTextContent("3.5 – Community event");
     await userEvent.upload(screen.getByLabelText("Evidence"),pdf());
     await userEvent.click(screen.getByRole("button",{name:"Review request"}));
     const dialog=await screen.findByRole("dialog");
     expect(within(dialog).getByText("Community event")).toBeVisible();
-    await userEvent.selectOptions(screen.getByLabelText("Language"),"vi");
+    changeLanguage("vi");
     expect(within(dialog).getByText("Hoạt động cộng đồng")).toBeVisible();
-    await userEvent.selectOptions(screen.getByLabelText("Ngôn ngữ"),"en");
+    changeLanguage("en");
     await userEvent.click(within(dialog).getByRole("button",{name:"Confirm submission"}));
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({proposedRule:rule,
       subject:"External workshop",contextToken:"fixture-context"}),expect.any(String));

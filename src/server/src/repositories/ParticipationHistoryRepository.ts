@@ -4,7 +4,7 @@ import { completedTransition, reliableCompletion, savedParticipationEvidence } f
 import { matchesOfficialParticipationEvidence } from '../services/ParticipationProposal.ts';
 import { withTransaction } from './AdminAudit.ts';
 
-interface HistoryFilter { semesterId?: string; activityId?: string; registrationId?: string }
+interface HistoryFilter { semesterId?: string; activityId?: string; registrationId?: string; semesterIds?: string[]; q?: string }
 
 export interface HistoryEvidence {
 	registrationId: string;
@@ -15,6 +15,7 @@ export interface HistoryEvidence {
 	semesterIds: (string | null)[];
 	minimum: number | null;
 	sessions: number;
+	scheduleTimes?: { sessionId: string; startsAt: string; endsAt: string }[];
 	associated: number;
 	attended: number;
 	verifiedAt: string | null;
@@ -70,6 +71,9 @@ async function selectOwnedHistory(db: Pick<Pool, 'query'>, subject: string, filt
 				AND ($2::int IS NULL OR $2 IN (a.semester_id, a.second_semester_id))
 				AND ($3::text IS NULL OR a.activity_id = $3)
 				AND ($4::bigint IS NULL OR r.registration_id = $4)
+				AND ($7::int[] IS NULL OR a.semester_id = ANY($7) OR a.second_semester_id = ANY($7))
+				AND ($8::text IS NULL OR strpos(lower(translate(normalize(a.activity_id, NFC), 'àáâãäåèéêëìíîïòóôõöùúûüýÿāăąēĕėęěĩīĭįōŏőũūŭůűųŷơưǎǐǒǔǖǘǚǜǟǡǫǭǻȁȃȅȇȉȋȍȏȕȗȧȩȫȭȯȱȳḁḕḗḙḛḝḭḯṍṏṑṓṳṵṷṹṻẏẙạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸĀĂĄĒĔĖĘĚĨĪĬĮŌŎŐŨŪŬŮŰŲŶƠƯǍǏǑǓǕǗǙǛǞǠǪǬǺȀȂȄȆȈȊȌȎȔȖȦȨȪȬȮȰȲḀḔḖḘḚḜḬḮṌṎṐṒṲṴṶṸṺẎẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸĐ', 'aaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyydaaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyyd')), lower(translate(normalize($8::text, NFC), 'àáâãäåèéêëìíîïòóôõöùúûüýÿāăąēĕėęěĩīĭįōŏőũūŭůűųŷơưǎǐǒǔǖǘǚǜǟǡǫǭǻȁȃȅȇȉȋȍȏȕȗȧȩȫȭȯȱȳḁḕḗḙḛḝḭḯṍṏṑṓṳṵṷṹṻẏẙạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸĀĂĄĒĔĖĘĚĨĪĬĮŌŎŐŨŪŬŮŰŲŶƠƯǍǏǑǓǕǗǙǛǞǠǪǬǺȀȂȄȆȈȊȌȎȔȖȦȨȪȬȮȰȲḀḔḖḘḚḜḬḮṌṎṐṒṲṴṶṸṺẎẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸĐ', 'aaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyydaaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyyd'))) > 0 OR
+					strpos(lower(translate(normalize(COALESCE((SELECT activity_title FROM "ParticipationListVersion" WHERE activity_id = a.activity_id ORDER BY version DESC LIMIT 1), a.title), NFC), 'àáâãäåèéêëìíîïòóôõöùúûüýÿāăąēĕėęěĩīĭįōŏőũūŭůűųŷơưǎǐǒǔǖǘǚǜǟǡǫǭǻȁȃȅȇȉȋȍȏȕȗȧȩȫȭȯȱȳḁḕḗḙḛḝḭḯṍṏṑṓṳṵṷṹṻẏẙạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸĀĂĄĒĔĖĘĚĨĪĬĮŌŎŐŨŪŬŮŰŲŶƠƯǍǏǑǓǕǗǙǛǞǠǪǬǺȀȂȄȆȈȊȌȎȔȖȦȨȪȬȮȰȲḀḔḖḘḚḜḬḮṌṎṐṒṲṴṶṸṺẎẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸĐ', 'aaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyydaaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyyd')), lower(translate(normalize($8::text, NFC), 'àáâãäåèéêëìíîïòóôõöùúûüýÿāăąēĕėęěĩīĭįōŏőũūŭůűųŷơưǎǐǒǔǖǘǚǜǟǡǫǭǻȁȃȅȇȉȋȍȏȕȗȧȩȫȭȯȱȳḁḕḗḙḛḝḭḯṍṏṑṓṳṵṷṹṻẏẙạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸĀĂĄĒĔĖĘĚĨĪĬĮŌŎŐŨŪŬŮŰŲŶƠƯǍǏǑǓǕǗǙǛǞǠǪǬǺȀȂȄȆȈȊȌȎȔȖȦȨȪȬȮȰȲḀḔḖḘḚḜḬḮṌṎṐṒṲṴṶṸṺẎẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊỌỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸĐ', 'aaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyydaaaaaaeeeeiiiiooooouuuuyyaaaeeeeeiiiiooouuuuuuyouaiouuuuuaaooaaaeeiioouuaeooooyaeeeeeiioooouuuuuyaaaaaaaaaaaaeeeeeeeeiioooooooooooouuuuuuuyyyyd'))) > 0)
 		), selected AS (
 			SELECT owned.*, latest.snapshot, latest.audit_id, latest.version, latest.confirmed_at, latest.evidence_key,
 				latest.scoring_semester_id AS official_semester_id,
@@ -102,7 +106,7 @@ async function selectOwnedHistory(db: Pick<Pool, 'query'>, subject: string, filt
 				s.completed_at AS "completedAt", COALESCE(s.official_semester_id, s.scoring_semester_id)::text AS "scoringSemesterId",
 				ARRAY[s.semester_id::text, s.second_semester_id::text] AS "semesterIds",
 				COALESCE(s.official_minimum, s.min_attended_sessions) AS minimum,
-				COALESCE(jsonb_array_length(s.snapshot->'sessions'), schedule.total) AS sessions,
+				COALESCE(jsonb_array_length(s.snapshot->'sessions'), schedule.total) AS sessions, schedule.times AS "scheduleTimes",
 				attendance.associated, attendance.attended, p.verified_at AS "verifiedAt", p.invalidated_at AS "invalidatedAt",
 				CASE WHEN s.snapshot IS NULL THEN audit.success_id
 					WHEN official.eligible AND (p.participation_id IS NULL OR p.invalidated_at IS NOT NULL) THEN s.audit_id::text END AS "verificationAuditId",
@@ -111,7 +115,10 @@ async function selectOwnedHistory(db: Pick<Pool, 'query'>, subject: string, filt
 				END AS corrected,
 				s.revised_attendance AS "revisedAttendance",
 				CASE WHEN s.snapshot IS NOT NULL THEN to_jsonb(official) END AS official
-			FROM (SELECT count(*)::int AS total FROM "ActivitySchedule" WHERE activity_id = s.activity_id) schedule
+			FROM (SELECT count(*)::int AS total, COALESCE(jsonb_agg(jsonb_build_object(
+				'sessionId', schedule_id::text, 'startsAt', starts_at, 'endsAt', ends_at) ORDER BY starts_at, schedule_id)
+				FILTER (WHERE isfinite(starts_at) AND isfinite(ends_at) AND starts_at < ends_at), '[]'::jsonb) AS times
+				FROM "ActivitySchedule" WHERE activity_id = s.activity_id) schedule
 			CROSS JOIN LATERAL (
 				SELECT count(DISTINCT rs.schedule_id)::int AS associated,
 					count(DISTINCT rs.schedule_id) FILTER (WHERE a.status = 'attended')::int AS attended
@@ -149,5 +156,5 @@ async function selectOwnedHistory(db: Pick<Pool, 'query'>, subject: string, filt
 			WHERE s.registration_id IS NOT NULL
 		) evidence ON true
 		ORDER BY s.completed_at DESC NULLS LAST, s.registration_id DESC`,
-	[subject, filter.semesterId ?? null, filter.activityId ?? null, filter.registrationId ?? null, limit, (page - 1) * limit]);
+	[subject, filter.semesterId ?? null, filter.activityId ?? null, filter.registrationId ?? null, limit, (page - 1) * limit, filter.semesterIds ?? null, filter.q ?? null]);
 }

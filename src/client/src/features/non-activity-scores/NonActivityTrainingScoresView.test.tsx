@@ -6,6 +6,7 @@ import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
 import { issueToken } from "@/mocks/utils/token";
 import { ok } from "@/mocks/utils/envelope";
+import { pickCriterion } from "../participation-shared/criterion-test-utils";
 import { NonActivityTrainingScoresView } from "./NonActivityTrainingScoresView";
 import { nonActivityScoreApi as api } from "./non-activity-score-api";
 import { evidenceMessages } from "./messages";
@@ -24,6 +25,7 @@ function open(language="en") {
 async function choose(label:string,value:string,container:Pick<typeof screen,"findByRole">=screen) {
   fireEvent.change(await container.findByRole("combobox",{name:label}),{ target:{value} });
 }
+const pickEvidence=(label:string,group:string,choice:string,container:Pick<typeof screen,"findByLabelText">=screen)=>pickCriterion(container,label,JSON.stringify([group,choice]));
 async function selectScope(language:"en"|"vi"="en",semester="20261") {
   const m=evidenceMessages[language];
   await choose(m.faculty,"120");
@@ -86,9 +88,8 @@ it("shows Vietnamese unavailable authority and historical policy states",async()
 it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction",async()=>{
   open();
   await selectScope();
-  await choose(en.group,"gpa");
+  await pickEvidence(en.group,"gpa","points");
   type(en.student,"23127004",within(screen.getByRole("region",{name:en.manual})));
-  await choose(en.choice,"points");
   type(en.points,"0");
   click(en.review);
   expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
@@ -105,7 +106,7 @@ it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction
   expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveValue(code);
   expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveAttribute("readonly");
   type(en.reason,"Checked semester assessment",dialog);
-  fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"points"} });
+  await pickEvidence(en.group,"gpa","points",dialog);
   type(en.points,"10",dialog);
   click(en.save,dialog);
   expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
@@ -133,10 +134,9 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
   click(en.repair,within(invalid));
   const dialog=within(await screen.findByRole("dialog"));
   type(en.student,"23127001",dialog);
-  fireEvent.change(dialog.getByRole("combobox",{ name:en.group }),{ target:{value:"4.1.blood"} });
+  await pickEvidence(en.group,"4.1.blood","rule:4.1.blood",dialog);
   type(en.sourceReference,"Blood Bank / "+ref+"-repair",dialog);
   type(en.sourceVerification,"Verified the issuer receipt",dialog);
-  fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"rule:4.1.blood"} });
   click(en.save,dialog);
   await screen.findByRole("checkbox",{ name:en.select+" 3" });
   const third=screen.getByRole("checkbox",{ name:en.select+" 3" }).closest("tr")!;
@@ -151,9 +151,8 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
 it("collects the verified source for a repeatable manual entry and displays its generated code",async()=>{
   open();
   await selectScope();
-  await choose(en.group,"4.1.blood");
+  await pickEvidence(en.group,"4.1.blood","rule:4.1.blood");
   type(en.student,"23127001",within(screen.getByRole("region",{name:en.manual})));
-  await choose(en.choice,"rule:4.1.blood");
   expect(screen.queryByRole("textbox",{ name:en.occurrence })).toBeNull();
   expect(screen.getByRole("button",{ name:en.review })).toBeDisabled();
   type(en.sourceReference,"Blood Bank / UI-"+crypto.randomUUID());
@@ -187,7 +186,7 @@ it("previews Activity-backed semester Base with typed counts and reports a held 
   );
   token();
   render(<NonActivityTrainingScoresView language="en" activityId="survey" baseActivity />);
-  await choose(en.group,"2.2");
+  await pickEvidence(en.group,"2.2","rule:2.2.course-feedback");
   type(en.student,"S");
   type(en.sourceReference,"Faculty feedback register");
   type(en.sourceRevision,"7");
@@ -285,9 +284,8 @@ it("H08/H10 reviews and confirms a bilingual activity award through the shared M
   render(<NonActivityTrainingScoresView activityId="UC21-B3-VERIFIED" language="vi"/>);
   expect(await screen.findByRole("heading",{name:"Điểm thưởng bổ sung"})).toBeVisible();
   expect(screen.queryByRole("combobox",{name:vi.faculty})).toBeNull();
-  await choose(vi.group,"1.3.2.organizing-role");
+  await pickEvidence(vi.group,"1.3.2.organizing-role","rule:1.3.2.organizer");
   type(vi.student,"23127999");
-  await choose(vi.choice,"rule:1.3.2.organizer");
   expect(screen.getByRole("button",{name:vi.review})).toBeDisabled();
   type(vi.attestation,"Đã xác minh vai trò tổ chức");
   click(vi.review);
@@ -316,15 +314,14 @@ it.each([false,true])("localizes both evidence scopes without resetting group, r
   const props=activity?{activityId:"UC21-B3-VERIFIED"}:{};
   const view=render(<NonActivityTrainingScoresView {...props} language="en"/>);
   if(!activity) await selectScope();
-  expect(await screen.findByRole("option",{name:"Academic activities"})).toBeVisible();
-  await choose(en.group,"1.9");
-  await choose(en.choice,"rule:1.9.seminar");
+  await pickEvidence(en.group,"1.9","rule:1.9.seminar");
+  expect(screen.getByLabelText(en.group)).toHaveTextContent("1.9 – Seminar");
   type(en.student,"23127999",within(screen.getByRole("region",{name:en.manual})));
   view.rerender(<NonActivityTrainingScoresView {...props} language="vi"/>);
-  expect(screen.getByRole("option",{name:"Hoạt động học thuật"})).toBeVisible();
-  expect(screen.getByRole("option",{name:"Hội thảo (1.9.seminar)"})).toBeVisible();
-  expect(screen.getByRole("combobox",{name:vi.group})).toHaveValue("1.9");
-  expect(screen.getByRole("combobox",{name:vi.choice})).toHaveValue("rule:1.9.seminar");
+  expect(screen.getByLabelText(vi.group)).toHaveTextContent("1.9 – Hội thảo");
+  fireEvent.click(screen.getByLabelText(vi.group));
+  expect(screen.getByRole("button",{name:"1.9 – Hội thảo"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.keyDown(screen.getByLabelText(vi.group),{key:"Escape"});
   expect(within(screen.getByRole("region",{name:vi.manual})).getByLabelText(vi.student)).toHaveValue("23127999");
   expect(scopes).toEqual([activity?"additional_award":"non_activity"]);
 });

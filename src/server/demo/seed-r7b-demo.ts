@@ -41,17 +41,17 @@ async function main() {
 				pg_postmaster_start_time()::text AS started,
 				EXISTS (SELECT FROM "TrainingPolicy" WHERE policy_key = $1) AS policy_exists
 			FROM pg_control_system() CROSS JOIN numbered_migration_plans
-			WHERE version = 'd3.2-v27' AND completed_at IS NOT NULL`, [policyKey]);
-		assert.ok(target?.cluster === clusterId && target.ledger === 'd3.2-v27:80' && target.origin === 'fresh',
-			'Unexpected database identity or v27 ledger');
+			WHERE version = 'd3.2-v28' AND completed_at IS NOT NULL`, [policyKey]);
+		assert.ok(target?.cluster === clusterId && target.ledger === 'd3.2-v28:81' && target.origin === 'fresh',
+			'Unexpected database identity or v28 ledger');
 		assert.ok(!target.policy_exists, 'Refusing a database with an existing D4 catalogue');
 		console.log(`LEDGER=${target.ledger} origin=${target.origin} cluster=${target.cluster}`);
 		const fixture = await withTransaction(owner, async db => {
 			const { rows: [session] } = await db.query('SELECT system_identifier::text AS cluster FROM pg_control_system()');
 			assert.equal(session.cluster, clusterId);
-			return seedFixture(db, policy, profile === 'Elapsed');
+			return seedFixture(db, policy, profile === 'Elapsed', profile === 'Manual');
 		});
-		console.log(`PUBLISHED D4 once and sealed terms ${fixture.policies.map(term => term.id).join(',')} in ${fixture.academicYear}`);
+		console.log(`PUBLISHED D4 once and sealed terms ${fixture.policies.map(term => term.id).join(',')} current academic year ${fixture.academicYear}`);
 
 		const { rows: [login] } = await runtime.query<{
 			role: string; login: string; db: string; started: string; publisher: boolean;

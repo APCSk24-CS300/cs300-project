@@ -2118,7 +2118,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an activity
-         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description Requires activity.manage, organizational scope and explicit ActivityManage assignment. Publish a ready draft with an exact approved Base rule, explicit no participation points or a deferred outcome. Retry with identical fields and version.
          */
         post: operations["publishManagerActivity"];
         delete?: never;
@@ -4257,6 +4257,8 @@ export interface components {
             };
             groups: {
                 display?: components["schemas"]["PolicyDisplayText"];
+                criterionDisplay?: components["schemas"]["PolicyDisplayText"];
+                categoryDisplay?: components["schemas"]["PolicyDisplayText"];
                 /** @description Policy-defined logical group key returned by the options operation. */
                 groupKey: string;
                 sectionKey: string;
@@ -4630,6 +4632,8 @@ export interface components {
         } | {
             /** @enum {string} */
             state: "bound";
+            criterionCode?: string;
+            ruleDisplay?: components["schemas"]["PolicyDisplayText"];
             binding: {
                 activityId?: string;
                 semesterId: string;
@@ -4661,6 +4665,7 @@ export interface components {
             sections?: {
                 sectionKey: string;
                 category: number;
+                categoryDisplay?: components["schemas"]["PolicyDisplayText"];
                 ruleKeys: string[];
                 vi?: components["schemas"]["ActivityTrainingPolicyRuleLabel"];
                 en?: components["schemas"]["ActivityTrainingPolicyRuleLabel"];
@@ -4695,6 +4700,13 @@ export interface components {
         ParticipationHistoryItem: {
             registrationId: string;
             activity: components["schemas"]["Function7ActivityRef"];
+            scheduleTimes?: {
+                sessionId: string;
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+            }[];
             semesterIds: string[];
             /** @enum {string|null} */
             outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
@@ -4710,6 +4722,13 @@ export interface components {
         ParticipationHistoryDetail: {
             registrationId: string;
             activity: components["schemas"]["Function7ActivityRef"];
+            scheduleTimes?: {
+                sessionId: string;
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+            }[];
             semesterIds: string[];
             /** @enum {string|null} */
             outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
@@ -7459,6 +7478,8 @@ export interface components {
             /** @description Historical legacy display reference only. */
             legacyCriterionId: string | null;
             subjectLabel: string;
+            criterionCode?: string;
+            subjectDisplay?: components["schemas"]["PolicyDisplayText"];
             /** @enum {string} */
             subjectState: "known" | "unavailable" | "legacy";
             /** @enum {string} */
@@ -7473,6 +7494,7 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
             proposedRule: components["schemas"]["NullablePolicyRuleRef"];
+            proposedRuleDisplay?: components["schemas"]["PolicyDisplayText"];
             evidence: components["schemas"]["Evidence"][];
         };
         Prompt: {
@@ -7877,12 +7899,18 @@ export interface components {
             }[];
             rule: components["schemas"]["PolicyRuleRef"];
             semesterId: string;
+            criterionCode?: string;
+            criterionDisplay?: components["schemas"]["PolicyDisplayText"];
+            categoryDisplay?: components["schemas"]["PolicyDisplayText"];
             display?: components["schemas"]["PolicyDisplayText"];
             label: string;
         };
         /** @description Owner-authorized logical subject. Outcome or status identity can span changing rule values. */
         PolicySubjectOption: {
             subjectRef: string;
+            criterionCode?: string;
+            criterionDisplay?: components["schemas"]["PolicyDisplayText"];
+            categoryDisplay?: components["schemas"]["PolicyDisplayText"];
             display?: components["schemas"]["PolicyDisplayText"];
             label: string;
             /** @enum {string} */
@@ -9332,6 +9360,10 @@ export interface operations {
             query?: {
                 semesterId?: string;
                 activityId?: string;
+                /** @description Comma-separated semester IDs; mutually exclusive with semesterId. */
+                semesterIds?: string;
+                /** @description Literal activity title or code substring, case and Vietnamese accent insensitive. */
+                q?: string;
                 page?: number;
                 limit?: number;
             };
@@ -14313,9 +14345,8 @@ export interface operations {
     publishManagerActivity: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
-                "If-Match"?: components["parameters"]["IfMatch"];
+            header: {
+                "If-Match": string;
             };
             path: {
                 /** @description Activity identifier, e.g. ACT001. */
@@ -14323,7 +14354,27 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    semesterId: string;
+                    policyKey: string;
+                    interpretationRevision: string;
+                    packageDigest: string;
+                    publicationRef: string;
+                    reason: string;
+                    /** @enum {string} */
+                    mode: "required_numeric_base" | "participation_only" | "outcome_deferred";
+                    ruleKey?: string;
+                } & ({
+                    /** @enum {unknown} */
+                    mode?: "required_numeric_base";
+                } | {
+                    /** @enum {unknown} */
+                    mode?: "participation_only" | "outcome_deferred";
+                });
+            };
+        };
         responses: {
             /** @description Activity published. */
             200: {
@@ -14335,10 +14386,19 @@ export interface operations {
                     "application/json": components["schemas"]["ManagerActivityResponse"];
                 };
             };
+            /** @description Malformed request or version header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The activity is not a draft (`INVALID_TRANSITION`). */
+            /** @description Publication conflicts with the current activity or scoring policy. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14348,7 +14408,16 @@ export interface operations {
                 };
             };
             412: components["responses"]["PreconditionFailed"];
-            /** @description The activity cannot be published (`NOT_PUBLISHABLE`); `errors[]` explains each reason. */
+            /** @description JSON is required. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid selection or incomplete activity. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14359,6 +14428,15 @@ export interface operations {
             };
             /** @description The If-Match header is required. */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Scoring configuration unavailable. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15480,6 +15558,11 @@ export interface operations {
                                 /** @description Accepted active query filters. */
                                 filters?: Record<string, never>;
                                 items?: components["schemas"]["ActivityDiscoverySummary"][];
+                                /** @description Published scoring criteria across visible activities, returned on page 1. */
+                                scoreCriteria?: {
+                                    value: string;
+                                    label: string;
+                                }[];
                                 pagination?: {
                                     page: number;
                                     limit: number;

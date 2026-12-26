@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 process.env.JWT_SECRET = 'manager-history-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
-const { ManagerWorld } = await import('../helpers/managerWorld.ts');
+const { ManagerWorld, publicationFixture } = await import('../helpers/managerWorld.ts');
 const { assertMatchesContract } = await import('../helpers/openapiContract.ts');
 
 let world: InstanceType<typeof ManagerWorld>;
@@ -67,7 +67,11 @@ test('publishing a club draft from the faculty is marked; creating it from the f
 	});
 	assert.equal(created.status, 201);
 	const id = created.body.data.activityId;
-	const published = await call('MF', 'POST', `/manager/activities/${id}/publish`, {}, 1);
+	// Creation links the creator. Exercise the unassigned case before restoring that link.
+	assert.ok(world.links.delete(`MF|${id}`));
+	assert.equal((await call('MF', 'POST', `/manager/activities/${id}/publish`, publicationFixture, 1)).status, 403);
+	world.links.add(`MF|${id}`);
+	const published = await call('MF', 'POST', `/manager/activities/${id}/publish`, publicationFixture, 1);
 	assert.equal(published.status, 200, JSON.stringify(published.body));
 	const items = (await history('MC', id)).body.data.items;
 	assert.deepEqual(items.map((i: any) => [i.action, i.actorScope]), [['activity.publish', 'faculty'], ['activity.create', 'faculty']]);

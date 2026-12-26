@@ -8,7 +8,7 @@ import { ensureManager } from "@/mocks/db/manager-activities";
 import { readDb, setMockFailures } from "@/mocks/db/store";
 import { expectNoA11yViolations, mockRouter, renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
 
-const vectors = readFileSync(path.resolve(process.cwd(), "../specs/007-activity-management/samples/import-vectors.csv"), "utf8");
+const vectors = readFileSync(path.resolve(process.cwd(), "../specs/011-activity-management/samples/import-vectors.csv"), "utf8");
 
 function setup(as = "manager1@example.invalid") {
   signInAs(as);

@@ -44,7 +44,7 @@ DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
     OR EXISTS (SELECT FROM public.numbered_migration_plans
-      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-7])$'
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-8])$'
         AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
@@ -67,7 +67,8 @@ BEGIN
       (20,'047_trusted_training_policy_publication'), (21,'048_rule_bound_training_evidence'),
       (22,'049_f7_declarative_scoring_effects'), (23,'050_c4_request_scoring_effects'),
       (24,'052_training_score_lifecycle'), (25,'053_complete_training_score_lifecycle'),
-      (26,'054_verification_notice_runtime'), (27,'055_evidence_cleanup_writer_barrier')
+      (26,'054_verification_notice_runtime'), (27,'055_evidence_cleanup_writer_barrier'),
+      (28,'057_student_semester_references')
     ) AS release(version,name)
     JOIN public.numbered_migration_plans receipt ON receipt.version = 'd3.2-v' || release.version
     LEFT JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v' || (release.version - 1)
@@ -77,7 +78,7 @@ BEGIN
       OR (receipt.origin,receipt.ai_enabled,receipt.dispositions)
         IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions)
   ) THEN
-    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v27 history';
+    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v28 history';
   END IF;
 END
 $release_lineage$;

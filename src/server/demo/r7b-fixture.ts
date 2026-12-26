@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import type { PoolClient } from 'pg';
+import { ReferenceDataRepository } from '../src/repositories/ReferenceDataRepository.ts';
+import { calendarFor, termsAt, vnDay } from '../src/services/referenceCalendar.ts';
 import { pinTrainingScoreTerm } from '../src/services/TrainingScoreLifecycle.ts';
 import type { compileTrainingPolicy } from '../src/services/TrainingPolicyCompiler.ts';
 import { seedSyntheticDb03Projections } from '../tests/helpers/declarativeScoreSeed.ts';
@@ -64,7 +66,65 @@ async function restorePublisher(db: PoolClient) {
 		REVOKE USAGE ON SEQUENCE "AuditLog_audit_id_seq" FROM training_policy_publisher`);
 }
 
-async function createCalendar(db: PoolClient, elapsed: boolean) {
+// Manual fixture uses the seeded reference calendar, never a future year with past dates.
+// Canonical Semester date windows use one representative calendar, not a union of different
+// program date windows. Term remains authoritative for per-student timing and finalization.
+async function createManualCalendar(db: PoolClient) {
+	const { rows: [program] } = await db.query<{ id: string }>(`SELECT program_id::text AS id FROM "Program" WHERE code='TT'`);
+	assert.ok(program?.id, 'Missing seeded TT program');
+	const data = await ReferenceDataRepository.readResolutionData(db);
+	const day = vnDay(new Date());
+	const context = { programId: program.id, facultyId: faculty };
+	const current = termsAt(data, day, context).filter(({ term }) => term.type === 'regular' && term.conductEvaluated);
+	assert.equal(current.length, 1, 'Expected one current TT conduct term');
+	assert.ok(current[0].term.endDateConfirmed && current[0].term.endDate, 'Current demo term must support lifecycle');
+	const previous = data.years.flatMap(year => {
+		const calendar = calendarFor(data, program.id, faculty, year.code);
+		return (calendar?.terms ?? []).filter(term => term.type === 'regular' && term.conductEvaluated &&
+			term.endDateConfirmed && term.endDate && term.endDate < day).map(term => ({ calendar: calendar!, term }));
+	}).sort((a,b) => a.term.startDate.localeCompare(b.term.startDate)).slice(-2);
+	assert.equal(previous.length, 2, 'Expected two ended TT conduct terms');
+	const chosen = [...previous, current[0]];
+	const codeOf = (row: typeof chosen[number]) => row.term.code.slice(2) + row.calendar.academicYearCode.slice(0,4);
+	const fixed = new Map(chosen.map((row,i) => [codeOf(row), Number(termIds[i])]));
+	assert.equal(fixed.size, 3);
+	await db.query(`INSERT INTO "Semester" (semester_id,quarter_academic_year,starts_at,ends_at)
+		VALUES (20201,'12020','2020-09-01','2021-01-31') ON CONFLICT (semester_id) DO NOTHING`);
+	// Choose known dated reference terms; prefer the selected student's calendar, then
+	// confirmed dates. Do not edit Term or confirm pending calendar dates.
+	const candidates = data.calendars.filter(c => c.isActive).flatMap(calendar => calendar.terms
+		.filter(term => term.type === 'regular' && term.conductEvaluated && term.endDate)
+		.map(term => ({ calendar, term })));
+	const codes = [...new Set(candidates.map(codeOf))].sort();
+	for (const code of codes) {
+		const group = candidates.filter(row => codeOf(row) === code);
+		const preferred = group.find(row => row.calendar.calendarId === calendarFor(data, program.id, faculty, row.calendar.academicYearCode)?.calendarId && row.term.endDateConfirmed)
+			?? group.find(row => row.term.endDateConfirmed) ?? group[0];
+		const id = fixed.get(code) ?? 850000 + Number(code.slice(1))*10 + Number(code[0]);
+		const existing = await db.query<{ id: number }>(`SELECT semester_id AS id FROM "Semester" WHERE btrim(quarter_academic_year)=$1`,[code]);
+		assert.ok(existing.rowCount === 0, `Unexpected existing canonical Semester ${code} in fresh fixture`);
+		await db.query(`INSERT INTO "Semester"(semester_id,quarter_academic_year,starts_at,ends_at) VALUES ($1,$2,$3,$4)`,
+			[id,code,preferred.term.startDate,preferred.term.endDate]);
+	}
+	const { rows: allTerms } = await db.query<{ id: number }>(`SELECT t.term_id AS id FROM "Term" t JOIN "TermCalendar" c USING(calendar_id)
+		WHERE c.is_active AND t.type='regular' AND t.conduct_evaluated AND t.code IN ('HK1','HK2','HK3') ORDER BY t.term_id`);
+	for (const { id } of allTerms) {
+		const { rows: [mapping] } = await db.query<{ status: string }>('SELECT public.d2b_reconcile_mapping($1) AS status',[id]);
+		assert.equal(mapping.status,'mapped',`Unresolved calendar Term ${id}`);
+	}
+	const academicYear = current[0].calendar.academicYearCode;
+	await db.query(`UPDATE "Student" SET program_id=$2,enrollment_year=$3 WHERE user_id=$1 AND faculty_id=$4`,
+		[student,program.id,Number(previous[0].calendar.academicYearCode.slice(0,4))-1,faculty]).then(r=>assert.equal(r.rowCount,1));
+	console.log('MANUAL_CALENDAR',JSON.stringify({academicYear, day, mappedTerms:allTerms.length, canonicalSemesters:codes.length,
+		selected:chosen.map((row,i)=>({semesterId:termIds[i],code:codeOf(row),termId:row.term.termId,start:row.term.startDate,end:row.term.endDate}))}));
+	return academicYear;
+}
+
+async function createCalendar(db: PoolClient, elapsed: boolean, manual: boolean) {
+	let academicYear: string;
+	if (manual) {
+		academicYear = await createManualCalendar(db);
+	} else {
 	// Use a distinct synthetic calendar label. The actual dates are relative to the local database clock.
 	const { rows: [{ year }] } = await db.query<{ year: number }>(`
 		SELECT y AS year FROM generate_series(extract(year FROM current_date)::int,
@@ -72,7 +132,7 @@ async function createCalendar(db: PoolClient, elapsed: boolean) {
 		WHERE NOT EXISTS (SELECT FROM "AcademicYear" a WHERE left(a.code,4)=y::text)
 			AND NOT EXISTS (SELECT FROM "Semester" s WHERE right(btrim(s.quarter_academic_year),4)=y::text)
 		ORDER BY y LIMIT 1`);
-	const academicYear = `${year}-${year + 1}`;
+	academicYear = `${year}-${year + 1}`;
 	const { rows: [{ id: yearId }] } = await db.query(`INSERT INTO "AcademicYear"(code,start_date,end_date)
 		VALUES ($1,CURRENT_DATE-210,CURRENT_DATE+100) RETURNING academic_year_id AS id`, [academicYear]);
 	const { rows: [{ id: calendar }] } = await db.query(`
@@ -95,6 +155,7 @@ async function createCalendar(db: PoolClient, elapsed: boolean) {
 		SELECT $1,'HK'||left(quarter_academic_year,1),left(quarter_academic_year,1)::int,'regular',
 			'HK'||left(quarter_academic_year,1),'HK'||left(quarter_academic_year,1),starts_at,ends_at,true
 		FROM "Semester" WHERE semester_id=ANY($2::int[])`, [calendar, termIds]);
+	}
 	await db.query(`INSERT INTO "StudentSemesterFaculty"
 		(student_user_id,semester_id,faculty_id,source_ref,certified_by_user_id,certified_at)
 		SELECT $1,semester_id,$2,'r7b-synthetic-roster',$3,(starts_at+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'
@@ -206,10 +267,10 @@ async function seedActivity(db: PoolClient, policy: DemoPolicy, id: string, base
 	return String(registration);
 }
 
-export async function seedFixture(db: PoolClient, compiled: Policy, elapsed: boolean) {
+export async function seedFixture(db: PoolClient, compiled: Policy, elapsed: boolean, manual = false) {
 	await db.query("SET LOCAL TIME ZONE 'UTC'");
 	const baseline = await publicationPrivileges(db);
-	const { terms, academicYear } = await createCalendar(db, elapsed);
+	const { terms, academicYear } = await createCalendar(db, elapsed, manual);
 	await provisionPublisher(db);
 	const policies = await publishCatalogue(db, compiled, terms);
 	await db.query('SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED');
@@ -239,6 +300,18 @@ export async function seedFixture(db: PoolClient, compiled: Policy, elapsed: boo
 			unbound: await seedActivity(db, policies[2], activities.unbound),
 		}),
 	};
+	if (manual) {
+		const draft = await db.query(`INSERT INTO "Activity"(activity_id,organization_id,title,description,category_id,semester_id,scoring_semester_id,
+			capacity,registration_opens_at,registration_closes_at,status,created_by_user_id,min_attended_sessions)
+			SELECT 'R7B-PUBLISH-DRAFT',organization_id,'R7B - Publish scoring demo','Synthetic draft for explicit participation criterion selection',
+				category_id,semester_id,scoring_semester_id,20,now()+interval '1 hour',now()+interval '1 day','draft',$1,1
+			FROM "Activity" WHERE activity_id=$2`,[activityManager,activities.live]);
+		assert.equal(draft.rowCount,1);
+		await db.query(`INSERT INTO "ActivityManage"(activity_id,user_id) VALUES ('R7B-PUBLISH-DRAFT',$1)`,[activityManager]);
+		await db.query(`INSERT INTO "ActivitySchedule"(activity_id,starts_at,ends_at,location,is_mandatory)
+			VALUES ('R7B-PUBLISH-DRAFT',now()+interval '2 days',now()+interval '2 days 2 hours','Synthetic demo',true)`);
+		console.log('MANUAL_PUBLISH_DRAFT=R7B-PUBLISH-DRAFT (not published; readiness to verify in UC18)');
+	}
 	const { rows: [{ category }] } = await db.query(`SELECT category_id::text AS category FROM "Activity" WHERE activity_id=$1`, [activities.live]);
 	return { policies, academicYear, registrations, office: String(office), category: String(category) };
 }

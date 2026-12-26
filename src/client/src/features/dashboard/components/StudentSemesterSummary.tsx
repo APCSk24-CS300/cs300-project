@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { registrationService } from "@/features/registrations/services/registration.service";
 import type { ActivityRegistrationDetail } from "@/features/registrations/types/registration";
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { trainingScoresApi } from "@/features/student-training-scores/training-scores-api";
 import { policyScoreMessages } from "@/features/student-training-scores/messages";
 
@@ -80,14 +81,15 @@ export function StudentSemesterSummary() {
   const summary = useAsyncResource(loadSemesterSummary, ["student-current-semester-summary"]);
   const score = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
   const scoreCopy = policyScoreMessages[locale === "vi" ? "vi" : "en"];
-  const provisional = score.data?.provisionalTotal;
+  const provisional = score.data?.resultStage === "final" ? null : score.data?.provisionalTotal;
   const total = provisional ?? (score.data?.classificationStatus === "requires_review" ? null : score.data?.total) ?? null;
   const maximum = score.data?.maximum;
   const stage = score.data?.resultStage;
   const detail = score.status === "loading" ? scoreCopy.loadingCurrent
     : stage === "final" ? <>{scoreCopy.final}
       {score.data?.confirmedZero && <> · <span>{scoreCopy.effects.confirmed_zero}</span></>}</>
-    : provisional != null ? scoreCopy.provisional
+    : provisional != null ? <>{scoreCopy.provisional}
+      {stage && stage !== "live" && <> · {scoreCopy[stage]}</>}</>
     : total !== null && stage ? <>
       <span>{scoreCopy.liveScore}</span>
       {stage !== "live" && <> · <span>{scoreCopy[stage]}</span></>}
@@ -97,7 +99,8 @@ export function StudentSemesterSummary() {
     : score.data?.classificationStatus === "requires_review" ? scoreCopy.classificationStates.requires_review
     : scoreCopy.states[score.data?.status ?? "unavailable"];
   const value = total === null ? "—" : String(total) + (maximum == null ? "" : ` / ${maximum}`);
-  const scores = <MetricCard title={scoreCopy.dashboardTitle} value={value} detail={detail}
+  const scores = <MetricCard title={scoreCopy.dashboardTitle} value={value} detail={<>{detail}{score.data?.classification && <> · {policyDisplay(locale === "vi" ? "vi" : "en", score.data.classificationDisplay, "label",
+      (scoreCopy.grades as Record<string,string>)[score.data.classification] ?? score.data.classification)}</>}</>}
     href="/student/training-scores" actionLabel={scoreCopy.dashboardAction} />;
   if (summary.status === "loading") {
     return <>

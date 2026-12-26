@@ -202,7 +202,7 @@ export class NotificationService {
 		if (item.targetType === 'activity' && isVerificationDeadlineNotice(item.type)) {
 			const available = role === 'manager' && item.targetId === item.activityId &&
 				await this.store.resolveVerificationActivity?.(recipientUserId, item.targetId) === true;
-			return { available, href: available ? `/manager/attendance-result/activities/${encodeURIComponent(item.targetId)}` : null };
+			return { available, href: available ? `/manager/attendance-result/${encodeURIComponent(item.targetId)}` : null };
 		}
 		if (!await this.store.resolveTarget(recipientUserId, item.targetType, item.targetId)) return { available: false, href: null };
 		if (['activity', 'announcement'].includes(item.targetType)) {

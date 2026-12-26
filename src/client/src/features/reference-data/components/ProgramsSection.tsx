@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -9,6 +10,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
+import { IconButton } from "@/components/ui/IconButton";
 import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TextInput } from "@/components/ui/TextInput";
@@ -79,8 +81,8 @@ export function ProgramsSection({ onNotice }: { onNotice: (notice: string) => vo
       key: "actions", header: t("common.actions"), className: "text-right whitespace-nowrap",
       cell: (p) => (
         <div className="flex flex-nowrap justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => open(p)} aria-label={`${t("common.edit")}: ${p.code}`}>{t("common.edit")}</Button>
-          <Button size="sm" variant="dangerOutline" onClick={() => setRemoving(p)} aria-label={`${t("common.remove")}: ${p.code}`}>{t("common.remove")}</Button>
+          <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${t("common.edit")}: ${p.code}`} onClick={() => open(p)} />
+          <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${t("common.remove")}: ${p.code}`} onClick={() => setRemoving(p)} />
         </div>
       ),
     },

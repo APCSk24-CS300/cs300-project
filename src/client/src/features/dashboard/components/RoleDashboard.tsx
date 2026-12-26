@@ -51,18 +51,18 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
         : t("subtitleAdmin");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader title={t("title")} description={t("welcome", { name: user.fullName })} actions={actions} />
       <AccountDetailsCard user={user} />
 
       {user.role === "administrator" ? <AdminInsightsSection /> : null}
 
       <section aria-labelledby="overview-heading">
-        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="overview-heading" className="text-xl font-semibold text-heading">{t("overview")}</h2>
-          <span className="text-sm text-text-muted">{overviewSubtitle}</span>
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="overview-heading" className="text-lg font-semibold text-heading">{t("overview")}</h2>
+          <span className="text-xs text-text-muted sm:text-sm">{overviewSubtitle}</span>
         </div>
-        <div className="stagger grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {sections.map((section) => {
             const action: (typeof OVERVIEW_ACTIONS)[string] | undefined = user.role === "manager" && section.id === "upcoming"
               ? { destination: "activities", label: "manageActivities" }

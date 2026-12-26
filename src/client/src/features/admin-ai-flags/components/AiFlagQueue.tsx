@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { EyeIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { ActionToast } from "@/components/ui/ActionToast";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +10,7 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
+import { IconButton } from "@/components/ui/IconButton";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
@@ -55,9 +57,7 @@ export function AiFlagQueue({ service = adminAiFlagService }: { service?: AdminA
       key: "open",
       header: <span className="sr-only">{t("open")}</span>,
       cell: (f) => (
-        <Button size="sm" variant="outline" onClick={() => setSelected(f.flagId)} aria-label={`${t("open")} ${t("detailTitle", { id: f.flagId })}`}>
-          {t("open")}
-        </Button>
+        <IconButton size="sm" variant="outline" icon={EyeIcon} label={`${t("open")} ${t("detailTitle", { id: f.flagId })}`} onClick={() => setSelected(f.flagId)} />
       ),
     },
   ];

@@ -19,7 +19,7 @@ This feature builds on phase 1 (`002-ai-prompt-endpoint`), which already lets a 
 - Refusing off-topic requests (such as writing program code or homework) and attempts to override the assistant's rules.
 - Answers grounded in myHCMUS information: published activities, scoring rules, official procedures, and the asking user's own records.
 - Personalized activity recommendations based on the student's interests, schedule, participation history and training-score needs (UC-06).
-- Manager help for planning events: hosting rules, allowed venues, and suggested training-points sections.
+- ~~Manager help for planning events through the chat~~ (withdrawn 2026-12-26, see US6): managers do not use the chat assistant. Their only AI feature is the training-section suggestion in the activity form (`specs/019-rag-section-suggestions`).
 - Two usage bars per user (5-hour and weekly), plus spam protection.
 - A disclaimer about what is and is not stored.
 - Usage records, a monitoring dashboard, a review queue for flagged messages, per-user limits, a monthly budget and an off switch for administrators.
@@ -132,7 +132,9 @@ A student asks "Which volunteer activities can I still register for this semeste
 
 ---
 
-### User Story 6 - Managers get help planning events (Priority: P3)
+### User Story 6 - Managers get help planning events (Priority: P3) — WITHDRAWN
+
+> **Withdrawn 2026-12-26.** The team agreed that the assistant is for students, because myHCMUS is student-oriented. Managers have no chat assistant and no Assistant item in their navigation. Their only AI feature is the training-section suggestion in the activity form, which keeps the same rules as scenario 3 below (advisory, up to 3 sections from the current semester's active rules, never sets points); see `specs/019-rag-section-suggestions`. The text below is kept for history only.
 
 A manager asks "What rules apply to an outdoor event with 200 people?", "Which venues can hold 150 people?" or "Which training-points section does my blood donation day fit, and how many points?" The assistant answers from the official hosting rules and venue list, and suggests up to three matching sections with the points range for the current semester. The suggestion is clearly marked as needing confirmation by the Student Affairs Office; the assistant never sets points itself.
 
@@ -263,4 +265,4 @@ A manager asks "What rules apply to an outdoor event with 200 people?", "Which v
 - "Eligible" means the activity has no faculty restriction or lists the student's faculty.
 - The 30-day retention of flagged content is accepted by the team as a change to `002` FR-014, on condition of the notice in US4.
 - Roles today are student, manager and administrator (`Role` table), with one assigned role per account (vision document 1.1.0). New AI permissions are added to the existing permission tables.
-- UC-06 currently lists only the Student as actor. The team decided on 18/11/2026 that Activity Managers also use the assistant (US6); UC-06 is to be amended by the requirements owner to add Activity Manager as an actor.
+- UC-06 lists only the Student as actor, and that stays as it is. An earlier draft of this spec said the team had decided on 18/11/2026 that Activity Managers also use the assistant; no team record supports that, and the team confirmed on 26/12/2026 that the assistant is for students only (US6 withdrawn). UC-06 needs no amendment.

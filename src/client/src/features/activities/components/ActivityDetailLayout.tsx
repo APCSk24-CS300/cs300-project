@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useDateParts } from "@/features/activity-discovery/components/parts";
+import { useCategoryLabel } from "@/features/activity-discovery/lib/category-label";
 import { ActivityAbout, CARD_HEADING, DetailCard } from "@/features/activities/components/detail/ActivityAbout";
 import { ActivityDetailHero } from "@/features/activities/components/detail/ActivityDetailHero";
 import { ActivityFiles, type ActivityFile } from "@/features/activities/components/detail/ActivityFiles";
@@ -45,6 +46,7 @@ export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel
   const td = useTranslations("activityDetail");
   const tDetail = useTranslations("registrations.detail");
   const tCard = useTranslations("discovery.card");
+  const categoryLabel = useCategoryLabel();
   const locale = useLocale() as Locale;
   const dates = useDateParts();
   const extra = useExtraFacts(a);
@@ -60,7 +62,7 @@ export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel
         title={a.title}
         organizerLine={[a.organizer, a.semesters.join(", ")].filter(Boolean).join(" · ")}
         category={a.category}
-        categoryLabel={a.category}
+        categoryLabel={a.category ? categoryLabel(a.category) : ""}
         date={a.start ? { weekday: dates.weekday(a.start), day: dates.day(a.start), month: dates.month(a.start) } : null}
         tbaLabel={tCard("tba")}
       />

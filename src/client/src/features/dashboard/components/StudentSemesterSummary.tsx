@@ -61,13 +61,13 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
 
 function MetricCard({ title, value, detail, href, actionLabel }: { title: string; value: string; detail: ReactNode; href: string; actionLabel: string }) {
   return (
-    <article className="flex min-h-40 flex-col justify-between gap-4 rounded-card border border-divider bg-surface p-5 shadow-card">
+    <article className="flex min-h-32 flex-col justify-between gap-3 rounded-card border border-divider bg-surface p-4 shadow-card">
       <div>
-        <h3 className="text-base font-semibold text-heading">{title}</h3>
-        <p className="mt-3 text-3xl font-bold tabular-nums text-primary">{value}</p>
-        <p className="mt-1.5 text-sm leading-relaxed text-text-muted">{detail}</p>
+        <h3 className="text-sm font-semibold text-heading">{title}</h3>
+        <p className="mt-2 text-2xl font-bold tabular-nums text-primary">{value}</p>
+        <p className="mt-1 text-xs leading-relaxed text-text-muted sm:text-[0.8125rem]">{detail}</p>
       </div>
-      <div className="border-t border-divider pt-3">
+      <div className="border-t border-divider pt-2.5">
         <Button href={href} variant="outline" size="sm">{actionLabel}</Button>
       </div>
     </article>

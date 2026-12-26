@@ -129,4 +129,4 @@ export function PrimaryAction({
 
 /** The secondary action of the card (Follow). */
 export const SECONDARY_ACTION =
-  "inline-flex min-h-11.5 w-full items-center justify-center gap-2 rounded-[14px] border border-border-subtle bg-surface px-4 text-[0.90625rem] font-semibold text-primary-dark hover:bg-hover-tint focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-info-surface";
+  "inline-flex min-h-11.5 w-full items-center justify-center gap-2 rounded-[14px] border border-border-subtle bg-surface px-4 text-[0.90625rem] font-semibold text-primary-dark hover:bg-hover-tint focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-info-surface aria-pressed:font-bold";

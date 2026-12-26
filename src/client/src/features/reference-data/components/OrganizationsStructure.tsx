@@ -2,8 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { ArrowsOutCardinalIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -174,9 +176,9 @@ export function OrganizationsStructure({ onNotice }: { onNotice: (notice: string
               {org.facultyId ? <Badge tone="info">{t("facultyLink")}</Badge> : null}
             </div>
             <div className="flex flex-nowrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => open(org)} aria-label={`${tc("edit")}: ${localName(org)}`}>{tc("edit")}</Button>
-              <Button size="sm" variant="outline" onClick={() => openMove(org)} aria-label={`${t("move")}: ${localName(org)}`}>{t("move")}</Button>
-              <Button size="sm" variant="dangerOutline" onClick={() => setRemoving({ name: localName(org), call: () => referenceDataService.removeOrganization(org) })} aria-label={`${tc("remove")}: ${localName(org)}`}>{tc("remove")}</Button>
+              <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${tc("edit")}: ${localName(org)}`} onClick={() => open(org)} />
+              <IconButton size="sm" variant="outline" icon={ArrowsOutCardinalIcon} label={`${t("move")}: ${localName(org)}`} onClick={() => openMove(org)} />
+              <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${tc("remove")}: ${localName(org)}`} onClick={() => setRemoving({ name: localName(org), call: () => referenceDataService.removeOrganization(org) })} />
             </div>
           </li>
         ))}

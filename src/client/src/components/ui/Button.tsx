@@ -28,7 +28,7 @@ type ButtonProps = {
   "children" | "className" | "onClick"
 >;
 
-const variantClasses: Record<ButtonVariant, string> = {
+export const buttonVariantClasses: Record<ButtonVariant, string> = {
   primary:
     "bg-primary text-on-primary shadow-sm hover:bg-primary-dark hover:shadow-card disabled:hover:bg-primary disabled:hover:shadow-sm",
   secondary:
@@ -75,8 +75,8 @@ export function Button({
   const isDisabled = Boolean(disabled) || isLoading;
   const shouldShowSpinner = isLoading && showLoadingSpinner;
   const classes = cn(
-    "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold transition-[color,background-color,border-color,box-shadow,outline-offset,scale] active:scale-[0.97] disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none",
-    variantClasses[variant],
+    "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition-[color,background-color,border-color,box-shadow,outline-offset,scale] active:scale-[0.97] disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none",
+    buttonVariantClasses[variant],
     sizeClasses[size],
     // Anchors the spinner, which sits in the padding so the button keeps its width while pending.
     shouldShowSpinner && !leftIcon && "relative",

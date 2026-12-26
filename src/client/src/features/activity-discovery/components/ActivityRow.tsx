@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
 import { categoryTheme, GRAY_FILL } from '../config/categoryTheme';
 import { deriveActivityStatus, placesLeft } from '../lib/card-model';
+import { useCategoryLabel } from '../lib/category-label';
 import { ActivityCta } from './ActivityCta';
 import { CapacityMeter } from './CapacityMeter';
 import { FollowButton } from './FollowButton';
@@ -14,6 +15,7 @@ import { StatusPill } from './StatusPill';
 export function ActivityRow({ variant, ...props }: CardProps & { variant: 'list' | 'compact' }) {
 	const { model, now, href } = props;
 	const t = useTranslations('discovery.card');
+	const categoryLabel = useCategoryLabel();
 	const dates = useDateParts();
 	const status = deriveActivityStatus(model, now);
 	const theme = categoryTheme(model.category);
@@ -33,7 +35,7 @@ export function ActivityRow({ variant, ...props }: CardProps & { variant: 'list'
 			)}
 		</div>
 	);
-	const kicker = <span className={cn('min-w-0 truncate text-[0.6875rem] font-bold tracking-wider uppercase', theme.ink)}>{model.category || t('otherCategory')}</span>;
+	const kicker = <span className={cn('min-w-0 truncate text-[0.6875rem] font-bold tracking-wider uppercase', theme.ink)}>{model.category ? categoryLabel(model.category) : t('otherCategory')}</span>;
 
 	if (compact) {
 		return (

@@ -4,6 +4,7 @@ import { msg } from "@/i18n/message";
 import { useMessage } from "@/i18n/useMessage";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -12,6 +13,7 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
+import { IconButton } from "@/components/ui/IconButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput } from "@/components/ui/TextInput";
@@ -96,18 +98,15 @@ export function CategoriesSection() {
       className: "text-right whitespace-nowrap",
       cell: (c) => (
         <div className="flex flex-nowrap justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => setEditing({ ...c })}>
-            {t("edit")}
-          </Button>
+          <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={t("edit")} onClick={() => setEditing({ ...c })} />
           {c.isActive ? (
-            <Button
+            <IconButton
               size="sm"
               variant="dangerOutline"
+              icon={ProhibitIcon}
+              label={t("deactivateName", { name: c.name })}
               onClick={() => setRemoving(c)}
-              aria-label={t("deactivateName", { name: c.name })}
-            >
-              {t("deactivate")}
-            </Button>
+            />
           ) : null}
         </div>
       ),

@@ -8,16 +8,24 @@ function escapeHtml(value: string): string {
 		.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-function registrationsUrl(appUrl?: string): string | null {
+function appPageUrl(appUrl: string | undefined, path: string): string | null {
 	try {
 		const url = new URL(appUrl?.trim() ?? '');
 		if (url.protocol === 'https:' && !url.username && !url.password) {
-			return new URL('/student/registrations', url.origin).href;
+			return new URL(path, url.origin).href;
 		}
 	} catch {
-		// The reminder also works without an app URL.
+		// The email also works without an app URL.
 	}
 	return null;
+}
+
+function registrationsUrl(appUrl?: string): string | null {
+	return appPageUrl(appUrl, '/student/registrations');
+}
+
+function settingsUrl(appUrl?: string): string | null {
+	return appPageUrl(appUrl, '/settings#notifications');
 }
 
 export function registeredReminderEmailContent(title: string, startsAt: Date, appUrl?: string) {
@@ -25,11 +33,15 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 	const intro = 'You have a confirmed registration for this upcoming activity.';
 	const instructions = 'Open My Registrations in myHCMUS to review the activity and its sessions.';
 	const url = registrationsUrl(appUrl);
+	const preferencesUrl = settingsUrl(appUrl);
 	const text = [
 		intro,
 		title,
 		`Starts: ${activityStart.format(startsAt)} (Vietnam time)`,
-		url ? `View My Registrations: ${url}` : instructions
+		url ? `View My Registrations: ${url}` : instructions,
+		preferencesUrl
+			? `To change your email preferences, visit Settings: ${preferencesUrl}`
+			: 'To change your email preferences, open Settings in myHCMUS.'
 	].join('\n\n');
 
 	const action = url
@@ -39,6 +51,10 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 			</td>
 		</tr></table>`
 		: `<p style="margin:0;font-size:15px;line-height:23px;color:#4d586b;">${instructions}</p>`;
+
+	const preferencesFooter = preferencesUrl
+		? `<p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:18px;">To change your email preferences, visit <a href="${escapeHtml(preferencesUrl)}" style="color:#1f4fa3;">myHCMUS Settings</a>.</p>`
+		: `<p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:18px;">To change your email preferences, open Settings in myHCMUS.</p>`;
 
 	const html = `<!doctype html>
 <html lang="en">
@@ -67,13 +83,52 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 						</td></tr>
 					</table>
 					<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-						<tr><td style="padding-top:22px;">${action}</td></tr>
+						<tr><td style="padding-top:22px;">${action}${preferencesFooter}</td></tr>
 					</table>
 				</td></tr>
 			</table>
 			</div>
 		</td></tr>
 	</table>
+</body>
+</html>`;
+
+	return { subject, text, html };
+}
+
+export function registrationConfirmationEmailContent(title: string, appUrl?: string) {
+	const subject = 'myHCMUS registration confirmed: ' + title.replace(/[\r\n]+/g, ' ').slice(0, 160);
+	const url = registrationsUrl(appUrl);
+	const preferencesUrl = settingsUrl(appUrl);
+	const text = [
+		'Your registration is confirmed.',
+		title,
+		url ? `View My Registrations: ${url}` : 'Open My Registrations in myHCMUS to review your activity.',
+		preferencesUrl
+			? `To change your email preferences, visit Settings: ${preferencesUrl}`
+			: 'To change your email preferences, open Settings in myHCMUS.'
+	].join('\n\n');
+
+	const registrationsLine = url
+		? `<p style="margin:0 0 18px;font-size:14px;line-height:22px;color:#131a2b;">View My Registrations: <a href="${escapeHtml(url)}" style="color:#1f4fa3;">${escapeHtml(url)}</a></p>`
+		: `<p style="margin:0 0 18px;font-size:14px;line-height:22px;color:#131a2b;">Open My Registrations in myHCMUS to review your activity.</p>`;
+
+	const preferencesLine = preferencesUrl
+		? `<p style="margin:0;font-size:12px;line-height:18px;color:#64748b;">To change your email preferences, visit <a href="${escapeHtml(preferencesUrl)}" style="color:#1f4fa3;">myHCMUS Settings</a>.</p>`
+		: `<p style="margin:0;font-size:12px;line-height:18px;color:#64748b;">To change your email preferences, open Settings in myHCMUS.</p>`;
+
+	const html = `<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:16px;color:#131a2b;font-family:Arial,Helvetica,sans-serif;">
+	<p style="margin:0 0 14px;font-size:14px;line-height:22px;color:#131a2b;">Your registration is confirmed.</p>
+	<p style="margin:0 0 14px;font-size:15px;line-height:22px;color:#131a2b;"><strong>${escapeHtml(title)}</strong></p>
+	${registrationsLine}
+	${preferencesLine}
 </body>
 </html>`;
 

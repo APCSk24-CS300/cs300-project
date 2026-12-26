@@ -12,6 +12,10 @@ export interface SessionValues {
   location: string;
   /** specs/011: the chosen room (empty: none); the server then writes the room's label as the location. */
   roomId: string;
+  /** UI-only campus filter for the room picker (never sent in the payload). */
+  campusId: string;
+  /** UI-only choice between a managed room and a free-text location (never sent in the payload). */
+  locationMode: "room" | "other";
   accessLink: string;
   capacity: string;
   mandatory: boolean;
@@ -63,7 +67,7 @@ export function fromLocalInput(value: string): string | null {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+07:00` : null;
 }
 
-export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", roomId: "", accessLink: "", capacity: "", mandatory: false };
+export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", roomId: "", campusId: "", locationMode: "room", accessLink: "", capacity: "", mandatory: false };
 
 export function emptyForm(organizationId = ""): ActivityFormValues {
   return {
@@ -82,6 +86,7 @@ export function toFormValues(a: ManagerActivity): ActivityFormValues {
     minAttendedSessions: a.minAttendedSessions === null || a.minAttendedSessions === undefined ? "" : String(a.minAttendedSessions),
     sessions: a.sessions.map((s) => ({
       sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "", roomId: s.roomId ?? "",
+      campusId: s.room?.campusId ?? "", locationMode: s.roomId ? "room" : s.location ? "other" : "room",
       accessLink: s.accessLink ?? "", capacity: s.capacity === null || s.capacity === undefined ? "" : String(s.capacity),
       mandatory: Boolean(s.mandatory),
     })),

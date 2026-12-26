@@ -5,6 +5,7 @@ import en from "@/messages/en.json";
 import { useTranslations } from "next-intl";
 import { useMessage } from "@/i18n/useMessage";
 import { useState } from "react";
+import { ArrowCounterClockwiseIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/Alert";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
+import { IconButton } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -136,37 +138,34 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
       className: "text-right whitespace-nowrap",
       cell: (link) => (
         <div className="flex flex-nowrap justify-end gap-2">
-          <Button
+          <IconButton
             size="sm"
             variant="outline"
-            aria-label={t("editName", { name: link.name })}
+            icon={PencilSimpleIcon}
+            label={t("editName", { name: link.name })}
             onClick={() => {
               setBanner(null);
               setMode({ kind: "edit", link });
             }}
-          >
-            {t("edit")}
-          </Button>
+          />
           {link.isActive ? (
-            <Button
+            <IconButton
               size="sm"
-              aria-label={t("deactivateName", { name: link.name })}
-              isLoading={busy === link.id}
               variant="dangerOutline"
+              icon={ProhibitIcon}
+              label={t("deactivateName", { name: link.name })}
+              isLoading={busy === link.id}
               onClick={() => setConfirming(link)}
-            >
-              {t("deactivate")}
-            </Button>
+            />
           ) : (
-            <Button
+            <IconButton
               size="sm"
               variant="outline"
-              aria-label={t("reactivateName", { name: link.name })}
+              icon={ArrowCounterClockwiseIcon}
+              label={t("reactivateName", { name: link.name })}
               isLoading={busy === link.id}
               onClick={() => run(link, () => links.reactivate(link), (l) => msg("services.admin.restored", { name: l.name }))}
-            >
-              {t("reactivate")}
-            </Button>
+            />
           )}
         </div>
       ),

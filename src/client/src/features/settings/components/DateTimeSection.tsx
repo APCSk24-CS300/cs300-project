@@ -4,16 +4,18 @@ import { PlannedList } from "./PlannedItem";
 import { PreferenceChoice } from "./PreferenceChoice";
 import { SettingsSection } from "./SettingsSection";
 
-export function DateTimeSection({ preferences, onChange }: SectionProps) {
+export function DateTimeSection({ preferences, onChange, hidePlanned = false }: SectionProps & { hidePlanned?: boolean }) {
   const t = useTranslations("settings");
   return (
     <SettingsSection id="date-time" title={t("sections.dateTime")} description={t("dateTime.description")}>
-      <PlannedList
-        items={[
-          { name: t("dateTime.dateFormat"), detail: t("dateTime.dateFormatDetail") },
-          { name: t("dateTime.timeFormat"), detail: t("dateTime.timeFormatDetail") },
-        ]}
-      />
+      {hidePlanned ? null : (
+        <PlannedList
+          items={[
+            { name: t("dateTime.dateFormat"), detail: t("dateTime.dateFormatDetail") },
+            { name: t("dateTime.timeFormat"), detail: t("dateTime.timeFormatDetail") },
+          ]}
+        />
+      )}
       <PreferenceChoice
         name="weekStart"
         legend="settings.dateTime.weekStart"

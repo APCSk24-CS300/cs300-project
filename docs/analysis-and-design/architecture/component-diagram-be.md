@@ -8,7 +8,7 @@
 **Container:** Backend REST API  
 **Architecture Model:** C4 Model - Level 3 (Component Diagram)  
 **Technology:** Node.js, Express 5, TypeScript, PostgreSQL, Gemini REST API  
-**Last Updated:** November 25, 2026
+**Last Updated:** December 26, 2026
 
 ---
 
@@ -33,8 +33,12 @@ The currently implemented backend components are:
 - **LLM Client:** Hides the provider-specific Gemini HTTP protocol behind the `LLMClient` interface.
 - **Database Connection:** Owns the PostgreSQL connection pool used by repositories.
 - **Shared Response and Validation Support:** Provides request types, response objects, validation helpers, and HTTP error response factories.
+- **Activity and Registration Components:** Public/discovery routes, manager activity workflows, and student registration routes delegate through services and repositories for activity data, sessions, capacity, waitlists, and eligibility.
+- **Calendar, Participation, and Notification Components:** Calendar routes, participation history/review flows, notices, and notifications expose read/write workflows through dedicated services and repositories.
+- **Reporting and Administrative Components:** Admin/configuration, user/role, reference-data, import/export, attendance, and reporting routes use scoped services and repositories.
+- **Request, Evidence, and Training-Score Components:** Request filing/review, evidence lifecycle, and training-policy/score routes implement the Function 7–10 workflows with service and repository boundaries.
 
-The diagram reflects the source code in `src/server/src`. Some platform capabilities described in the container and business documentation, such as activities, registrations, notifications, and reporting, do not yet have backend components in the current implementation and are therefore not shown as implemented components here.
+The diagram summarizes the original authentication, AI assistant, hub, middleware, and persistence boundaries. It is not an exhaustive route catalog: the current `src/server/src/routes/` directory also contains activity, registration, calendar, participation, notification, administrative, reporting, request/evidence, and training-score modules. The component names in the diagram are representative architecture patterns, not a claim that the later functional modules do not exist.
 
 ## 2. Level 3 - Backend Component Diagram
 
@@ -230,9 +234,9 @@ The connection component is deliberately kept below the repository boundary. Con
 
 ## 5. Implementation Boundaries and Open Decisions
 
-- The backend currently contains authentication and AI assistant components. The broader container diagram describes additional business capabilities that still need corresponding route, service, and repository modules.
+- The backend now contains authentication, AI assistant, hub, activity/registration, administrative/reporting, participation, notification, request/evidence, and training-score components. The Level 3 diagram remains a boundary-oriented example and should be cross-checked with the route inventory for future implementation changes.
 - `RateLimitMiddleware` stores counters in process memory. It is suitable for the current phase but would need shared storage or a dedicated rate-limiting service for multiple backend instances.
 - `AuthRepository` is named `InMemoryAuthRepository` in the source for historical reasons, but its current implementation uses PostgreSQL through `DbConnection`.
-- The database connection module is wired into the authentication repository. Other business repositories have not yet been implemented in `src/server/src`.
+- The database connection module supplies PostgreSQL pools to authentication and business repositories under their respective repository boundaries.
 - The Gemini provider is isolated behind `LLMClient`, so replacing the provider should not require changing controllers or `AIService`.
 - The final deployment topology for the backend, PostgreSQL, file storage, and notification delivery remains a separate deployment-diagram concern.

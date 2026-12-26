@@ -14,6 +14,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { ActivityDetailSkeleton } from "@/components/ui/skeletons/PageSkeletons";
 import { BookmarkIcon, CalendarPlusIcon } from "@/features/activity-discovery/components/Icons";
 import { useDateParts } from "@/features/activity-discovery/components/parts";
+import { useCategoryLabel } from "@/features/activity-discovery/lib/category-label";
 import { setActivityFollow } from "@/features/activity-discovery/service";
 import { ActivityAbout, CARD_HEADING, DetailCard } from "@/features/activities/components/detail/ActivityAbout";
 import { ActivityDetailHero, HeroPill } from "@/features/activities/components/detail/ActivityDetailHero";
@@ -105,6 +106,7 @@ export function ActivityRegistrationView({
   const tPanel = useTranslations("registrations.panel");
   const tFiles = useTranslations("activities.detail");
   const tCard = useTranslations("discovery.card");
+  const categoryLabel = useCategoryLabel();
   const tm = useMessage();
   const content = useMessages().registrations.content;
   const dates = useDateParts();
@@ -184,7 +186,7 @@ export function ActivityRegistrationView({
       aria-label={isFollowing ? tCard("followingLabel", { title: model.title }) : followLocked ? tDetail("followClosed") : tCard("followLabel", { title: model.title })}
       disabled={followLocked}
       onClick={() => void toggleFollow()}
-      className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-on-primary/60 bg-overlay/45 text-sm font-semibold text-on-primary hover:bg-overlay/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:bg-on-primary aria-pressed:text-primary-dark @4xl/detail:h-11 @4xl/detail:w-auto @4xl/detail:px-4.5"
+      className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-on-primary/60 bg-overlay/45 text-sm font-semibold text-on-primary hover:bg-overlay/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-on-primary aria-pressed:bg-on-primary aria-pressed:font-bold aria-pressed:text-primary-navy aria-pressed:hover:bg-on-primary/90 @4xl/detail:h-11 @4xl/detail:w-auto @4xl/detail:px-4.5"
     >
       <BookmarkIcon filled={isFollowing} className="size-4.5 shrink-0" />
       <span className="sr-only @4xl/detail:not-sr-only">{isFollowing ? t("follow.following") : followLocked ? t("follow.closed") : t("follow.follow")}</span>
@@ -259,7 +261,7 @@ export function ActivityRegistrationView({
         title={model.title}
         organizerLine={[model.organizer, model.semesters.join(", ")].filter(Boolean).join(" · ")}
         category={model.category}
-        categoryLabel={model.category}
+        categoryLabel={model.category ? categoryLabel(model.category) : ""}
         gray={gray}
         date={model.start ? { weekday: dates.weekday(model.start), day: dates.day(model.start), month: dates.month(model.start) } : null}
         tbaLabel={tCard("tba")}
@@ -342,8 +344,8 @@ export function ActivityRegistrationView({
         open={action.confirming !== null}
         title={action.confirming?.joinWaitlist ? tPanel("joinQuestion") : tPanel("confirmTitle")}
         confirmLabel={action.confirming?.joinWaitlist ? tPanel("join") : tPanel("register")}
-        confirmVariant="activity"
-        cancelVariant="activity"
+        confirmVariant="primary"
+        cancelVariant="outline"
         onConfirm={action.confirm}
         onCancel={action.cancel}
       >

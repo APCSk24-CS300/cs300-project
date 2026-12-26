@@ -59,15 +59,17 @@ export function ConfirmDialog({
       }}
       className="motion-dialog motion-dialog-exit m-auto w-[min(92vw,28rem)] rounded-card border border-divider bg-surface p-6 text-text shadow-lg backdrop:bg-overlay/45 backdrop:backdrop-blur-[2px] sm:p-7"
     >
-      <h2 id={titleId} className="text-xl font-semibold text-heading">
+      <h2 id={titleId} className="text-xl font-bold text-heading">
         {title}
       </h2>
-      {children ? <div className="mt-2 text-[0.9375rem] leading-relaxed text-text-muted">{children}</div> : null}
-      <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-divider pt-4">
-        <Button variant={cancelVariant} onClick={onCancel}>
+      {children ? <div className="mt-2.5 text-[0.9375rem] leading-relaxed text-text-muted">{children}</div> : null}
+      <div className="mt-6 grid grid-cols-1 gap-3 border-t border-divider pt-5 sm:grid-cols-2">
+        <Button variant={cancelVariant} onClick={onCancel} className="w-full rounded-xl">
           {cancelLabel ?? t("cancel")}
         </Button>
-        <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</Button>
+        <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled} className="w-full rounded-xl">
+          {confirmLabel}
+        </Button>
       </div>
     </dialog>
   );

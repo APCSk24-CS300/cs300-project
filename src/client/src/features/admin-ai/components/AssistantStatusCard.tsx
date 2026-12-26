@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -14,15 +14,21 @@ import type { AdminAiService } from "@/features/admin-ai/services/admin-ai.servi
 const REASON_MAX = 500;
 
 /**
- * FR-026: the switch that turns the assistant off for everyone. It sits apart from the number settings and always asks
- * first, naming who is affected, with the audit reason inside the dialog.
+ * FR-026: the console's status bar. Whether the assistant is on, the model, the window and when the figures were read,
+ * with refresh; and the switch that turns the assistant off for everyone, which always asks first, naming who is
+ * affected, with the audit reason inside the dialog.
  */
-export function AssistantStatusCard({ enabled: initial, service, onSaved }: {
+export function AssistantStatusCard({ enabled: initial, model, refreshedAt, refreshing = false, onRefresh, service, onSaved }: {
   enabled: boolean;
+  model?: string;
+  refreshedAt?: Date | null;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   service: AdminAiService;
   onSaved: (message: string) => void;
 }) {
   const t = useTranslations("adminAi");
+  const locale = useLocale();
   const [enabled, setEnabled] = useState(initial);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -54,21 +60,38 @@ export function AssistantStatusCard({ enabled: initial, service, onSaved }: {
     }
   };
 
+  const fact = (label: string, value: string, mono = false) => (
+    <div className="flex min-w-0 flex-col">
+      <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-text-muted">{label}</dt>
+      <dd className={cn("truncate text-[0.8125rem] tabular-nums text-heading", mono && "font-mono")}>{value}</dd>
+    </div>
+  );
+
   return (
-    <section aria-labelledby="ai-status-title" className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="ai-status-title" className="text-lg font-semibold text-heading">{t("statusTitle")}</h2>
-          <p className="flex items-center gap-2 text-[0.9375rem] font-semibold text-heading">
-            <span aria-hidden="true" className={cn("size-2.5 rounded-full", enabled ? "bg-success" : "bg-danger")} />
-            {enabled ? t("statusOn") : t("statusOff")}
-          </p>
-          <p className="text-[0.8125rem] text-text-muted">{enabled ? t("statusOnHint") : t("statusOffHint")}</p>
+    <section aria-labelledby="ai-status-title" className="flex flex-col gap-3 rounded-xl border border-divider bg-surface px-4 py-3">
+      <h2 id="ai-status-title" className="sr-only">{t("statusTitle")}</h2>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <p className={cn("inline-flex items-center gap-2 rounded-pill border px-3 py-1 text-[0.8125rem] font-semibold", enabled ? "border-success/40 bg-success-surface text-success" : "border-danger/50 bg-danger-surface text-danger")}>
+          <span aria-hidden="true" className="relative flex size-2">
+            {enabled ? <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" /> : null}
+            <span className={cn("relative inline-flex size-2 rounded-full", enabled ? "bg-success" : "bg-danger")} />
+          </span>
+          <span>{enabled ? t("statusOperational") : t("statusOffShort")}</span>
+          <span className="sr-only">: {enabled ? t("statusOn") : t("statusOff")}</span>
+        </p>
+        <dl className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-6 gap-y-2 sm:basis-auto">
+          {model ? fact(t("model"), model, true) : null}
+          {fact(t("window"), t("windowValue"))}
+          {refreshedAt ? fact(t("updated"), refreshedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" })) : null}
+        </dl>
+        <div className="flex items-center gap-2">
+          {onRefresh ? <Button variant="ghost" size="sm" onClick={onRefresh} disabled={refreshing}>{t("refresh")}</Button> : null}
+          <Button variant={enabled ? "dangerOutline" : "primary"} size="sm" onClick={() => { setFailed(""); setOpen(true); }}>
+            {enabled ? t("turnOffAll") : t("turnOnAll")}
+          </Button>
         </div>
-        <Button variant={enabled ? "dangerOutline" : "primary"} onClick={() => { setFailed(""); setOpen(true); }}>
-          {enabled ? t("turnOffAll") : t("turnOnAll")}
-        </Button>
       </div>
+      {enabled ? null : <p className="text-[0.8125rem] text-text-muted">{t("statusOffHint")}</p>}
       {failed ? <Alert variant="error">{failed}</Alert> : null}
       <ConfirmDialog
         open={open}

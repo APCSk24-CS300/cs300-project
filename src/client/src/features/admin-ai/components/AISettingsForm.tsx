@@ -1,11 +1,15 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { inputClasses } from "@/components/ui/TextInput";
+import { groupDigits } from "@/features/admin-ai/components/console";
+import { GroupedNumberInput } from "@/features/admin-ai/components/GroupedNumberInput";
+import { UnsavedChangesDialog } from "@/components/ui/UnsavedChangesDialog";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { cn } from "@/libs/cn";
 import { toUserMessage } from "@/libs/error-messages";
 import type { AdminAiService } from "@/features/admin-ai/services/admin-ai.service";
@@ -33,6 +37,14 @@ const RANGES: Partial<Record<FormSettingKey, { min: number; max?: number }>> = {
   "ai.limit.project_rpd": { min: 1 },
 };
 
+/** The number settings in the groups an operator thinks in: money, each role's bars, and the whole project's rate. */
+const GROUPS = [
+  { title: "groupBudget", keys: ["ai.monthly_budget_usd", "ai.budget_alert_percent"] },
+  { title: "groupStudent", keys: ["ai.limit.5h.student", "ai.limit.week.student"] },
+  { title: "groupManager", keys: ["ai.limit.5h.manager", "ai.limit.week.manager"] },
+  { title: "groupProject", keys: ["ai.limit.project_rpm", "ai.limit.project_rpd"] },
+] as const;
+
 /** True when the new value is more than 10 times bigger or smaller than the saved one, so a typo stands out. */
 function isBigJump(from: string, to: string): boolean {
   const a = Number(from);
@@ -44,15 +56,18 @@ function isBigJump(from: string, to: string): boolean {
 /**
  * FR-026, FR-027: the monthly budget and alert, the default bar sizes and the project limits (the off switch lives in
  * AssistantStatusCard). Only changed values are sent, with a reason; the assistant picks them up within 10 seconds. The
- * changes are listed before saving, and a value more than 10 times off the current one is called out.
+ * changes are listed before saving, and a value more than 10 times off the current one is called out. Nothing should
+ * surprise: an edited field is marked and names its saved value, Undo puts every field back, Save says how many changes
+ * it sends, and leaving the page with unsaved edits asks first.
  */
-export function AISettingsForm({ settings, service, onSaved }: {
+export function AISettingsForm({ settings, service, onSaved, onDirtyChange }: {
   settings: Record<string, unknown>;
   service: AdminAiService;
   onSaved: (message: string) => void;
+  /** Told whether there are unsaved edits, so a folded section can say so. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useTranslations("adminAi");
-  const locale = useLocale();
   const initial = Object.fromEntries(FORM_SETTINGS.map(({ key }) => [key, settings[key] === undefined ? "" : String(settings[key])])) as Record<FormSettingKey, string>;
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -62,11 +77,16 @@ export function AISettingsForm({ settings, service, onSaved }: {
   const [busy, setBusy] = useState(false);
 
   const changed = FORM_SETTINGS.filter(({ key, kind }) => kind !== "boolean" && values[key] !== saved[key]);
-  const shown = (raw: string) => {
-    const n = Number(raw);
-    return raw.trim() === "" || !Number.isFinite(n) ? (raw.trim() || "—") : n.toLocaleString(locale);
-  };
+  const shown = (raw: string) => (raw.trim() === "" ? "—" : groupDigits(raw));
   const jumps = changed.some(({ key }) => isBigJump(saved[key], values[key]));
+  const guard = useUnsavedChangesGuard(changed.length > 0);
+  const dirty = changed.length > 0;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  const undo = () => {
+    setValues(saved);
+    setErrors({});
+    setFailed("");
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -98,45 +118,58 @@ export function AISettingsForm({ settings, service, onSaved }: {
     }
   };
 
-  return (
-    <form onSubmit={submit} aria-labelledby="ai-settings-title" className="flex flex-col gap-4 rounded-2xl border border-divider bg-surface p-4 shadow-xs" noValidate>
-      <h2 id="ai-settings-title" className="text-lg font-semibold text-heading">{t("settingsTitle")}</h2>
-      <p className="text-[0.8125rem] text-text-muted">{t("barsHint")}</p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {FORM_SETTINGS.filter((s) => s.kind !== "boolean").map(({ key, kind }) => (
-          <FormField key={key} label={t(LABELS[key])} error={errors[key]} hideRequirementBadge>
-            <input
-              type="number"
-              inputMode={kind === "decimal" ? "decimal" : "numeric"}
-              min={RANGES[key]?.min ?? 0}
-              max={RANGES[key]?.max}
-              step={kind === "decimal" ? "0.01" : "1"}
-              value={values[key]}
-              onChange={(event) => setValues({ ...values, [key]: event.target.value })}
-              className={inputClasses}
-            />
-          </FormField>
-        ))}
-      </div>
-      <FormField label={t("reason")} hint={t("reasonHint")} error={errors.reason} required>
-        <textarea rows={2} maxLength={REASON_MAX} value={reason} onChange={(event) => setReason(event.target.value)} className={cn(inputClasses, "h-auto resize-y py-2.5 leading-6")} />
+  const field = (key: Exclude<FormSettingKey, "ai.enabled">) => {
+    const kind = FORM_SETTINGS.find((item) => item.key === key)!.kind;
+    return (
+      <FormField key={key} label={t(LABELS[key])} error={errors[key]} hint={values[key] !== saved[key] ? t("savedValue", { value: shown(saved[key]) }) : undefined} hideRequirementBadge className="[&_label]:text-[0.8125rem] [&_label]:font-medium [&_label]:text-text">
+        <GroupedNumberInput
+          decimal={kind === "decimal"}
+          value={values[key]}
+          onChange={(next) => setValues({ ...values, [key]: next })}
+          className={cn(inputClasses, "h-10 rounded-lg border px-3 font-mono text-[0.9375rem] tabular-nums", values[key] !== saved[key] && "border-primary")}
+        />
       </FormField>
-      {changed.length > 0 ? (
-        <div className="rounded-xl border border-divider bg-surface-muted p-3 text-[0.875rem]" aria-live="polite">
-          <p className="font-semibold text-heading">{t("reviewTitle")}</p>
-          <ul className="mt-1 flex flex-col gap-0.5 tabular-nums">
-            {changed.map(({ key }) => (
-              <li key={key} className={cn(isBigJump(saved[key], values[key]) && "font-semibold text-warning")}>
-                {t("reviewChange", { label: t(LABELS[key]), from: shown(saved[key]), to: shown(values[key]) })}
-              </li>
-            ))}
-          </ul>
-          {jumps ? <p className="mt-2 text-warning">{t("bigJump")}</p> : null}
+    );
+  };
+
+  return (
+    <form onSubmit={submit} aria-labelledby="ai-settings-title" className="flex min-w-0 flex-col rounded-xl border border-divider bg-surface" noValidate>
+      <header className="flex min-h-11 items-center border-b border-divider px-4 py-2">
+        <h2 id="ai-settings-title" className="text-[0.8125rem] font-semibold uppercase tracking-[0.06em] text-text-muted">{t("settingsTitle")}</h2>
+      </header>
+      <div className="flex flex-col gap-4 p-4">
+        <p className="text-[0.8125rem] text-text-muted">{t("barsHint")}</p>
+        <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+          {GROUPS.map((group) => (
+            <fieldset key={group.title} className="flex min-w-0 flex-col gap-3 rounded-lg border border-divider p-3">
+              <legend className="px-1 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-text-muted">{t(group.title)}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">{group.keys.map(field)}</div>
+            </fieldset>
+          ))}
         </div>
-      ) : null}
-      {failed ? <Alert variant="error">{failed}</Alert> : null}
-      <div>
-        <Button type="submit" disabled={busy || changed.length === 0}>{t("save")}</Button>
+        <FormField label={t("reason")} hint={t("reasonHint")} error={errors.reason} required>
+          <textarea rows={2} maxLength={REASON_MAX} value={reason} onChange={(event) => setReason(event.target.value)} className={cn(inputClasses, "h-auto resize-y rounded-lg border px-3 py-2 text-[0.9375rem] leading-6")} />
+        </FormField>
+        {changed.length > 0 ? (
+          <div className="rounded-xl border border-divider bg-surface-muted p-3 text-[0.875rem]" aria-live="polite">
+            <p className="font-semibold text-heading">{t("reviewTitle")}</p>
+            <ul className="mt-1 flex flex-col gap-0.5 tabular-nums">
+              {changed.map(({ key }) => (
+                <li key={key} className={cn(isBigJump(saved[key], values[key]) && "font-semibold text-warning")}>
+                  {t("reviewChange", { label: t(LABELS[key]), from: shown(saved[key]), to: shown(values[key]) })}
+                </li>
+              ))}
+            </ul>
+            {jumps ? <p className="mt-2 text-warning">{t("bigJump")}</p> : null}
+          </div>
+        ) : null}
+        {failed ? <Alert variant="error">{failed}</Alert> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={busy || changed.length === 0}>{changed.length > 0 ? t("saveCount", { count: changed.length }) : t("save")}</Button>
+          {changed.length > 0 ? <Button type="button" variant="ghost" onClick={undo} disabled={busy}>{t("undo")}</Button> : null}
+          {changed.length === 0 ? <span className="text-[0.8125rem] text-text-muted">{t("noChanges")}</span> : null}
+        </div>
+        <UnsavedChangesDialog open={guard.open} onStay={guard.stay} onLeave={guard.leave} />
       </div>
     </form>
   );

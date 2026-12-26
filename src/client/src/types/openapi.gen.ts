@@ -2913,7 +2913,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a registration as the activity manager
-         * @description Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+         * @description Managers may cancel a Confirmed registration on an assigned published activity strictly before the first session starts, or remove a Waitlisted entry until the last session ends. Both require a reason. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
          */
         post: operations["cancelRegistrationAsManager"];
         delete?: never;
@@ -15532,6 +15532,7 @@ export interface operations {
                 date?: string;
                 location?: string;
                 topic?: "A" | "B" | "neither";
+                /** @description Comma-separated published Base criterion IDs. Matches any selected ID. */
                 scoreCriterionId?: string;
                 registrationStatus?: "upcoming" | "open" | "full" | "closed";
                 /** @description 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole. */
@@ -15560,10 +15561,16 @@ export interface operations {
                                 /** @description Accepted active query filters. */
                                 filters?: Record<string, never>;
                                 items?: components["schemas"]["ActivityDiscoverySummary"][];
-                                /** @description Published scoring criteria across visible activities, returned on page 1. */
+                                /** @description Published Base criteria across visible activities, independent of search, returned on page 1. */
                                 scoreCriteria?: {
                                     value: string;
                                     label: string;
+                                    sectionCode?: string | null;
+                                    categoryCode?: string | null;
+                                    sectionVi?: string | null;
+                                    sectionEn?: string | null;
+                                    categoryVi?: string | null;
+                                    categoryEn?: string | null;
                                 }[];
                                 pagination?: {
                                     page: number;

@@ -18,7 +18,7 @@ function parseMultiValue(raw: unknown, field: string, errors: DiscoveryFieldErro
  const parts = Array.isArray(raw) ? raw : [raw];
  const result: string[] = [];
  for (const part of parts) {
-  if (typeof part !== 'string' || part.length > 200) {
+  if (typeof part !== 'string' || part.length > (field === 'scoreCriterionId' ? 4096 : 200)) {
    errors.push({field,code:'INVALID_FILTER',message:'Use valid filter values'});
    return undefined;
   }

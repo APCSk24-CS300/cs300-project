@@ -252,7 +252,7 @@ export class RegistrationController {
 			case 'not_found': return send(res, generate404Response(REGISTRATION_NOT_FOUND));
 			case 'forbidden': return send(res, generate403Response(NOT_ASSIGNED));
 			case 'cancellation_closed':
-				return send(res, conflict('This activity has ended; its registrations can no longer be cancelled', 'CANCELLATION_CLOSED', 'registration'));
+				return send(res, conflict('The cancellation window is closed for this registration', 'CANCELLATION_CLOSED', 'registration'));
 			case 'invalid_state':
 				return send(res, conflict('Only confirmed or waiting registrations can be cancelled', 'INVALID_STATE', 'registration'));
 		}

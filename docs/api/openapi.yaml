@@ -7726,6 +7726,7 @@ paths:
           - neither
       - name: scoreCriterionId
         in: query
+        description: Comma-separated published Base criterion IDs. Matches any selected ID.
         schema:
           type: string
       - name: registrationStatus
@@ -7782,7 +7783,7 @@ paths:
                               $ref: '#/components/schemas/ActivityDiscoverySummary'
                           scoreCriteria:
                             type: array
-                            description: Published scoring criteria across visible activities, returned on page 1.
+                            description: Published Base criteria across visible activities, independent of search, returned on page 1.
                             items:
                               type: object
                               additionalProperties: false
@@ -7790,6 +7791,12 @@ paths:
                               properties:
                                 value: { type: string }
                                 label: { type: string }
+                                sectionCode: { type: string, nullable: true }
+                                categoryCode: { type: string, nullable: true }
+                                sectionVi: { type: string, nullable: true }
+                                sectionEn: { type: string, nullable: true }
+                                categoryVi: { type: string, nullable: true }
+                                categoryEn: { type: string, nullable: true }
                           pagination:
                             type: object
                             required: [page, limit, hasMore]
@@ -8321,7 +8328,7 @@ paths:
       tags:
       - Activity Registration
       summary: Cancel a registration as the activity manager
-      description: Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+      description: Managers may cancel a Confirmed registration on an assigned published activity strictly before the first session starts, or remove a Waitlisted entry until the last session ends. Both require a reason. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
       operationId: cancelRegistrationAsManager
       parameters:
       - $ref: '#/components/parameters/RegistrationId'

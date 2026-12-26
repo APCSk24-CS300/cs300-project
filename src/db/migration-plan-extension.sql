@@ -1033,5 +1033,20 @@ BEGIN
  END IF;
 END $official_base_receipt$;
 
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v30',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v29' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $activity_lifecycle_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v29'
+  WHERE current_plan.version='d3.2-v30' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Activity lifecycle release receipt is missing or incompatible';
+ END IF;
+END $activity_lifecycle_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v29';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v30';

@@ -153,6 +153,10 @@ class PgRegistrationTx implements RegistrationTx {
 		this.activityId = activityId;
 	}
 
+	isManager(managerId: string): Promise<boolean> {
+		return RegistrationRepository.hasScope(this.client,managerId,this.activityId);
+	}
+
 	async activity(): Promise<ActivityRecord | null> {
 		return (await loadActivities(this.client, 'WHERE a.activity_id = $1', [this.activityId]))[0] ?? null;
 	}
@@ -211,7 +215,7 @@ class PgRegistrationTx implements RegistrationTx {
 		await this.client.query(
 			`UPDATE "Registration"
 			 SET status = 'cancelled',
-			     decided_at = CASE WHEN $3::text IS NULL THEN NULL ELSE $2::timestamptz END,
+			     decided_at = $2::timestamptz,
 			     decided_by_user_id = $3::text
 			 WHERE registration_id = $1::bigint AND status = 'confirmed'`,
 			[registrationId, at, decidedBy]);
@@ -307,8 +311,12 @@ export class RegistrationRepository implements RegistrationStore {
 		return findStudent(this.pool, userId);
 	}
 
-	async isManager(managerId: string, activityId: string): Promise<boolean> {
-		const { rows } = await this.pool.query(
+	isManager(managerId: string, activityId: string): Promise<boolean> {
+		return RegistrationRepository.hasScope(this.pool,managerId,activityId);
+	}
+
+	static async hasScope(db: Queryable, managerId: string, activityId: string): Promise<boolean> {
+		const { rows } = await db.query(
 			`SELECT 1 WHERE EXISTS (SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2) OR ${RegistrationRepository.OFFICE}`, [managerId, activityId]);
 		return rows.length > 0;
 	}

@@ -110,7 +110,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
   ];
   if (proposal?.ruleBoundScoring && proposal.scoringMode === "required_numeric_base") {
     columns.push({ key:"score",header:proof.points,cell:row=><div className="space-y-1"><div>{!row.score ? m.unavailable : row.score.state === "effective" ? row.score.points :
-      row.score.state === "held" ? proposal.officialBaseConfirmation ? (locale==="vi" ? "Ch?a th? t?nh ?i?m" : "Score pending") : proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proposal.officialBaseConfirmation ? (locale==="vi" ? "Kh?ng c?ng ?i?m" : "No points") : proof.deniedFacts}</div>
+      row.score.state === "held" ? proposal.officialBaseConfirmation ? (locale==="vi" ? "Chưa thể tính điểm" : "Score pending") : proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proposal.officialBaseConfirmation ? (locale==="vi" ? "Không cộng điểm" : "No points") : proof.deniedFacts}</div>
       {row.score?.state==="held"&&!proposal.officialBaseConfirmation&&<Button type="button" variant="secondary" className="!rounded-md" onClick={()=>{setProofStudent(row.student.studentNumber);setShowProof(true);}}>{locale==="vi"?"Xác minh":"Verify"}</Button>}</div> });
   }
 

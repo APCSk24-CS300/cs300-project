@@ -189,10 +189,25 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 			assert.match(process.env.B1_FIXTURE_TAG ?? '',/^b1-[0-9a-f]{32}$/);
 			assert.equal((await db.query("SELECT current_setting('b1.fixture_tag',true) AS tag")).rows[0].tag,process.env.B1_FIXTURE_TAG);
 		}
+		if (process.env.P2_RUNTIME_URL) {
+			assert.equal(url.username,'postgres');
+			const runtime = new URL(process.env.P2_RUNTIME_URL);
+			assert.deepEqual([runtime.protocol,runtime.host,runtime.pathname,runtime.username],['postgresql:','127.0.0.1:15434','/myHCMUS','app_runtime']);
+			assert.equal(runtime.search,'');
+			assert.equal(runtime.hash,'');
+			if (b1) assert.equal(process.env.B1_RUNTIME_URL,process.env.P2_RUNTIME_URL);
+			assert.match(process.env.P2_FIXTURE_TAG ?? '',/^p2-[0-9a-f]{32}$/);
+			assert.equal((await db.query("SELECT current_setting('p2.fixture_tag',true) AS tag")).rows[0].tag,process.env.P2_FIXTURE_TAG);
+			if (!b1) {
+				const { verifyActivityClock } = await import('../helpers/p2ActivityClock.ts');
+				await verifyActivityClock(pool,runtime.href);
+				console.info('P2 app_runtime cancellation, UC21 cutoff and concurrent completion passed');
+			}
+		}
 		const archivedSemesterId = '847102';
 		const r6c = process.env.DB03_R6C_TEST === 'yes';
 		const d3b = process.env.DB03_R6D_P2_TEST === 'yes';
-		const initializedCurrent = b1 || d3b && process.env.DB03_R6D_P2_CURRENT_TEST === 'yes';
+		const initializedCurrent = Boolean(process.env.P2_RUNTIME_URL) || b1 || d3b && process.env.DB03_R6D_P2_CURRENT_TEST === 'yes';
 		assert.ok(!d3b || r6c, 'The P2 publication fixture uses the R6C sealed handbook');
 		const c4 = process.env.DB03_R6C_C4_TEST === 'yes';
 		const c5 = process.env.DB03_R6C_C5_TEST === 'yes';
@@ -211,7 +226,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 				[semesterId,b1 || r6c || c4 || c5 || d1 || school]);
 		}
 		await db.query(`INSERT INTO "Semester" VALUES ($1,'22098',CURRENT_DATE+541,CURRENT_DATE+720)`,[archivedSemesterId]);
-		if (b1) {
+		if (b1 || process.env.P2_RUNTIME_URL) {
 			// The numbered seed has 20261 only. Supply the handbook's synthetic HK1
 			// calendar anchor when absent, without ever editing an existing semester.
 			await db.query(`INSERT INTO "Semester"(semester_id,quarter_academic_year,starts_at,ends_at)
@@ -454,6 +469,31 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 					return { ...review, etag:'"' + review.revision + '"' };
 				});
 			}
+			if (process.env.P2_RUNTIME_URL) {
+				const { ActivityDiscoveryRepository } = await import('../../src/repositories/ActivityDiscoveryRepository.ts');
+				const discovery = new ActivityDiscoveryRepository(runtime);
+				const criteria = await discovery.publishedScoreCriteria();
+				assert.equal(new Set(criteria.map(item=>item.sectionCode)).size,11);
+				const variants = criteria.filter(item=>item.sectionCode==='3.1');
+				assert.equal(variants.length,2);
+				assert.ok(variants.every(item=>item.sectionEn && item.sectionVi && item.categoryEn && item.categoryVi));
+				const filters = { scoreCriterionId:variants.map(item=>item.value), q:'B1-' };
+				const ids = (await discovery.list('b1-user-3',filters)).map(item=>item.id);
+				assert.deepEqual(ids.sort(),['B1-3','B1-4']);
+				assert.equal((await discovery.list('b1-user-3',filters,undefined,{limit:1,offset:1})).length,1);
+				assert.deepEqual(await discovery.list('b1-user-3',{ ...filters,q:'no-matching-title' }),[]);
+				assert.ok((await discovery.publishedScoreCriteria()).length>=12);
+				const { ManagerActivityRepository } = await import('../../src/repositories/ManagerActivityRepository.ts');
+				await new ManagerActivityRepository(runtime).completeElapsed('B1-2');
+				const first = await preview('B1-3');
+				assert.equal((await verification.confirm(reviewer,'B1-3',first.etag,true)).awardedCredits,1);
+				const closure = new ActivityScoringClosure(runtime);
+				const review = await closure.review(reviewer,'B1-3');
+				assert.ok('subjects' in review);
+				assert.equal(review.subjects[0]?.status,'feedback_pending');
+				console.info('P2 B1 published sections, variants, pagination, official verification and closure feedback guard passed');
+				return;
+			}
 			const count = async (activity:string) => (await db.query('SELECT count(*)::int AS n FROM "TrainingScoreRuleLink" WHERE activity_id=$1',[activity])).rows[0].n;
 			await t.test('B1 authority is rechecked and a failed deferred audit restores the complete transaction',async ()=>{
 				const initial = await preview(fault);
@@ -662,8 +702,13 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 				assert.deepEqual([denied.status,denied.total,denied.provisionalTotal],['unavailable',null,null]);
 				const liveTerm = await readCurrentSemester(db);
 				assert.ok(liveTerm.kind === 'resolved' && liveTerm.semester.id === semesterId,'Fixture requires a uniquely current seeded scoring term');
-				const current = (await http.call('GET','/training-scores/me/current-policy-summary',200,{ actor:students[0] })).body.data;
-				assert.deepEqual(current,(await http.call('GET',summary,200,{ actor:students[0] })).body.data);
+				if (process.env.P2_RUNTIME_URL) {
+					// This fixture has no program calendar until the historical term setup below.
+					await http.call('GET','/training-scores/me/current-policy-summary',404,{ actor:students[0] });
+				} else {
+					const current = (await http.call('GET','/training-scores/me/current-policy-summary',200,{ actor:students[0] })).body.data;
+					assert.deepEqual(current,(await http.call('GET',summary,200,{ actor:students[0] })).body.data);
+				}
 				await http.call('GET',summary + '&studentId=' + students[1],400,{ actor:students[0] });
 				await http.call('GET',summary,403,{ actor:reviewer });
 				if (process.env.DB03_R6D_D2B_TEST === 'yes') {
@@ -1024,10 +1069,35 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 							});
 							return;
 						}
+						if (process.env.P2_RUNTIME_URL) {
+							const evidence = new TrainingEvidenceReviewService(runtimePool,reviewedEvidencePublication());
+							const api = await function7Http(runtime,undefined,undefined,undefined,evidence,undefined,undefined,closure);
+							try {
+								const path = '/manager/training-score-evidence/activities/'+deferred.activityId+'/finalization';
+								await api.call('GET',path,403,{ actor:student });
+								const review = (await api.call('GET',path,200,{ actor:reviewer })).body.data;
+								assert.equal(review.reviewToken,ready.reviewToken);
+								await api.call('POST',path,428,{ actor:reviewer,data:{confirmed:true,noAwardStudents:[student]} });
+								await api.call('POST',path,200,{ actor:reviewer,etag:'"'+ready.reviewToken+'"',data:{confirmed:true,noAwardStudents:[student]} });
+							} finally { await api.close(); }
+						}
 						const closed = await closure.confirm(reviewer,deferred.activityId,ready.reviewToken,[student]);
 						assert.deepEqual(await closure.confirm(reviewer,deferred.activityId,ready.reviewToken,[student]),closed);
-						await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
-						await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
+						if (process.env.P2_RUNTIME_URL) {
+							const { startTrainingScoreLifecycle } = await import('../../src/services/TrainingScoreLifecycle.ts');
+							for (const finalize of [false,true,true]) {
+								const stop = startTrainingScoreLifecycle(runtimePool,30_000,finalize);
+								try { await stop.firstSweep; } finally { stop(); }
+								await db.query('RESET SESSION AUTHORIZATION');
+								const finals = await db.query(`SELECT FROM "TrainingScoreResult" WHERE student_user_id=$1 AND stage='final'`,[student]);
+								assert.equal(finals.rowCount,finalize?1:0);
+								await db.query('SET LOCAL SESSION AUTHORIZATION app_runtime');
+							}
+							console.info('P2 HTTP closure and scheduled finalization passed');
+						} else {
+							await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
+							await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
+						}
 						await db.query('RESET SESSION AUTHORIZATION');
 						const { rows:[result] } = await db.query(`SELECT p.summary->>'total' AS total,p.provenance->>'producer' AS producer,
 							(SELECT count(*)::int FROM "Notification" n JOIN "NotificationDelivery" d USING (notification_id)
@@ -1065,13 +1135,15 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 				SELECT $1,permission_id,$2 FROM "Permission"
 				WHERE code IN ('attendance.record','score.submit','appeal.review') OR ($3 AND code='activity.manage')
 				ON CONFLICT DO NOTHING`,[reviewer,actor,publish]);
+			// Leave one synthetic numeric activity for the actual system clock and official review.
+			const automatic = Boolean(process.env.P2_RUNTIME_URL && activityId === 'B1-3');
 			const activity = await db.query(`INSERT INTO "Activity"(activity_id,organization_id,title,category_id,
 				semester_id,scoring_semester_id,capacity,registration_opens_at,registration_closes_at,status,created_by_user_id,min_attended_sessions)
 				SELECT $1,seed.organization_id,$1,seed.category_id,$2,$2,10,now()-interval '5 days',
-					now()-interval '3 days',CASE WHEN $4 THEN 'draft' ELSE 'completed' END,$3,1
+					now()-interval '3 days',CASE WHEN $4 THEN 'draft' WHEN $5 THEN 'published' ELSE 'completed' END,$3,1
 				FROM "Activity" seed JOIN "OrganizationMember" m USING (organization_id)
 				WHERE m.user_id=$3 AND m.scope_level IS NOT NULL AND m.starts_at<=now() AND (m.ends_at IS NULL OR m.ends_at>now())
-				ORDER BY seed.activity_id LIMIT 1`,[activityId,source.semesterId,reviewer,publish]);
+				ORDER BY seed.activity_id LIMIT 1`,[activityId,source.semesterId,reviewer,publish,automatic]);
 			assert.equal(activity.rowCount,1);
 			await db.query('INSERT INTO "ActivityManage"(activity_id,user_id) VALUES ($1,$2)',[activityId,reviewer]);
 			if (publish && (baseRuleKey || unscoredMode === 'outcome_deferred')) {
@@ -1094,7 +1166,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 			await db.query(`INSERT INTO "AttendanceListMember"(activity_id,schedule_id,registration_id,student_id)
 				SELECT activity_id,$2,registration_id,user_id FROM "Registration" WHERE activity_id=$1`,[activityId,schedule.id]);
 			const { rows:[completed] } = await db.query<{ now:Date }>("SELECT now()-interval '12 hours' AS now");
-			await writeAudit(db,{ actorUserId:reviewer,entityType:'Activity',entityId:activityId,action:'activity.transition',
+			if (!automatic) await writeAudit(db,{ actorUserId:reviewer,entityType:'Activity',entityId:activityId,action:'activity.transition',
 				before:{ status:'ongoing' },after:{ status:'completed',completedAt:completed.now.toISOString() } });
 			const tuple = source.projections.find(item => item.ruleKey === baseRuleKey);
 			if (baseRuleKey) assert.ok(tuple);

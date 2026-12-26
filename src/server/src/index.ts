@@ -14,6 +14,7 @@ import { startNotificationReminderJob, startRuntimeParticipationNotices } from '
 import { startRequestEvidenceCleanup } from './jobs/requestEvidenceCleanup.ts';
 import { closePhaseCConnections, requestRuntime, verifyRestrictedRuntime } from './connections/phaseC.ts';
 import { startRequestAssignmentWorker } from './services/RequestAssignmentService.ts';
+import { startActivityCompletion } from './jobs/activityCompletion.ts';
 import { startTrainingScoreLifecycle } from './services/TrainingScoreLifecycle.ts';
 import { startAiMaintenance } from './jobs/aiMaintenance.ts';
 import { AdminAiFlagRepository } from './repositories/AdminAiFlagRepository.ts';
@@ -24,8 +25,10 @@ import { AdminAiFlagRepository } from './repositories/AdminAiFlagRepository.ts';
 const verifiedRestrictedRuntime = await verifyRestrictedRuntime();
 const app = createApp({ verifiedRestrictedRuntime });
 const stopRequestEvidenceCleanup = verifiedRestrictedRuntime ? startRequestEvidenceCleanup(DbConnection.pool) : undefined;
+const stopActivityCompletion = verifiedRestrictedRuntime && process.env.ACTIVITY_COMPLETION_ENABLED === 'true'
+	? startActivityCompletion(DbConnection.pool) : undefined;
 const stopTrainingScoreLifecycle = verifiedRestrictedRuntime && process.env.TRAINING_SCORE_LIFECYCLE_ENABLED === 'true'
-	? startTrainingScoreLifecycle(DbConnection.pool) : undefined;
+	? startTrainingScoreLifecycle(DbConnection.pool, 30_000, process.env.TRAINING_SCORE_FINALIZATION_ENABLED === 'true') : undefined;
 const stopRequestAssignment = requestRuntime && startRequestAssignmentWorker(requestRuntime.assignment,30_000,50,
 	error => console.error('[REQUESTS] Assignment worker failed',error instanceof Error ? error.name : 'unknown'));
 const notificationService = new NotificationService(
@@ -58,6 +61,7 @@ async function shutdown() {
 	stopNotificationReminderJob();
 	stopAiMaintenance();
 	stopRequestEvidenceCleanup?.();
+	stopActivityCompletion?.();
 	stopTrainingScoreLifecycle?.();
 	stopRequestAssignment?.();
 	server.close(async (err) => {

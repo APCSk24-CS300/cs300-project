@@ -71,6 +71,8 @@ export interface ActivityDetailPageModel {
   followLocked: boolean;
   /** null: unknown (no student record). Only false means "not eligible". */
   eligible: boolean | null;
+  /** UI-009: the student's program has no semester 3, and the activity runs only in one. */
+  termNotInProgram: boolean;
   eligibilityNotes: string | null;
   eligibleFaculties: string[];
   /** Empty: every year. */
@@ -140,6 +142,7 @@ export function toActivityDetailModel(detail: ActivityRegistrationDetail): Activ
     canFollow: detail.isFollowed !== null && detail.isFollowed !== undefined,
     followLocked: detail.registrationState === "closed" && detail.isFollowed !== true,
     eligible: detail.eligible ?? null,
+    termNotInProgram: detail.eligible === false && detail.ineligibleReason === "TERM_NOT_IN_PROGRAM",
     eligibilityNotes: detail.eligibilityNotes?.trim() ? detail.eligibilityNotes : null,
     eligibleFaculties: detail.eligibleFaculties.map((f) => f.name),
     eligibleYears: detail.eligibleEnrollmentYears ?? [],

@@ -132,7 +132,14 @@ test('admin reference data, lookups, scoring term and rooms over HTTP on Postgre
 		const building = await call('POST', '/admin/buildings', ADMIN, { campusId: lt, code: `F${suffix}`, nameVi: 'Tòa nhà F', nameEn: 'Building F' });
 		assert.equal(building.status, 201);
 		const room = await call('POST', '/admin/rooms', ADMIN, { buildingId: building.data.buildingId, code: `F${suffix}106`, nameVi: 'Phòng F106', nameEn: 'Room F106', type: 'lab', capacity: 40, accessible: true });
-		assert.equal(room.status, 201); assert.equal(room.data.campusId, lt);
+		assert.equal(room.status, 201); assert.equal(room.data.campusId, lt); assert.equal(room.data.floor, null, 'no floor is guessed from the code');
+		// UI-019: an optional floor, shown in the activity room picker.
+		const floored = await call('PATCH', `/admin/rooms/${room.data.roomId}`, ADMIN, { floor: '1' }, { 'If-Match': `"${room.data.version}"` });
+		assert.equal(floored.status, 200); assert.equal(floored.data.floor, '1');
+		assert.equal((await call('PATCH', `/admin/rooms/${room.data.roomId}`, ADMIN, { floor: ' 1 ' }, { 'If-Match': `"${floored.data.version}"` })).status, 400);
+		const tree = await call('GET', `/lookups/locations?campusId=${lt}`, ADMIN);
+		const listed = tree.data.flatMap((c: any) => c.buildings).flatMap((b: any) => b.rooms).find((r: any) => r.roomId === room.data.roomId);
+		assert.equal(listed?.floor, '1');
 		const dup = await call('POST', '/admin/rooms', ADMIN, { buildingId: building.data.buildingId, code: `F${suffix}106`, nameVi: 'x', nameEn: 'x', type: 'lab' });
 		assert.equal(dup.status, 409);
 		const found = await call('GET', `/admin/rooms?search=${encodeURIComponent(`f${suffix.toLowerCase()}106`)}`, ADMIN);

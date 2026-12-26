@@ -57,6 +57,15 @@ test('v27 pins the same evidence cleanup grant for numbered and hosted databases
 	assert.deepEqual(hosted, numbered);
 });
 
+test('v28 pins the same room floor migration for numbered and hosted databases', async () => {
+	const name = '057_room_floor.sql';
+	const [numbered, hosted] = await Promise.all([
+		readFile(new URL('migrations/' + name, db)),
+		readFile(new URL('../supabase/migrations/20261226100000_' + name, db)),
+	]);
+	assert.deepEqual(hosted, numbered);
+});
+
 test('the numbered release pins every artifact and recognizes the assessed histories', async () => {
 	const directory = new URL('migrations/', db);
 	const files = (await readdir(directory)).filter(name => /^\d{3}_.*\.sql$/.test(name));
@@ -108,10 +117,10 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 		['053_complete_training_score_lifecycle'],
 		['054_verification_notice_runtime'],
 		['055_evidence_cleanup_writer_barrier'],
-		['057_student_semester_references'],
+		['057_room_floor', '057_student_semester_references'],
 	];
 	assert.equal(manifests.length, 28);
-	assert.equal(plan.length, 86);
+	assert.equal(plan.length, 87);
 	assertOrder(['035_scoped_private_scoring', '036_uc21_snapshot_session_eligibility',
 		'037_handbook_training_policy', '038_handbook_policy_localization', '039_private_scoring_rls_reconciliation',
 		'043_backend_rbac_authority', '044_scoring_policy_activation', '045_shared_publisher_runtime',

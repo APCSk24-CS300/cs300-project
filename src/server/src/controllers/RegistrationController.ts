@@ -152,6 +152,8 @@ export class RegistrationController {
 				return conflict('Registration for this activity is closed', 'REGISTRATION_CLOSED');
 			case 'not_eligible':
 				return conflict('You do not meet the participation requirements of this activity', 'NOT_ELIGIBLE');
+			case 'term_not_offered':
+				return conflict(`Your program has no ${outcome.termCode} (semester 3), so you cannot join an activity held in that semester`, 'NOT_ELIGIBLE');
 			case 'already_registered':
 				return conflict(outcome.registration.status === 'waitlisted'
 					? 'You are already on the waiting list of this activity'

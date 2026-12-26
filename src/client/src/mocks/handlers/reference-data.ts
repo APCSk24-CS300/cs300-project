@@ -155,7 +155,7 @@ function simple<R extends Row>(path: string, param: string, e: Entity<R>) {
       const row = { ...values, [e.idField]: nextId(), version: 1, updatedAt: new Date().toISOString() } as unknown as Record<string, unknown> & R;
       if ("isActive" in SPECS[e.spec] && (row as Record<string, unknown>).isActive === undefined) (row as Record<string, unknown>).isActive = true;
       if (e.spec === "campus") Object.assign(row, { aliases: values.aliases ?? [], address: values.address ?? null, mapUrl: values.mapUrl ?? null, latitude: values.latitude ?? null, longitude: values.longitude ?? null });
-      if (e.spec === "room") Object.assign(row, { capacity: values.capacity ?? null, accessible: values.accessible ?? false });
+      if (e.spec === "room") Object.assign(row, { floor: values.floor ?? null, capacity: values.capacity ?? null, accessible: values.accessible ?? false });
       e.rows(s).push(row);
       return etag(e.view(row, localeOf(request)), 201);
     })),

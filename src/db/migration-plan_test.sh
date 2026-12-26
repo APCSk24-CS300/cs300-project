@@ -126,10 +126,13 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v19' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '056_activity_discovery_fold') = 1"
     assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
+    # D3.2-v28: optional room floor (UI-019).
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '057_room_floor') = 1"
+    assert_sql "EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'Room' AND column_name = 'floor' AND is_nullable = 'YES')"
 }
 
 history dev
-assert_sql '(SELECT count(*) FROM schema_migrations) = 43'
+assert_sql '(SELECT count(*) FROM schema_migrations) = 44'
 add_evidence
 sql <<'SQL'
 INSERT INTO "ActivityTopicCredit" (activity_id,enrollment_year,orientation_stage,academic_year,topic,evidence_ref)

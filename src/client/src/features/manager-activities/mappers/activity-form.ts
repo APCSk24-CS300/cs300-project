@@ -12,9 +12,9 @@ export interface SessionValues {
   location: string;
   /** specs/011: the chosen room (empty: none); the server then writes the room's label as the location. */
   roomId: string;
-  /** UI-only campus filter for the room picker (never sent in the payload). */
+  /** UI-019, form only (never sent): the campus whose rooms the picker lists. */
   campusId: string;
-  /** UI-only choice between a managed room and a free-text location (never sent in the payload). */
+  /** UI-019, form only (never sent): a room from the list, or "other" to type the place in `location`. */
   locationMode: "room" | "other";
   accessLink: string;
   capacity: string;
@@ -86,7 +86,8 @@ export function toFormValues(a: ManagerActivity): ActivityFormValues {
     minAttendedSessions: a.minAttendedSessions === null || a.minAttendedSessions === undefined ? "" : String(a.minAttendedSessions),
     sessions: a.sessions.map((s) => ({
       sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "", roomId: s.roomId ?? "",
-      campusId: s.room?.campusId ?? "", locationMode: s.roomId ? "room" : s.location ? "other" : "room",
+      // a saved room keeps its campus even when it is no longer listed; a typed place without a room reopens on "Other"
+      campusId: s.room?.campusId ?? "", locationMode: !s.roomId && s.location?.trim() ? "other" : "room",
       accessLink: s.accessLink ?? "", capacity: s.capacity === null || s.capacity === undefined ? "" : String(s.capacity),
       mandatory: Boolean(s.mandatory),
     })),
@@ -124,8 +125,9 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
       startsAt: fromLocalInput(s.startsAt) ?? s.startsAt,
       endsAt: fromLocalInput(s.endsAt) ?? s.endsAt,
       accessMode: s.accessMode,
-      location: orNull(s.location),
-      roomId: orNull(s.roomId),
+      // an online session has neither room nor place; "Other" sends only the typed place, a room only the room
+      location: s.accessMode === "online" || s.locationMode === "room" ? null : orNull(s.location),
+      roomId: s.accessMode === "online" || s.locationMode === "other" ? null : orNull(s.roomId),
       accessLink: orNull(s.accessLink),
       capacity: s.capacity.trim() === "" ? null : whole(s.capacity) ?? Number.NaN,
       mandatory: s.mandatory,
@@ -157,6 +159,18 @@ export const activityFormSchema = z
   .passthrough()
   .superRefine((v, ctx) => {
     if (!v.unlimited && v.capacity.trim() !== "" && !/^\d+$/.test(v.capacity.trim())) ctx.addIssue({ code: "custom", path: ["capacity"], message: msg("validation.wholeNumberOrUnlimited") });
+    // BR-REG-26, mirrored from the server so the manager reads it in their language before anything is sent.
+    const shape = v as unknown as Pick<ActivityFormValues, "waitlistEnabled" | "sessions">;
+    if (shape.waitlistEnabled === true && (shape.sessions?.length ?? 0) > 1) ctx.addIssue({ code: "custom", path: ["waitlistEnabled"], message: msg("managerActivities.form.waitlistOneSession") });
+    // UI-019: the place rules of the server (an offline or hybrid session needs a room or a place, an online or hybrid one a link),
+    // checked here so the message names the field the manager actually sees.
+    (shape.sessions ?? []).forEach((s, i) => {
+      if (s.accessMode !== "online") {
+        if (s.locationMode === "other" && !s.location?.trim()) ctx.addIssue({ code: "custom", path: ["sessions", i, "location"], message: msg("managerActivities.form.locationRequired") });
+        if (s.locationMode !== "other" && !s.roomId) ctx.addIssue({ code: "custom", path: ["sessions", i, "roomId"], message: msg("managerActivities.form.roomRequired") });
+      }
+      if (s.accessMode !== "offline" && !s.accessLink?.trim()) ctx.addIssue({ code: "custom", path: ["sessions", i, "accessLink"], message: msg("managerActivities.form.linkRequired") });
+    });
     const section = v as unknown as Pick<ActivityFormValues, "trainingSectionKey" | "trainingSectionReason">;
     if (section.trainingSectionKey) {
       const reason = (section.trainingSectionReason ?? "").trim();

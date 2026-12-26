@@ -2066,7 +2066,19 @@
       "medium": "Possible match",
       "low": "Weak match",
       "unavailable": "AI suggestions are not available right now. Choose a section from the list.",
-      "forbidden": "Your account is not allowed to use AI suggestions. Choose a section from the list."
+      "forbidden": "Your account is not allowed to use AI suggestions. Choose a section from the list.",
+      "thinking": "The AI is reading your description and the training policy…",
+      "slow": "Still working. This usually takes a few seconds.",
+      "found": "{count, plural, one {Done. The AI found # section that may fit.} other {Done. The AI found # sections that may fit.}} Pick one, or choose from the full list below.",
+      "fallback": "The AI could not explain its picks this time, so these are the closest sections by wording.",
+      "notice": "These are only suggestions. Check the section against the policy before you save; Student Affairs confirms it.",
+      "askAgain": "Ask the AI again",
+      "closedLoading": "The AI is looking for matching sections…",
+      "closedDone": "AI suggestions are ready. Open the list to see them.",
+      "closedEmpty": "The AI finished but found no matching section. Open the list to choose one yourself.",
+      "closedError": "AI suggestions did not work this time. Open the list for details.",
+      "network": "Could not reach the server. Check your connection and try again.",
+      "failed": "Something went wrong while asking the AI. Try again, or choose a section from the list."
     }
   },
   "managerReports": {

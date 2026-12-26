@@ -2066,7 +2066,19 @@
       "medium": "Có thể phù hợp",
       "low": "Ít phù hợp",
       "unavailable": "Hiện không thể sử dụng đề xuất AI. Hãy chọn mục trong danh sách.",
-      "forbidden": "Tài khoản của bạn không có quyền sử dụng đề xuất AI. Hãy chọn mục trong danh sách."
+      "forbidden": "Tài khoản của bạn không có quyền sử dụng đề xuất AI. Hãy chọn mục trong danh sách.",
+      "thinking": "AI đang đọc mô tả và quy định điểm rèn luyện…",
+      "slow": "Vẫn đang xử lý. Việc này thường mất vài giây.",
+      "found": "Xong. AI tìm được {count} mục có thể phù hợp. Hãy chọn một mục, hoặc chọn trong danh sách đầy đủ bên dưới.",
+      "fallback": "Lần này AI không giải thích được lựa chọn, nên đây là các mục gần nhất theo nội dung.",
+      "notice": "Đây chỉ là gợi ý. Hãy đối chiếu mục với quy định trước khi lưu; Phòng Công tác Sinh viên sẽ xác nhận.",
+      "askAgain": "Hỏi lại AI",
+      "closedLoading": "AI đang tìm các mục phù hợp…",
+      "closedDone": "Đã có đề xuất của AI. Mở danh sách để xem.",
+      "closedEmpty": "AI đã xong nhưng không tìm thấy mục phù hợp. Mở danh sách để tự chọn.",
+      "closedError": "Lần này không lấy được đề xuất AI. Mở danh sách để xem chi tiết.",
+      "network": "Không kết nối được máy chủ. Hãy kiểm tra mạng và thử lại.",
+      "failed": "Đã có lỗi khi hỏi AI. Hãy thử lại hoặc chọn mục trong danh sách."
     }
   },
   "managerReports": {

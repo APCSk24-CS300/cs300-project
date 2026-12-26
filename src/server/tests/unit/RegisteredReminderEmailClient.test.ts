@@ -87,6 +87,25 @@ test('provider failure is reported without exposing its response body', async t 
 	});
 	const client = new RegisteredReminderEmailClient(async () => new Response('Upstream details', { status: 429 }));
 	assert.deepEqual(await client.send('42', recipient), {
-		sent: false, error: 'Reminder email provider returned HTTP 429'
+		sent: false, error: 'Activity email provider returned HTTP 429'
 	});
+});
+
+test('the confirmation uses a separate delivery key and links to the registration list', async t => {
+	setEnvironment(t, {
+		RESEND_API_KEY: 'test-key', ACTIVITY_REMINDER_EMAIL_FROM: 'reminder@example.test',
+		ACTIVITY_REMINDER_APP_URL: 'https://myhcmus.example.test',
+		ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT: undefined
+	});
+	const client = new RegisteredReminderEmailClient(async (_url, request) => {
+		const headers = new Headers(request?.headers);
+		assert.equal(headers.get('idempotency-key'), 'registration-confirmation/2026-12-24T00:00:00.000Z/42');
+		const body = JSON.parse(request?.body as string);
+		assert.deepEqual(body.to, [recipient.email]);
+		assert.equal(body.subject, 'myHCMUS registration confirmed: Campus volunteering');
+		assert.match(body.text, /Your registration is confirmed/);
+		assert.match(body.text, /https:\/\/myhcmus\.example\.test\/student\/registrations/);
+		return Response.json({ id: 'test-confirmation' });
+	});
+	assert.deepEqual(await client.sendConfirmation('42', recipient), { sent: true });
 });

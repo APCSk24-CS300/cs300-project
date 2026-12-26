@@ -6,8 +6,7 @@ import { notificationService } from './notification.service';
 
 vi.mock('./notification.service', () => ({
 	notificationService: {
-		resolveTarget: vi.fn().mockResolvedValue({ available: false, href: null }),
-		retryDelivery: vi.fn().mockResolvedValue(null)
+		resolveTarget: vi.fn().mockResolvedValue({ available: false, href: null })
 	}
 }));
 
@@ -23,32 +22,32 @@ describe('NotificationDetail', () => {
 	beforeEach(() => {
 		vi.mocked(notificationService.resolveTarget).mockResolvedValue({ available: false, href: null });
 	});
-	it('hides the internal activity ID and disables retry after delivery exhaustion', async () => {
-		render(<NotificationDetail item={item} onChanged={vi.fn()} />);
+	it('hides the internal activity ID and the email retry action', async () => {
+		render(<NotificationDetail item={item} />);
 		await screen.findByText('Related context is no longer available.');
 		expect(screen.queryByText('Related activity')).toBeNull();
 		expect(screen.queryByText(/#ACT-1/)).toBeNull();
-		expect(screen.getByRole('button', { name: 'Retry email delivery' })).toBeDisabled();
+		expect(screen.queryByRole('button', { name: 'Retry email delivery' })).toBeNull();
 	});
 
 	it('shows a safe unavailable state when the related target is missing', async () => {
-		render(<NotificationDetail item={{ ...item, targetId: null }} onChanged={vi.fn()} />);
+		render(<NotificationDetail item={{ ...item, targetId: null }} />);
 		expect(await screen.findByText('Related context is no longer available.')).toBeTruthy();
 	});
 
 	it('links to context only after the server confirms it is available', async () => {
 		vi.mocked(notificationService.resolveTarget).mockResolvedValueOnce({ available: true, href: '/student/activities/ACT-1' });
-		render(<NotificationDetail item={{ ...item, message: 'Registration for the Research Workshop is confirmed.' }} onChanged={vi.fn()} />);
+		render(<NotificationDetail item={{ ...item, message: 'Registration for the Research Workshop is confirmed.' }} />);
 		expect(screen.getByText('Research Workshop')).toBeTruthy();
 		expect(await screen.findByRole('link', { name: 'View activity' })).toHaveAttribute('href', '/student/activities/ACT-1');
 	});
 
-	it('allows retry while delivery is pending and hides retry once sent', async () => {
+	it('omits the email retry action while delivery is pending or sent', async () => {
 		const pending = { ...item, delivery: { ...item.delivery!, status: 'pending' as const, attemptCount: 0 } };
-		const { rerender } = render(<NotificationDetail item={pending} onChanged={vi.fn()} />);
+		const { rerender } = render(<NotificationDetail item={pending} />);
 		await screen.findByText('Related context is no longer available.');
-		expect(screen.getByRole('button', { name: 'Retry email delivery' })).not.toBeDisabled();
-		rerender(<NotificationDetail item={{ ...item, delivery: { ...item.delivery!, status: 'sent', sentAt: '2026-12-03T10:00:00+07:00' } }} onChanged={vi.fn()} />);
+		expect(screen.queryByRole('button', { name: 'Retry email delivery' })).toBeNull();
+		rerender(<NotificationDetail item={{ ...item, delivery: { ...item.delivery!, status: 'sent', sentAt: '2026-12-03T10:00:00+07:00' } }} />);
 		expect(screen.queryByRole('button', { name: 'Retry email delivery' })).toBeNull();
 	});
 });
@@ -62,7 +61,6 @@ describe('NotificationDetail content', () => {
 		render(
 			<NotificationDetail
 				item={{ ...item, delivery: null, type: 'registration_cancelled', message: 'Your registration was cancelled. Reason: The activity is full.' }}
-				onChanged={vi.fn()}
 				registrationsHref="/student/registrations"
 			/>
 		);

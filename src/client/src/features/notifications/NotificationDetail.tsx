@@ -4,9 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import { isApiError } from '@/libs/api-client';
 import { cn } from '@/libs/cn';
-import { toUserMessage } from '@/libs/error-messages';
 import { notificationService } from './notification.service';
 import type { NotificationTargetResolution } from './notification.service';
 import { NOTIFICATION_KINDS, activityTitleOf, fullStamp, kindOf, splitReason } from './notification-kind';
@@ -19,12 +17,10 @@ const AI_FLAGS_HREF = '/admin/ai-flags';
 
 export function NotificationDetail({
 	item,
-	onChanged,
 	registrationsHref,
 	onMarkRead
 }: {
 	item: NotificationItem;
-	onChanged: (item: NotificationItem) => void;
 	/** "My Registrations" for a student; omitted for other roles. */
 	registrationsHref?: string;
 	/** Shown for an unread item when opening does not mark it read (the user's setting). */
@@ -32,8 +28,6 @@ export function NotificationDetail({
 }) {
 	const t = useTranslations('notifications');
 	const text = useNotificationText();
-	const [retryPending, setRetryPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 	const [target, setTarget] = useState<{ key: string; status: 'ready' | 'error'; resolution: NotificationTargetResolution | null }>({ key: '', status: 'ready', resolution: null });
 	const [targetAttempt, setTargetAttempt] = useState(0);
 	const targetKey = `${item.notificationId}:${item.targetType ?? ''}:${item.targetId ?? ''}:${targetAttempt}`;
@@ -54,19 +48,6 @@ export function NotificationDetail({
 
 	const targetStatus = !hasTarget ? 'ready' : target.key === targetKey ? target.status : 'loading';
 	const targetResolution = !hasTarget ? { available: false, href: null } : target.key === targetKey ? target.resolution : null;
-
-	async function retryDelivery() {
-		setRetryPending(true);
-		setError(null);
-		try {
-			const delivery = await notificationService.retryDelivery(item.notificationId);
-			onChanged({ ...item, delivery });
-		} catch (caught) {
-			setError(isApiError(caught) ? caught.message : toUserMessage(caught, 'load'));
-		} finally {
-			setRetryPending(false);
-		}
-	}
 
 	return (
 		<article aria-label={text.title(item)} className="rounded-[1.25rem] border border-divider bg-surface p-6 shadow-card">
@@ -108,7 +89,6 @@ export function NotificationDetail({
 					{t('detail.checkFailed')} <button className="underline" type="button" onClick={() => setTargetAttempt(value => value + 1)}>{t('detail.retry')}</button>
 				</Alert>
 			) : null}
-			{error ? <Alert variant="error" className="mt-4">{error}</Alert> : null}
 
 			<div className="mt-5 flex flex-wrap gap-2.5">
 				{targetStatus === 'ready' && targetResolution?.available && targetResolution.href ? (
@@ -118,18 +98,6 @@ export function NotificationDetail({
 				{registrationsHref ? <Button href={registrationsHref} variant="outline">{t('detail.myRegistrations')}</Button> : null}
 				{onMarkRead && item.readAt === null ? <Button type="button" variant="ghost" onClick={onMarkRead}>{t('detail.markRead')}</Button> : null}
 			</div>
-
-			{item.delivery && item.delivery.status !== 'sent' ? (
-				<Button
-					type="button"
-					className="mt-4"
-					isLoading={retryPending}
-					disabled={retryPending || item.delivery.status === 'exhausted'}
-					onClick={() => void retryDelivery()}
-				>
-					{t('detail.retryEmail')}
-				</Button>
-			) : null}
 		</article>
 	);
 }

@@ -354,7 +354,6 @@
       "unavailable": "Related context is no longer available.",
       "checkFailed": "Related context could not be checked.",
       "retry": "Retry",
-      "retryEmail": "Retry email delivery",
       "markRead": "Mark as read",
       "openAiFlags": "Open AI flag review"
     },

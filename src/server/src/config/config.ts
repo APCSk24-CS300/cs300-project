@@ -28,6 +28,9 @@ const config: any = {
 	server: {
 		port: Number(process.env.PORT || process.env.BACKEND_PORT || 8080)
 	},
+	notifications: {
+		reminderSweepMs: positiveInt(process.env.ACTIVITY_REMINDER_SWEEP_INTERVAL_MS, 10 * 60_000)
+	},
 	thirdparty: {},
 	gemini: {
 		apiKey: process.env.GEMINI_API_KEY,

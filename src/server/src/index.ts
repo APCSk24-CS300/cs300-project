@@ -5,6 +5,7 @@ import { closeAiPool } from './connections/aiDb.ts';
 import { runPolicyIndex } from './ai/knowledge/runIndex.ts';
 import DbConnection from './connections/db.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
+import { RegisteredReminderEmailClient } from './clients/RegisteredReminderEmailClient.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
 import { startNotificationDeliveryWorker } from './jobs/notificationDeliveryWorker.ts';
@@ -27,15 +28,15 @@ const stopTrainingScoreLifecycle = verifiedRestrictedRuntime && process.env.TRAI
 	? startTrainingScoreLifecycle(DbConnection.pool) : undefined;
 const stopRequestAssignment = requestRuntime && startRequestAssignmentWorker(requestRuntime.assignment,30_000,50,
 	error => console.error('[REQUESTS] Assignment worker failed',error instanceof Error ? error.name : 'unknown'));
-const stopNotificationDeliveryWorker = startNotificationDeliveryWorker(
-	new NotificationService(new NotificationRepository(DbConnection.pool), new ExternalEmailClient(),
-		new NotificationPreferenceRepository(DbConnection.pool),requestRuntime?.noticeAccess)
+const notificationService = new NotificationService(
+	new NotificationRepository(DbConnection.pool), new ExternalEmailClient(),
+	new NotificationPreferenceRepository(DbConnection.pool), requestRuntime?.noticeAccess,
+	new RegisteredReminderEmailClient()
 );
+const stopNotificationDeliveryWorker = startNotificationDeliveryWorker(notificationService);
 // Deletes AI flags older than 30 days (specs/005 FR-032), now and every 24 hours.
 const stopAiMaintenance = startAiMaintenance(new AdminAiFlagRepository(DbConnection.pool));
-const stopNotificationReminderJob = startNotificationReminderJob(
-	new NotificationService(new NotificationRepository(DbConnection.pool), new ExternalEmailClient(), new NotificationPreferenceRepository(DbConnection.pool))
-);
+const stopNotificationReminderJob = startNotificationReminderJob(notificationService, config.notifications.reminderSweepMs);
 const stopParticipationNotices = await startRuntimeParticipationNotices(DbConnection.pool, verifiedRestrictedRuntime);
 
 

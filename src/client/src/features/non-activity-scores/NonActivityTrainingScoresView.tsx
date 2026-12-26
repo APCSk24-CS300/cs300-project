@@ -1,6 +1,7 @@
 "use client";
 
-import { policyDisplay } from "@/features/participation-shared/policy-display";
+import { CriterionSelect, type CriterionOption } from "../participation-shared/CriterionSelect";
+import { criterionOption, criterionText } from "../participation-shared/criterion-options";
 import { useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -19,18 +20,12 @@ import { evidenceMessages } from "./messages";
 import { ActivityScoreFinalization } from "./ActivityScoreFinalization";
 import { AssessmentContextFields, assessmentCopy, completeAssessment, type AssessmentFacts } from "./AssessmentContextFields";
 import { nonActivityScoreApi as api, type EvidenceGroup, type EvidenceInput, type EvidenceReceipt,
-  type EvidenceRecord, type EvidenceReview, type EvidenceValue, type ManagerEvidenceScope,
-  type EvidenceProof, type ProofBinding, type ProofFact, type AssessmentContext, type Scope } from "./non-activity-score-api";
+  type EvidenceRecord, type EvidenceReview, type ManagerEvidenceScope,
+  type ProofBinding, type AssessmentContext, type Scope } from "./non-activity-score-api";
+import { toInput, type Entry } from "./evidence-entry";
 
 type Copy = (typeof evidenceMessages)[keyof typeof evidenceMessages];
 type Row = EvidenceReview["data"]["items"][number];
-type Entry = {
-  studentNumber: string; groupKey: string; occurrenceRef?: string; sourceReference: string; occurrenceCode?: string; choice: string; points: string;
-  status: "" | Extract<EvidenceValue,{ kind:"status" }>["status"];
-  action: EvidenceInput["action"]; recordId?: string; expectedRevision?: number; reason: string;
-  sourceRevision?:string; proofOccurrence?:string; achievement?:string; occurredOn?:string;
-  eligible?:string; facts?:Record<string,string>;
-};
 const emptyEntry: Entry = { studentNumber:"",groupKey:"",sourceReference:"",choice:"",points:"",status:"",action:"record",reason:"" };
 const selectable = (row: Row) => row.disposition === "ready" || row.disposition === "unchanged";
 
@@ -66,62 +61,6 @@ const fromInput = (input?: EvidenceInput, occurrenceCode?: string): Entry => {
   } : { ...emptyEntry };
 };
 
-function toInput(entry: Entry, group?: EvidenceGroup, binding?:ProofBinding, activityId?:string): EvidenceInput | undefined {
-  const { studentNumber,groupKey,action,recordId,expectedRevision,reason,occurrenceRef,sourceReference,choice,points,status }=entry;
-  if (binding) {
-    if (!studentNumber.trim() || !group || !reason.trim() || action!=="record" && (!recordId || !expectedRevision)) return;
-    const base = { studentNumber:studentNumber.trim(),groupKey,action,reason:reason.trim(),
-      ...(action!=="record" && { recordId,expectedRevision }) };
-    if (action === "revoke") return base;
-    const rule = groupKey === "2.2" ? group.rules[0] : group.rules.find(item=>item.ruleKey===choice.slice(5));
-    if (!rule || !sourceReference.trim() || !entry.sourceRevision?.trim()) return;
-    const occurrence = group.occurrenceKind === "activity" && activityId ? activityId : entry.proofOccurrence?.trim();
-    if (group.occurrenceKind && (!occurrence || !activityId && !entry.occurredOn)) return;
-    const unit:EvidenceProof["unit"] = group.occurrenceKind && occurrence ?
-      { kind:"occurrence",occurrenceKind:group.occurrenceKind,occurrenceRef:occurrence } : { kind:"semester" };
-    const facts:Record<string,ProofFact> = {};
-    for (const fact of rule.proofFacts ?? []) {
-      const raw = entry.facts?.[fact.id]?.trim();
-      if (!raw || raw === "unknown" || raw === "non_applicable" || raw === "conflict") {
-        facts[fact.id] = { status:raw === "non_applicable" || raw === "conflict" ? raw : "unknown" };
-      } else {
-        facts[fact.id] = { status:"verified",value:fact.type === "integer" ? Number(raw) : fact.type === "boolean" ? raw === "true" : raw };
-      }
-    }
-    return { ...base,policyProof:{ ...binding,ruleKey:rule.ruleKey,unit,facts,
-      source:{ kind:"manager_review",evidenceId:sourceReference.trim(),revision:entry.sourceRevision.trim() },
-      eligible:entry.eligible === "true" ? true : entry.eligible === "false" ? false : null,
-      ...(entry.achievement?.trim() && { achievementRef:entry.achievement.trim() }),
-      ...(entry.occurredOn && { occurredAt:entry.occurredOn + "T00:00:00+07:00" }),
-    } };
-  }
-  const needsSource=group?.identity==="occurrence" && action==="record" && !occurrenceRef;
-  const needsReason=action!=="record" || needsSource || group?.identity==="activity_group" || group?.requiresVerificationBasis;
-  if (!studentNumber.trim() || !group || needsSource && !sourceReference.trim() || needsReason && !reason.trim() ||
-    action!=="record" && (!recordId || !expectedRevision)) return;
-  let value: EvidenceValue | undefined;
-  const whole = /^-?\d+$/.test(points.trim()) && Number.isSafeInteger(Number(points));
-  if (choice.startsWith("rule:")) {
-    const rule=group.rules.find(item=>item.ruleKey === choice.slice(5));
-    if (!rule || rule.fixedPoints === null && !whole) return;
-    value={ kind:"rule",ruleKey:rule.ruleKey,...(rule.fixedPoints === null && { points:Number(points) }) };
-  } else if (choice === "points" && whole) value={ kind:"points",points:Number(points) };
-  else if (choice === "measurement" && group.measurement && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(points.trim())) {
-    const measurement=Number(points);
-    if (measurement<group.measurement.minimum || measurement>group.measurement.maximum) return;
-    value={ kind:"measurement",measurement };
-  }
-  else if (choice === "unknown") value={ kind:"unknown" };
-  else if (choice === "status" && status) value={ kind:"status",status };
-  if (action !== "revoke" && !value) return;
-  return { studentNumber:studentNumber.trim(),groupKey,action,
-    ...(needsSource && { sourceReference:sourceReference.trim() }),
-    ...(action==="record" && group.identity==="occurrence" && occurrenceRef && { occurrenceRef }),
-    ...(action !== "record" && { recordId,expectedRevision }),
-    ...(needsReason && { reason:reason.trim() }),
-    ...(action !== "revoke" && { value }) };
-}
-
 function ResourceView<T>({ resource, m, children }: { resource:Resource<T>;m:Copy;children:(data:T)=>ReactNode }) {
   if (resource.status === "loading") return <LoadingState label={m.loading}/>;
   if (resource.status !== "success" || !resource.data) {
@@ -137,34 +76,65 @@ function Picker({ label,value,options,onChange,placeholder,disabled }: {
     disabled={disabled} onChange={event=>onChange(event.target.value)}/></FormField>;
 }
 
-function EntryFields({ entry, groups, m, locale, set, disabled, binding, activityId }: {
-  entry:Entry;groups:EvidenceGroup[];m:Copy;locale:string;set:(entry:Entry)=>void;disabled:boolean;
-  binding?:ProofBinding;activityId?:string;
+function EntryFields({ entry, groups, m, locale, set, disabled, binding, activityId, fixedIdentity }: {
+  entry:Entry;groups:EvidenceGroup[];m:Copy;locale:"vi"|"en";set:(entry:Entry)=>void;disabled:boolean;
+  binding?:ProofBinding;activityId?:string;fixedIdentity?:boolean;
 }) {
   const group=groups.find(item=>item.groupKey===entry.groupKey);
   const rule=binding && group?.groupKey === "2.2" ? group.rules[0] : group?.rules.find(item=>"rule:"+item.ruleKey===entry.choice);
   const change=(patch:Partial<Entry>)=>set({ ...entry,...patch });
   const existing=entry.action!=="record";
-  const choices=group ? [
-    ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:policyDisplay(locale,item.display,"label",item.label)+" ("+item.ruleKey+")" })),
-    ...(group.allowedPoints.length ? [{ value:"points",label:m.points }] : []),
-    ...(group.measurement ? [{ value:"measurement",label:m.measurement }] : []),
-    ...(group.allowedStatuses.length ? [{ value:"status",label:m.status }] : []),
-    ...(!binding && group.identity==="semester_assessment" && !group.allowedStatuses.length ? [{ value:"unknown",label:m.unknown }] : []),
-  ] : [];
+  const required = binding && entry.action !== "revoke" ? [
+    [m.student, entry.studentNumber], [m.group, entry.groupKey], [m.choice, rule?.ruleKey],
+    [m.sourceReference, entry.sourceReference], [m.sourceRevision, entry.sourceRevision],
+    [m.reason, entry.reason],
+    ...(group?.occurrenceKind && !(activityId && group.occurrenceKind === "activity") ? [[m.occurrence, entry.proofOccurrence]] : []),
+    ...(group?.occurrenceKind && !activityId ? [[m.occurrenceDate, entry.occurredOn]] : []),
+    ...(group?.groupKey === "5.2" ? [[m.achievement, entry.achievement]] : []),
+  ].filter(([, value]) => !value?.trim()).map(([label]) => label) : [];
+  const candidateGroups=existing||fixedIdentity?groups.filter(item=>item.groupKey===entry.groupKey):groups;
+  const encode=(groupKey:string,choice:string)=>JSON.stringify([groupKey,choice]);
+  const choices:CriterionOption[]=candidateGroups.flatMap(item=>{
+    const metadata={criterionCode:item.sectionKey,criterionDisplay:item.criterionDisplay,categoryDisplay:item.categoryDisplay,category:item.category};
+    const rules=item.rules.map(config=>criterionOption(locale,encode(item.groupKey,"rule:"+config.ruleKey),{...metadata,display:config.display},config.label,config.ruleKey));
+    if(binding) return item.groupKey==="2.2"?rules.slice(0,1):rules;
+    const other=[
+      ...(item.allowedPoints.length ? [{value:"points",label:m.points}] : []),
+      ...(item.measurement ? [{value:"measurement",label:m.measurement}] : []),
+      ...(item.allowedStatuses.length ? [{value:"status",label:m.status}] : []),
+      ...(item.identity==="semester_assessment" && !item.allowedStatuses.length ? [{value:"unknown",label:m.unknown}] : []),
+    ];
+    return [...rules,...other.map(config=>criterionOption(locale,encode(item.groupKey,config.value),metadata,undefined,item.sectionKey,
+      `${criterionText(locale,item.display,undefined,item.groupKey)} · ${config.label}`))];
+  });
+  function chooseCriterion(value:string) {
+    if (!value) {
+      if(existing||fixedIdentity)return;
+      change({groupKey:"",choice:"",points:"",status:"",occurrenceRef:undefined,occurrenceCode:undefined,sourceReference:"",facts:{},eligible:undefined,sourceRevision:undefined,occurredOn:undefined,proofOccurrence:undefined,achievement:undefined});return;
+    }
+    if(!choices.some(option=>option.value===value))return;
+    const [groupKey,choice]=JSON.parse(value) as [string,string];
+    if(groupKey===entry.groupKey) {if(choice!==selectedChoice)change({choice,points:"",status:"",facts:{}});return;}
+    change({groupKey,choice,points:"",status:"",occurrenceRef:undefined,occurrenceCode:undefined,sourceReference:"",facts:{},eligible:undefined,sourceRevision:undefined,occurredOn:undefined,proofOccurrence:undefined,achievement:undefined});
+  }
+  const selectedChoice=binding&&group?.groupKey==="2.2"&&group.rules[0]?"rule:"+group.rules[0].ruleKey:entry.choice;
   return <div className="grid gap-3 sm:grid-cols-2">
-    <FormField label={m.student} hideRequirementBadge><TextInput value={entry.studentNumber} disabled={disabled||existing}
+    {!!required.length && <p className="text-sm text-text-muted sm:col-span-2" role="status">
+      {locale === "vi" ? "Cần nhập" : "Required fields"}: {required.join(", ")}
+    </p>}
+    <FormField label={m.student} hideRequirementBadge><TextInput value={entry.studentNumber} disabled={disabled||existing||fixedIdentity}
       onChange={event=>change({ studentNumber:event.target.value })}/></FormField>
-    <Picker label={m.group} value={entry.groupKey} placeholder={m.choose} disabled={disabled||existing}
-      options={groups.map(item=>({ value:item.groupKey,label:policyDisplay(locale,item.display,"label",item.awardEffect==="context"?m.status:item.groupKey) }))}
-      onChange={groupKey=>change({ groupKey,choice:"",points:"",status:"",occurrenceRef:undefined,occurrenceCode:undefined,sourceReference:"",facts:{},proofOccurrence:undefined })}/>
+    {entry.action==="revoke" ? <FormField label={m.group} hideRequirementBadge><TextInput readOnly value={criterionText(locale,group?.criterionDisplay??group?.display,undefined,entry.groupKey)}/></FormField> :
+      <FormField label={m.group} required hideRequirementBadge className="sm:col-span-2">
+        <CriterionSelect value={entry.groupKey&&selectedChoice?encode(entry.groupKey,selectedChoice):""}
+          disabled={disabled||fixedIdentity} onValueChange={chooseCriterion}
+          options={[{value:"",label:m.choose,disabled:existing||fixedIdentity},...choices]}/>
+      </FormField>}
     {!binding && group?.identity==="occurrence" && !existing && !entry.occurrenceRef && <FormField label={m.sourceReference} hint={m.sourceHint} hideRequirementBadge>
       <TextInput value={entry.sourceReference} maxLength={200} disabled={disabled}
         onChange={event=>change({ sourceReference:event.target.value,occurrenceCode:undefined })}/></FormField>}
     {!binding && (entry.occurrenceCode || entry.occurrenceRef) && <FormField label={m.occurrence} hideRequirementBadge>
       <TextInput value={entry.occurrenceCode ?? entry.occurrenceRef} readOnly/></FormField>}
-    {group && entry.action!=="revoke" && !(binding && group.groupKey === "2.2") && <Picker label={m.choice} value={entry.choice} placeholder={m.choose} disabled={disabled}
-      options={choices} onChange={choice=>change({ choice,points:"",status:"" })}/>}
     {binding && group && entry.action!=="revoke" && <>
       <FormField label={m.sourceReference} hideRequirementBadge><TextInput value={entry.sourceReference} maxLength={200} disabled={disabled}
         onChange={event=>change({ sourceReference:event.target.value })}/></FormField>
@@ -174,7 +144,9 @@ function EntryFields({ entry, groups, m, locale, set, disabled, binding, activit
         <FormField label={m.occurrence} hideRequirementBadge><TextInput value={group.occurrenceKind === "activity" && activityId ? activityId : entry.proofOccurrence ?? ""}
           readOnly={existing || group.occurrenceKind === "activity" && !!activityId} disabled={disabled}
           onChange={event=>change({ proofOccurrence:event.target.value })}/></FormField>
-        <FormField label={m.achievement} hideRequirementBadge><TextInput value={entry.achievement ?? ""} disabled={disabled}
+        <FormField label={m.achievement} hideRequirementBadge
+          hint={group.groupKey === "5.2" ? (locale === "vi" ? "Bắt buộc với tiêu chí 5.2: nhập mã minh chứng thành tích/giải thưởng." : "Required for criterion 5.2: enter an achievement or award evidence reference.") : undefined}>
+          <TextInput value={entry.achievement ?? ""} maxLength={200} disabled={disabled}
           onChange={event=>change({ achievement:event.target.value })}/></FormField>
         {!activityId && <FormField label={m.occurrenceDate} hideRequirementBadge><TextInput type="date" value={entry.occurredOn ?? ""} disabled={disabled}
           onChange={event=>change({ occurredOn:event.target.value })}/></FormField>}
@@ -185,8 +157,11 @@ function EntryFields({ entry, groups, m, locale, set, disabled, binding, activit
         const setFact = (value:string) => change({ facts:{ ...entry.facts,[fact.id]:value } });
         const label = (m.factLabels as Record<string,string>)[fact.id.replaceAll(".","_")] ?? fact.id;
         if (fact.type === "boolean" || fact.type === "enum") {
+          const prizeLabels: Record<string,string> = locale === "vi"
+            ? { second: "Giải nhì", university: "Trường đại học" }
+            : { second: "Second prize", university: "University" };
           const options = fact.type === "boolean" ? [{ value:"true",label:m.yes },{ value:"false",label:m.no }] :
-            (fact.values ?? []).map(value=>({ value,label:value.replaceAll("_"," ") }));
+            (fact.values ?? []).map(value=>({ value,label:prizeLabels[value] ?? value.replaceAll("_"," ") }));
           return <Picker key={fact.id} label={label} value={entry.facts?.[fact.id] ?? ""} options={options}
             placeholder={m.unknown} disabled={disabled} onChange={setFact}/>;
         }
@@ -195,7 +170,7 @@ function EntryFields({ entry, groups, m, locale, set, disabled, binding, activit
             onChange={event=>setFact(event.target.value)}/></FormField>;
       })}
     </>}
-    {entry.action!=="revoke" && (entry.choice==="points" || rule?.fixedPoints===null) &&
+    {entry.action!=="revoke" && (entry.choice==="points" || !binding && rule?.fixedPoints===null) &&
       <FormField label={m.points} hint={entry.choice==="points" ? group?.allowedPoints.join(", ") : rule?.minimumPoints+"–"+rule?.maximumPoints}
         hideRequirementBadge><TextInput value={entry.points} inputMode="numeric" disabled={disabled}
           onChange={event=>change({ points:event.target.value })}/></FormField>}
@@ -206,7 +181,7 @@ function EntryFields({ entry, groups, m, locale, set, disabled, binding, activit
     {entry.action!=="revoke" && entry.choice==="status" && <Picker label={m.status} value={entry.status} placeholder={m.choose}
       disabled={disabled} options={(group?.allowedStatuses ?? []).map(status=>({ value:status,label:m[status] }))}
       onChange={status=>change({ status:status as Entry["status"] })}/>}
-    {(existing || group?.identity === "activity_group" || group?.requiresVerificationBasis ||
+    {(binding && entry.action !== "revoke" || existing || group?.identity === "activity_group" || group?.requiresVerificationBasis ||
       group?.identity === "occurrence" && !entry.occurrenceRef) &&
       <FormField label={existing ? m.reason : group?.identity === "occurrence" ? m.sourceVerification : m.attestation}
         hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
@@ -214,8 +189,8 @@ function EntryFields({ entry, groups, m, locale, set, disabled, binding, activit
   </div>;
 }
 
-export function NonActivityTrainingScoresView({ language, activityId, baseActivity, onRecorded }: {
-  language?:string;activityId?:string;baseActivity?:boolean;onRecorded?:()=>void;
+export function NonActivityTrainingScoresView({ language, activityId, baseActivity, baseStudentNumber, onRecorded }: {
+  language?:string;activityId?:string;baseActivity?:boolean;baseStudentNumber?:string;onRecorded?:()=>void;
 }) {
   const locale=participationLocale(language), m=evidenceMessages[locale];
   const [facultyId,setFaculty]=useState(""), [semesterId,setSemester]=useState("");
@@ -235,8 +210,10 @@ export function NonActivityTrainingScoresView({ language, activityId, baseActivi
   const records=useAsyncResource(()=>api.records(scope,page),[activityId,facultyId,semesterId,scope.kind,page],scoped&&options.status==="success");
   const groups=options.data?.groups ?? [];
   const binding=options.data?.proof;
-  const current=toInput(entry,groups.find(group=>group.groupKey===entry.groupKey),binding,activityId);
-  const groupLabel=(key: string) => policyDisplay(locale,groups.find(group=>group.groupKey===key)?.display,"label",key);
+  const preset=baseActivity&&baseStudentNumber&&groups.length===1&&groups[0].rules.length===1 ? groups[0] : undefined;
+  const effectiveEntry:Entry=preset?{...entry,studentNumber:baseStudentNumber!,groupKey:preset.groupKey,choice:"rule:"+preset.rules[0].ruleKey}:entry;
+  const current=toInput(effectiveEntry,groups.find(group=>group.groupKey===effectiveEntry.groupKey),binding,activityId);
+  const groupLabel=(key: string) => criterionText(locale,groups.find(group=>group.groupKey===key)?.display,undefined,key);
   const open=preview?.data.status==="open";
   const selectedRows=preview?.data.items.filter(row=>selected.includes(row.rowId)) ?? [];
   const needsAck=selectedRows.some(row=>row.input?.action!=="record");
@@ -307,7 +284,7 @@ export function NonActivityTrainingScoresView({ language, activityId, baseActivi
       {!preview && <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-label={m.manual} className="space-y-3 rounded-xl border border-divider bg-surface p-4">
           <h2 className="text-lg font-semibold">{m.manual}</h2>
-          <EntryFields entry={entry} groups={groups} m={m} locale={locale} set={setEntry} disabled={pending} binding={binding} activityId={activityId}/>
+          <EntryFields entry={effectiveEntry} groups={groups} m={m} locale={locale} set={setEntry} disabled={pending} binding={binding} activityId={activityId} fixedIdentity={!!preset}/>
           {batch.length>0 && <ul className="space-y-1">{batch.map((item,index)=><li key={index} className="flex items-center justify-between gap-2">
             <span>{item.studentNumber} · {item.groupKey ? groupLabel(item.groupKey) : "—"}</span>
             <Button variant="secondary" disabled={pending} onClick={()=>setBatch(rows=>rows.filter((_,i)=>i!==index))}>{m.remove}</Button>

@@ -25,7 +25,7 @@ function HeaderBlock({ actions = false }: { actions?: boolean }) {
         <Skeleton className="h-9 w-56 max-w-full sm:h-10" />
         <Skeleton className="mt-2.5 h-5 w-80 max-w-full" />
       </div>
-      {actions ? <Skeleton className="h-11 w-40 rounded-pill" /> : null}
+      {actions ? <Skeleton className="h-11 w-40 rounded-xl" /> : null}
     </div>
   );
 }
@@ -165,7 +165,7 @@ export function FormPageSkeleton({ fields = 3 }: { fields?: number }) {
             <Skeleton className="mt-2 h-12 rounded-2xl" />
           </div>
         ))}
-        <Skeleton className="h-11 w-40 rounded-pill" />
+        <Skeleton className="h-11 w-40 rounded-xl" />
       </div>
     </PageFrame>
   );
@@ -191,7 +191,7 @@ export function DetailPageSkeleton() {
         <Card className="flex flex-col gap-4 p-6">
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-11 rounded-pill" />
+          <Skeleton className="h-11 rounded-xl" />
         </Card>
       </div>
     </PageFrame>
@@ -207,7 +207,7 @@ export function ActivityDetailSkeleton() {
     <PageFrame name="activity" className="@container/detail mx-auto w-full max-w-[65rem]">
       <div>
         <div className="hidden pb-4 @4xl/detail:block">
-          <Skeleton className="h-10 w-36 rounded-pill" />
+          <Skeleton className="h-10 w-36 rounded-xl" />
         </div>
         <div className="-mx-4 h-52 bg-skeleton sm:-mx-6 lg:mx-0 lg:rounded-t-[22px] @4xl/detail:h-64 @4xl/detail:rounded-t-[28px]" />
         <div className={cn(panel, "relative -mt-10 flex flex-col gap-4 p-4 @4xl/detail:mx-6 @4xl/detail:-mt-14 @4xl/detail:flex-row @4xl/detail:p-6")}>

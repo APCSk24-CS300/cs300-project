@@ -97,6 +97,7 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v26' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v27' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v28' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v29' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
@@ -104,7 +105,7 @@ assert_extensions() {
       '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory',
       '047_trusted_training_policy_publication','048_rule_bound_training_evidence','049_f7_declarative_scoring_effects',
       '050_c4_request_scoring_effects','052_training_score_lifecycle','053_complete_training_score_lifecycle',
-      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier')) = 19"
+      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references')) = 20"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
     # D3.2-v15: admin reference data (specs/020-admin-reference-data).
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
@@ -126,8 +127,8 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v19' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '056_activity_discovery_fold') = 1"
     assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
-    # D3.2-v28: optional room floor (UI-019).
-    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '057_room_floor') = 1"
+    # D3.2-v29: optional room floor (UI-019).
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '058_room_floor') = 1"
     assert_sql "EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'Room' AND column_name = 'floor' AND is_nullable = 'YES')"
 }
 
@@ -256,7 +257,7 @@ CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-9]|2[0-8])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-9]|2[0-9])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
   '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');

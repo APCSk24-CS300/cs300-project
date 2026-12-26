@@ -52,6 +52,7 @@ export function SettingsPage() {
   }, [confirmation]);
 
   const hasNotifications = user ? NOTIFICATION_ROLES.includes(user.role) : false;
+  const isAdmin = user?.role === "administrator";
   const confirm = (text: string) => setConfirmation({ text, at: Date.now() });
   const change = (patch: Partial<Preferences>, message: string) => {
     updatePreferences(patch);
@@ -78,7 +79,7 @@ export function SettingsPage() {
           className="mb-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:mb-0"
         >
           <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] lg:mx-0 lg:flex-col lg:overflow-visible lg:p-0">
-            {SECTIONS.filter((section) => section.id !== "notifications" || hasNotifications).map((section) => (
+            {SECTIONS.filter((section) => (section.id !== "notifications" || hasNotifications) && (section.id !== "planned" || !isAdmin)).map((section) => (
               <li key={section.id} className="shrink-0">
                 <a
                   href={`#${section.id}`}
@@ -94,13 +95,13 @@ export function SettingsPage() {
         <div className="flex min-w-0 flex-col gap-6">
           <AppearanceSection preferences={preferences} onChange={change} />
           <LanguageSection onChanged={confirm} />
-          <DateTimeSection preferences={preferences} onChange={change} />
+          <DateTimeSection preferences={preferences} onChange={change} hidePlanned={isAdmin} />
           {hasNotifications ? (
             <NotificationSettingsSection onResult={(result) => confirm(msg(result === "saved" ? "notificationSettings.saved" : "notificationSettings.saveFailed"))} />
           ) : null}
           {user ? <SecuritySection user={user} /> : null}
           <RestoreSection onRestored={confirm} />
-          <PlannedSection />
+          {isAdmin ? null : <PlannedSection />}
         </div>
       </div>
 

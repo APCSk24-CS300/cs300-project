@@ -16,7 +16,7 @@ Status: `accepted`. Additive.
 
 Status: `accepted`. Additive.
 
-1. `Room`, `RoomInput`, `RoomPatch` and the rooms of `GET /lookups/locations` gain the optional `floor` (string, 1 to 20 characters, no leading or trailing spaces, or `null`). It is stored only when an administrator enters it (migration `057_room_floor`) and is never derived from the room code. The activity room picker groups rooms Building → Floor → Room when it is set, and lists them directly under the building otherwise.
+1. `Room`, `RoomInput`, `RoomPatch` and the rooms of `GET /lookups/locations` gain the optional `floor` (string, 1 to 20 characters, no leading or trailing spaces, or `null`). It is stored only when an administrator enters it (migration `058_room_floor`, numbered release v29) and is never derived from the room code. The activity room picker groups rooms Building → Floor → Room when it is set, and lists them directly under the building otherwise.
 
 ## 1.16.2 - Knowledge upload errors
 

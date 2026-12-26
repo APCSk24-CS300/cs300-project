@@ -1,5 +1,6 @@
 "use client";
 
+import { semesterLabel } from "@/features/participation-shared/semester-label";
 import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { Fragment, useId, useState } from "react";
 import { ChevronDownIcon } from "@/components/icons/NavIcons";
@@ -9,7 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Pagination } from "@/components/ui/Pagination";
-import { Select } from "@/components/ui/Select";
+import { TermSelect, shortYear, shortTerm } from "../participation-shared/TermSelect";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { participationLocale, type ParticipationLocale } from "@/features/participation-shared/locale";
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
@@ -50,20 +51,12 @@ function Reasons({ codes, locale }: { codes:readonly string[];locale:Participati
 
 type Term = Awaited<ReturnType<typeof trainingScoresApi.semesters>>[number];
 
-// The existing API supplies academicYear and the stable semesterId. Only decode
-// the documented YYYY1/YYYY2 IDs when the ID agrees with the supplied year.
 function termLabel(term: Term, locale: ParticipationLocale) {
-  const match = /^(\d{4})([12])$/.exec(term.semesterId);
-  const c = scoreTableMessages[locale];
-  return match && term.academicYear.startsWith(match[1] + "-")
-    ? match[2] === "1" ? c.semesterOne : c.semesterTwo
-    : term.name;
+  return semesterLabel(term.name, locale, term.academicYear);
 }
 
 function AppealButton({ semesterId, locale }: { semesterId: string; locale: ParticipationLocale }) {
   const c = scoreTableMessages[locale];
-  const [open, setOpen] = useState(false);
-  const id = useId();
   const assessment = useAsyncResource(() => requestsApi.appealOptions("non_activity_score_appeal", { semesterId }), [semesterId], !!semesterId);
   const activity = useAsyncResource(() => requestsApi.appealOptions("activity_score_appeal"), [], !!semesterId);
   const canAssessment = assessment.status === "success" && assessment.data?.availability === "ready" &&
@@ -79,14 +72,9 @@ function AppealButton({ semesterId, locale }: { semesterId: string; locale: Part
     uncertain ? c.appealUnknown : c.appealUnavailable;
   const href = (type: string) => "/student/requests/new?" + new URLSearchParams({ type, semesterId });
   return <div className="space-y-1 sm:max-w-64">
-    <Button variant="outline" disabled={!available || loading} aria-expanded={open && available}
-      aria-controls={open && available ? id : undefined} onClick={() => setOpen(v => !v)}>{c.appeal}</Button>
+    <Button variant="outline" className="!rounded-md" disabled={!available || loading}
+      href={available && !loading ? href(canActivity ? "activity_score_appeal" : "non_activity_score_appeal") : undefined}>{c.appeal}</Button>
     {!available && <p className="text-xs text-text-muted" role="status">{hint}</p>}
-    {open && available && <div id={id} className="space-y-2 rounded-lg border border-divider bg-surface p-3">
-      <p className="text-xs text-text-muted">{c.appealCheck}</p>
-      {canActivity && <Button className="w-full" variant="outline" size="sm" href={href("activity_score_appeal")}>{c.appealActivity}</Button>}
-      {canAssessment && <Button className="w-full" variant="outline" size="sm" href={href("non_activity_score_appeal")}>{c.appealNonActivity}</Button>}
-    </div>}
   </div>;
 }
 
@@ -136,7 +124,7 @@ function ContributionRows({ semesterId, category, locale }: { semesterId: string
 function ScoreTable({ score, locale }: { score: PolicySummary; locale: ParticipationLocale }) {
   const [expanded, setExpanded] = useState<number[]>([]);
   const copy = policyScoreMessages[locale], m = scoreMessages[locale], c = scoreTableMessages[locale];
-  return <div className="overflow-x-auto rounded-xl border border-divider bg-surface">
+  return <div className="overflow-x-auto rounded-sm border border-divider bg-surface">
     <table className="w-full border-collapse text-left" aria-label={copy.categories}>
       <thead className="bg-surface-muted text-sm text-text-muted"><tr>
         <th scope="col" className="w-10 px-2 py-3"><span className="sr-only">{m.details}</span></th>
@@ -178,7 +166,6 @@ function ScoreTable({ score, locale }: { score: PolicySummary; locale: Participa
 
 type FinalAggregates = NonNullable<PolicySummary["finalAggregates"]>;
 type FinalAggregate = FinalAggregates["degree"];
-const coverageGaps = ["ongoing", "ended_pending", "missing_term", "unavailable"] as const;
 
 function FinalAggregateCard({ title, value, locale }: {
   title: string; value?: FinalAggregate; locale: ParticipationLocale;
@@ -187,22 +174,15 @@ function FinalAggregateCard({ title, value, locale }: {
   const status = value?.status ?? "unavailable";
   const numerator = Number(value?.mean?.numerator);
   const denominator = Number(value?.mean?.denominator);
-  const average = value?.mean && value.scale && (status === "complete" || status === "incomplete") &&
+  const average = value?.mean?.numerator != null && value.mean.denominator != null && value.scale && value.assessedSemesters > 0 && (status === "complete" || status === "incomplete") &&
     Number.isSafeInteger(numerator) && Number.isSafeInteger(denominator) && denominator > 0 &&
     denominator === value.assessedSemesters ? numerator / denominator : null;
   const display = average !== null && value?.scale && average >= value.scale.minimum && average <= value.scale.maximum
-    ? new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(average) + " / " + points(value.scale.maximum, locale)
+    ? new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(average)
     : null;
-  return <SurfaceCard className="space-y-2 border border-divider p-4">
+  return <SurfaceCard className="space-y-1 rounded-md border border-divider p-3 shadow-none">
     <h3 className="text-sm font-semibold text-heading">{title}</h3>
-    <p className="text-sm text-text-muted">{m[status]}</p>
-    {display !== null && <p className="text-xl font-semibold tabular-nums text-heading">{display}</p>}
-    {value && <p className="text-sm text-text-muted">{m.assessed}: {value.assessedSemesters}</p>}
-    {value && coverageGaps.map(gap => {
-      const count = value.coverage.filter(term => term.status === gap).length;
-      return count > 0 && <p key={gap} className="text-sm text-text-muted">{m.gaps[gap]}: {count}</p>;
-    })}
-    {value?.reason === "incompatible_scales" && <p className="text-sm text-text-muted">{m.incompatible}</p>}
+    <p className="text-xl font-semibold tabular-nums text-primary" title={m[status]}>{display ?? "—"}</p>
   </SurfaceCard>;
 }
 
@@ -210,8 +190,8 @@ function FinalAggregateResults({ aggregates, locale }: { aggregates?: FinalAggre
   const m = aggregateScoreMessages[locale];
   const id = useId();
   return <section aria-labelledby={id} className="space-y-2">
-    <h2 id={id} className="text-lg font-semibold text-heading">{m.title}</h2>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <h2 id={id} className="sr-only">{m.title}</h2>
+    <div className="grid gap-2">
       <FinalAggregateCard title={m.annual + (aggregates?.academicYear ? " · " + aggregates.academicYear : "")}
         value={aggregates?.annual} locale={locale}/>
       <FinalAggregateCard title={m.degree} value={aggregates?.degree} locale={locale}/>
@@ -220,10 +200,10 @@ function FinalAggregateResults({ aggregates, locale }: { aggregates?: FinalAggre
 }
 
 export function TrainingScoresView({ language }: { language?: string }) {
-  const { user } = useAuth();
   const locale = participationLocale(language);
-  const m = scoreMessages[locale], copy = policyScoreMessages[locale], c = scoreTableMessages[locale];
+  const m = scoreMessages[locale], c = scoreTableMessages[locale];
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [allTerms,setAllTerms]=useState(false);
   const semesters = useAsyncResource(trainingScoresApi.semesters, []);
   const current = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
   const semesterId = selectedId ?? current.data?.semesterId ?? "";
@@ -231,8 +211,6 @@ export function TrainingScoresView({ language }: { language?: string }) {
   const selectedSummary = useAsyncResource(() => trainingScoresApi.policySummary(semesterId, true), [semesterId], !!semesterId);
   const summary = semesterId ? selectedSummary : current;
   const score = summary.data?.semesterId === semesterId ? summary.data : null;
-  const provisional = score?.provisionalTotal != null;
-  const displayedTotal = score?.provisionalTotal ?? (score?.classificationStatus === "requires_review" ? null : score?.total) ?? null;
   const terms = semesters.data ?? [];
   const term = terms.find(item => item.semesterId === semesterId);
   const years = [...new Set(terms.map(item => item.academicYear))].sort().reverse();
@@ -241,35 +219,51 @@ export function TrainingScoresView({ language }: { language?: string }) {
   function selectYear(next: string) {
     const matching = terms.filter(item => item.academicYear === next);
     if (!matching.length) return;
-    const sameTerm = term && matching.find(item => termLabel(item, locale) === termLabel(term, locale));
+    const sameTerm = term && matching.find(item => termLabel(item, locale).split("/")[0] === termLabel(term, locale).split("/")[0]);
     setSelectedId((sameTerm || matching[0]).semesterId);
   }
   return <section lang={locale} aria-labelledby="training-scores-title" className="space-y-5 p-4 sm:p-6">
     <header className="flex flex-col gap-4 border-b border-divider pb-4 xl:flex-row xl:items-start xl:justify-between">
-      <div><h1 id="training-scores-title" className="text-2xl font-semibold text-heading">{m.title}</h1>
-        {term && <p className="mt-1 text-sm text-text-muted">{termLabel(term, locale)} · {term.academicYear}</p>}
+      <div><h1 id="training-scores-title" className="text-2xl font-semibold text-heading">{allTerms && year ? (locale==="vi"?`Kết quả rèn luyện năm học ${year}`:`Training results · ${year}`) : term ? (locale === "vi" ? `Kết quả rèn luyện ${termLabel(term, locale)}` : `Training results · ${termLabel(term, locale)}`) : m.title}</h1>
       </div>
       <div className="flex flex-wrap items-start gap-3">
-        <label className="block space-y-1 text-sm font-medium">{m.semester}
-          <Select value={term?.semesterId ?? ""} disabled={!choices.length} placeholder={m.select}
-            options={choices.map(item => ({value: item.semesterId, label: termLabel(item, locale)}))}
-            onChange={event => { if (event.target.value) setSelectedId(event.target.value); }}/>
-        </label>
-        <label className="block space-y-1 text-sm font-medium">{c.academicYear}
-          <Select value={year} disabled={!years.length} placeholder={m.select}
-            options={years.map(value => ({value, label: value}))} onChange={event => selectYear(event.target.value)}/>
-        </label>
-        {score?.resultStage !== "final" &&
-          <div className="pt-6"><AppealButton key={semesterId} semesterId={semesterId} locale={locale}/></div>}
+        <TermSelect label={m.semester} value={allTerms ? "all" : term?.semesterId ?? ""} disabled={!choices.length} options={[
+          ...(!term ? [{value:"",label:m.select}] : []),
+          ...choices.map(item=>({value:item.semesterId,label:shortTerm(item.name,locale,item.academicYear)})),
+          ...(year ? [{value:"all",label:locale==="vi"?"Tất cả":"All"}] : []),
+        ]} onChange={value=>{if(value==="all") {setAllTerms(true);return;} if(value){setAllTerms(false);setSelectedId(value);}}}/>
+        <TermSelect label={c.academicYear} value={year} disabled={!years.length} options={[
+          ...(!year?[{value:"",label:m.select}]:[]),...years.map(value=>({value,label:shortYear(value)})),
+        ]} onChange={selectYear}/>
+        {allTerms ? <Button variant="outline" className="!rounded-md" href="/student/requests">{c.appeal}</Button> : score?.resultStage !== "final" &&
+          <AppealButton key={semesterId} semesterId={semesterId} locale={locale}/>}
       </div>
     </header>
     <ResourceNotice resource={semesters} loading={m.loadingTerms} m={m}/>
     {semesters.data?.length === 0 && <EmptyState title={m.noTerms}/>}
     {selectedId === null && current.status === "error" && isApiError(current.error) && current.error.status === 404 ?
       <Alert variant="warning">{c.noCurrent}</Alert> : <ResourceNotice resource={summary} loading={m.loadingScores} m={m}/>}
-    {score && <FinalAggregateResults aggregates={score.finalAggregates} locale={locale}/>}
-    {score && <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <SurfaceCard className="space-y-4 border border-divider p-4">
+    {allTerms && year ? <div className="space-y-8">{choices.map(item=><section key={item.semesterId} aria-label={termLabel(item,locale)} className="space-y-3">
+      <h2 className="text-lg font-semibold">{termLabel(item,locale)}</h2>
+      {item.semesterId===semesterId ? (score&&<ScoreResult score={score} locale={locale} showAggregates/>) : <SemesterResult term={item} locale={locale}/>}
+    </section>)}</div> : score && <ScoreResult score={score} locale={locale} showAggregates/>}
+
+  </section>;
+}
+
+function SemesterResult({term,locale}:{term:Term;locale:ParticipationLocale}) {
+  const m=scoreMessages[locale];
+  const result=useAsyncResource(()=>trainingScoresApi.policySummary(term.semesterId,true),[term.semesterId]);
+  const score=result.data?.semesterId===term.semesterId?result.data:null;
+  return <><ResourceNotice resource={result} loading={m.loadingScores} m={m}/>{score&&<ScoreResult score={score} locale={locale}/>}</>;
+}
+function ScoreResult({score,locale,showAggregates=false}:{score:PolicySummary;locale:ParticipationLocale;showAggregates?:boolean}) {
+  const {user}=useAuth();
+  const m=scoreMessages[locale],copy=policyScoreMessages[locale],c=scoreTableMessages[locale];
+  const provisional = score?.resultStage !== "final" && score?.provisionalTotal != null;
+  const displayedTotal = (provisional ? score?.provisionalTotal : undefined) ?? (score?.classificationStatus === "requires_review" ? null : score?.total) ?? null;
+  return <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="space-y-3"><SurfaceCard className="space-y-4 rounded-md border border-divider p-4">
         {user && <div className="space-y-1 border-b border-divider pb-3"><p className="break-words font-semibold text-heading">{user.fullName}</p>
           <p className="text-sm text-text-muted">{m.studentNumber} {user.studentNumber ?? m.unknown}</p></div>}
         <div role="status"><h2 className="text-sm font-semibold text-text-muted">{
@@ -294,14 +288,14 @@ export function TrainingScoresView({ language }: { language?: string }) {
               (copy.grades as Record<string, string>)[score.classification] ?? score.classification)
             : copy.classificationStates[score.classificationStatus]}</p></div>
       </SurfaceCard>
+      {showAggregates&&<FinalAggregateResults aggregates={score.finalAggregates} locale={locale}/>}
+      </aside>
       <div className="min-w-0 space-y-3">
-        <h2 className="text-lg font-semibold">{copy.categories}</h2>
         {score.reasonCodes.includes("historical_policy") ? <Alert variant="warning">{c.historicalPolicy}</Alert> :
           score.status === "no_records" ? <EmptyState title={copy.states.no_records} className="!min-h-0"/> :
           score.status !== "available" && <Alert variant="warning">{copy.states[score.status]}</Alert>}
         <Reasons codes={score.reasonCodes} locale={locale}/>
         {!!score.categories.length && <ScoreTable key={score.semesterId} score={score} locale={locale}/>}
       </div>
-    </div>}
-  </section>;
+    </div>;
 }

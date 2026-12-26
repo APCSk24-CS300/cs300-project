@@ -121,8 +121,8 @@ export function NotificationPanel() {
 				}
 			/>
 
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<div role="group" aria-label={t('filters')} className="flex flex-wrap gap-2">
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+				<div role="group" aria-label={t('filters')} className="flex flex-wrap gap-1.5">
 					{pills.map(pill => (
 						<button
 							key={pill.id}
@@ -130,13 +130,13 @@ export function NotificationPanel() {
 							aria-pressed={pill.active}
 							onClick={() => pick(pill.id)}
 							className={cn(
-								'inline-flex min-h-11 items-center gap-2 rounded-pill border px-4 text-sm font-semibold transition-colors',
+								'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors sm:text-sm',
 								pill.active ? 'border-primary bg-primary text-on-primary' : 'border-divider bg-surface text-heading hover:bg-surface-muted'
 							)}
 						>
 							{pill.label}
 							{pill.count !== undefined && (pill.count > 0 || !pill.danger) ? (
-								<span className={cn('rounded-pill px-2 py-0.5 text-xs font-bold', pill.danger ? 'bg-danger text-on-primary' : pill.active ? 'bg-on-primary/20' : 'bg-surface-muted text-text-muted')}>{pill.count}</span>
+								<span className={cn('rounded-md px-1.5 py-0.5 text-[0.6875rem] font-bold leading-none', pill.danger ? 'bg-danger text-on-primary' : pill.active ? 'bg-on-primary/20' : 'bg-surface-muted text-text-muted')}>{pill.count}</span>
 							) : null}
 						</button>
 					))}
@@ -145,9 +145,9 @@ export function NotificationPanel() {
 			</div>
 
 			{first.status === 'loading' ? (
-				<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]" role="status" aria-label={t('loading')}>
-					<div className="flex flex-col gap-2.5">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-[6.5rem] rounded-card" />)}</div>
-					<Skeleton className="hidden h-72 rounded-[1.25rem] lg:block" />
+				<div className="grid gap-4 lg:grid-cols-[minmax(290px,350px)_minmax(0,1fr)]" role="status" aria-label={t('loading')}>
+					<div className="flex flex-col gap-1.5">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-[4.5rem] rounded-lg" />)}</div>
+					<Skeleton className="hidden h-72 rounded-xl lg:block" />
 				</div>
 			) : null}
 			{first.status === 'error' ? (
@@ -157,17 +157,17 @@ export function NotificationPanel() {
 				all.length === 0 ? (
 					<NotificationEmptyState variant={unreadOnly ? 'unread' : 'all'} browseHref={browseHref} />
 				) : (
-					<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
-						<div className="flex flex-col gap-4">
+					<div className="grid items-start gap-4 lg:grid-cols-[minmax(290px,350px)_minmax(0,1fr)]">
+						<div className="flex flex-col gap-3 lg:max-h-[calc(100vh-14.5rem)] lg:overflow-y-auto lg:pr-1">
 							{shown.length === 0 ? (
-								<p className="rounded-card border border-dashed border-border-strong bg-surface px-4 py-10 text-center text-sm text-text-muted">{t('noneInCategory')}</p>
+								<p className="rounded-lg border border-dashed border-border-strong bg-surface px-4 py-8 text-center text-sm text-text-muted">{t('noneInCategory')}</p>
 							) : (
 								<NotificationList items={shown} selectedId={selectedId} onSelect={select} />
 							)}
 							{loadedPage < totalPages ? (
-								<div className="flex flex-col items-center gap-2">
+								<div className="flex flex-col items-center gap-2 pb-1">
 									{moreFailed ? <p className="text-sm text-danger" role="alert">{t('loadMoreFailed')}</p> : null}
-									<Button type="button" variant="outline" isLoading={loadingMore} disabled={loadingMore} onClick={() => void loadMore()}>{t('loadMore')}</Button>
+									<Button type="button" variant="outline" size="sm" isLoading={loadingMore} disabled={loadingMore} onClick={() => void loadMore()}>{t('loadMore')}</Button>
 								</div>
 							) : null}
 						</div>
@@ -179,10 +179,10 @@ export function NotificationPanel() {
 									onMarkRead={store && !store.markReadOnOpen ? () => void store.markRead(selected) : undefined}
 								/>
 							) : (
-								<div className="flex min-h-[260px] flex-col items-center justify-center rounded-[1.25rem] border border-dashed border-border-strong bg-surface px-6 py-10 text-center">
-									<span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-info-surface text-primary"><BellIcon className="size-7" /></span>
-									<p className="mt-4 text-lg font-bold text-heading">{t('select.title')}</p>
-									<p className="mt-1.5 max-w-xs text-sm leading-relaxed text-text-muted">{t('select.description')}</p>
+								<div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface px-6 py-10 text-center">
+									<span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-info-surface text-primary"><BellIcon className="size-6" /></span>
+									<p className="mt-3 text-base font-bold text-heading">{t('select.title')}</p>
+									<p className="mt-1 max-w-xs text-sm leading-relaxed text-text-muted">{t('select.description')}</p>
 								</div>
 							)}
 						</div>

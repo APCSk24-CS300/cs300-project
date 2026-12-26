@@ -38,7 +38,7 @@ describe('NotificationDetail', () => {
 	it('links to context only after the server confirms it is available', async () => {
 		vi.mocked(notificationService.resolveTarget).mockResolvedValueOnce({ available: true, href: '/student/activities/ACT-1' });
 		render(<NotificationDetail item={{ ...item, message: 'Registration for the Research Workshop is confirmed.' }} />);
-		expect(screen.getByText('Research Workshop')).toBeTruthy();
+		expect(await screen.findByRole('link', { name: 'Research Workshop' })).toHaveAttribute('href', '/student/activities/ACT-1');
 		expect(await screen.findByRole('link', { name: 'View activity' })).toHaveAttribute('href', '/student/activities/ACT-1');
 	});
 

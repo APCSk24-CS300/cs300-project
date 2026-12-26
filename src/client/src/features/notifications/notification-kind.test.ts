@@ -4,9 +4,13 @@ import { activityTitleOf, ageOf, categoryOf, groupOf, kindOf, splitReason, timeO
 describe('notification kinds', () => {
 	it('maps known type codes', () => {
 		expect(kindOf({ type: 'registration_confirmed', message: '' })).toBe('confirmed');
+		expect(kindOf({ type: 'registration.promoted', message: '' })).toBe('confirmed');
 		expect(kindOf({ type: 'activity_cancelled', message: '' })).toBe('cancelled');
 		expect(kindOf({ type: 'activity_reminder', message: '' })).toBe('reminder');
 		expect(kindOf({ type: 'activity_schedule_changed', message: '' })).toBe('update');
+		expect(kindOf({ type: 'x', message: 'Hoạt động “Hội thảo AI” đã bị hủy.' })).toBe('cancelled');
+		expect(kindOf({ type: 'training_score_final', message: 'confirmed' })).toBe('system');
+		expect(kindOf({ type: 'training_score_preliminary', message: 'confirmed' })).toBe('system');
 	});
 
 	it('reads an unknown type from the text, then falls back to system', () => {
@@ -23,6 +27,8 @@ describe('notification kinds', () => {
 
 	it('reads the activity title from the text', () => {
 		expect(activityTitleOf('Your registration for the Research Skills Bootcamp is confirmed.')).toBe('Research Skills Bootcamp');
+		expect(activityTitleOf('Hoạt động “Coding Challenge 2026” đã thay đổi lịch hoặc địa điểm.')).toBe('Coding Challenge 2026');
+		expect(activityTitleOf('Your registration for REG-12345 is confirmed.')).toBeNull();
 		expect(activityTitleOf('Hello')).toBeNull();
 	});
 

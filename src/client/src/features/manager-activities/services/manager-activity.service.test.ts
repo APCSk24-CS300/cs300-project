@@ -34,7 +34,7 @@ describe("managerActivityService (real service, MSW answers in tests)", () => {
     const stale = await failure(managerActivityService.update(created.activity.activityId, { title: "x" }, 1));
     expect(stale.code).toBe("PRECONDITION_FAILED");
     expect((stale.body.current as { title: string }).title).toBe("Service test 2");
-    const refused = await failure(managerActivityService.publish(created.activity.activityId, updated.version));
+    const refused = await failure(managerActivityService.publish(created.activity.activityId, updated.version, { semesterId: '1', policyKey: 'fixture', interpretationRevision: 'v1', packageDigest: 'a'.repeat(64), mode: 'participation_only', publicationRef: 'fixture-1', reason: 'Test publication' }));
     expect(refused.code).toBe("NOT_PUBLISHABLE");
     expect(refused.details.map((d) => d.field)).toContain("sessions");
   });

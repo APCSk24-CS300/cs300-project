@@ -26,7 +26,7 @@ export function AppHeader({ user, homeHref, onLogout, logoutPending, demoMode = 
   return (
     <header className="sticky top-0 z-30 border-b border-divider bg-surface/85 shadow-xs backdrop-blur-md">
       <span aria-hidden="true" className="block h-0.5 bg-gradient-to-r from-primary-dark via-primary to-accent-gold" />
-      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1520px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-5 xl:px-6">
         <div className="flex items-center gap-3">
           {nav ? (
             <button

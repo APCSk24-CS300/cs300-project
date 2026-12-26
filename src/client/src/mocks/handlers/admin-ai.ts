@@ -18,9 +18,9 @@ export const DEFAULT_AI_SETTINGS: Record<string, unknown> = {
 const READ_ONLY = ["ai.budget_alert_sent_month", "ai.notice.version"];
 const settingsOf = (db: MockDb) => ({ ...DEFAULT_AI_SETTINGS, ...(db.aiSettings ?? {}) });
 
-/** A fixed, made-up month of usage: the mock keeps no request log. */
+/** A made-up fortnight of usage ending yesterday, so it stays inside the last 30 days: the mock keeps no request log. */
 const DAYS = Array.from({ length: 14 }, (_, i) => ({
-  key: new Date(Date.UTC(2026, 11, 8 + i)).toISOString().slice(0, 10), requests: [12, 18, 9, 22, 30, 14, 6, 11, 25, 28, 19, 8, 16, 21][i]!, costUsd: 0.01, blocked: i % 4 === 0 ? 1 : 0,
+  key: new Date(Date.now() - (14 - i) * 86_400_000).toISOString().slice(0, 10), requests: [12, 18, 9, 22, 30, 14, 6, 11, 25, 28, 19, 8, 16, 21][i]!, costUsd: 0.01, blocked: i % 4 === 0 ? 1 : 0,
 }));
 const TOPICS = [
   { key: "training_points", requests: 120, costUsd: 0.1, blocked: 0 },

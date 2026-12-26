@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { http } from "msw";
 import { afterEach, expect, it } from "vitest";
 import { setTokenProvider } from "@/libs/api-client";
@@ -22,43 +22,36 @@ function setLanguage(locale: Locale) {
   act(() => refreshTestLocale());
 }
 
-it("shows four outcomes, separates Corrected and Missing Record, and filters owned history", async () => {
-  asStudent();
-  setLanguage("en");
-  render(<ParticipationHistoryView />);
-  expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
-  const table = await screen.findByRole("table", { name: "Participation History" });
-  for (const label of ["Pending Verification", "Overdue", "Verified", "Not Eligible", "Corrected", "Missing Record"]) {
-    expect(within(table).getByText(label)).toBeVisible();
-  }
-  const official = within(table).getByRole("row", { name: /Community service day/ });
-  expect(within(official).getByText(/Official version 1/)).toBeVisible();
-  expect(within(official).getByText(/Changes are pending reconfirmation/)).toBeVisible();
-  expect(screen.queryByText("Private second-student activity")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "View details: Mentoring programme" }));
-  const detail = screen.getByRole("dialog", { name: "Participation details" });
-  expect(await within(detail).findByText(/recorded as successful/)).toBeVisible();
-  expect(within(detail).queryByText("Verified")).toBeNull();
-  fireEvent.click(within(detail).getByRole("button", { name: "Close" }));
-  fireEvent.change(screen.getByLabelText("Semester"), { target: { value: "20262" } });
-  expect(await screen.findByText("Open participation week")).toBeVisible();
-  expect(screen.queryByText("Mentoring programme")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Activity ID"), { target: { value: "UNKNOWN" } });
-  fireEvent.click(screen.getByRole("button", { name: "Filter by activity" }));
-  expect(await screen.findByText("No matching participation records")).toBeVisible();
+it("shows only verification states, activity links and scheduled times, and searches owned records", async () => {
+ asStudent();setLanguage("en");render(<ParticipationHistoryView/>);
+ const table=await screen.findByRole("table",{name:"Participation History"});
+ expect(within(table).getAllByText("Not verified")).toHaveLength(3);
+ expect(within(table).getByText("Verified")).toBeVisible();
+ expect(within(table).queryByText("Overdue")).toBeNull();
+ expect(within(table).queryByText("Participation details")).toBeNull();
+ expect(within(table).getByRole("link",{name:/Community service day/})).toHaveAttribute("href","/student/activities/HISTORY-104");
+ expect(within(table).getByRole("columnheader",{name:"Time"})).toBeVisible();
+ expect(screen.queryByText("Private second-student activity")).toBeNull();
+ fireEvent.change(screen.getByLabelText("Activity name or code"),{target:{value:"sinh hoat"}});
+ fireEvent.click(screen.getByRole("button",{name:"Filter by activity"}));
+ expect(await screen.findByText(/Community service day/)).toBeVisible();
+ await screen.findByRole("link",{name:/Community service day/});
+ await waitFor(()=>expect(screen.queryByText("Mentoring programme")).toBeNull());
+ fireEvent.change(screen.getByLabelText("Activity name or code"),{target:{value:"HISTORY-101"}});
+ fireEvent.click(screen.getByRole("button",{name:"Filter by activity"}));
+ expect(await screen.findByText("Open participation week")).toBeVisible();
+ fireEvent.change(screen.getByLabelText("Semester"),{target:{value:"20262"}});
+ expect(await screen.findByText("Open participation week")).toBeVisible();
+ fireEvent.change(screen.getByLabelText("Activity name or code"),{target:{value:"UNKNOWN"}});
+ fireEvent.click(screen.getByRole("button",{name:"Filter by activity"}));
+ expect(await screen.findByText("No matching participation records")).toBeVisible();
 });
-
-it("uses Vietnamese detail and explains a concealed detail failure", async () => {
-  updateDb(db => { db.users.find(user => user.id === "user-004")!.status = "active"; });
-  asStudent("user-004");
-  setLanguage("vi");
-  server.use(http.get("http://localhost:8080/api/v1/participation/me/201", () => Response.json(
-    { success: false, code: "NOT_FOUND", message: "Not found" }, { status: 404 })));
-  render(<ParticipationHistoryView />);
-  expect(await screen.findByText("Private second-student activity")).toBeVisible();
-  expect(screen.queryByText("Mentoring programme")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết: Private second-student activity" }));
-  expect(await screen.findByText("Không thể truy cập hồ sơ này")).toBeVisible();
+it("shows only the authorized student's record in Vietnamese",async()=>{
+ updateDb(db=>{db.users.find(user=>user.id==="user-004")!.status="active";});
+ asStudent("user-004");setLanguage("vi");render(<ParticipationHistoryView/>);
+ expect(await screen.findByText("Private second-student activity")).toBeVisible();
+ expect(screen.getByText("Đã xác minh")).toBeVisible();
+ expect(screen.queryByText("Mentoring programme")).toBeNull();
 });
 
 it("retries a failed list request and displays an empty history", async () => {
@@ -80,15 +73,15 @@ it("follows the global locale while preserving the filter draft", async () => {
   setLanguage("en");
   render(<ParticipationHistoryView />);
   await screen.findByRole("table", { name: "Participation History" });
-  fireEvent.change(screen.getByLabelText("Activity ID"), { target: { value: "ACT-DRAFT" } });
+  fireEvent.change(screen.getByLabelText("Activity name or code"), { target: { value: "ACT-DRAFT" } });
 
   setLanguage("vi");
   expect(screen.getByRole("heading", { name: "Lịch sử tham gia" })).toBeVisible();
   expect(screen.getByRole("table", { name: "Lịch sử tham gia" })).toBeVisible();
-  expect(screen.getByLabelText("Mã hoạt động")).toHaveValue("ACT-DRAFT");
+  expect(screen.getByLabelText("Tên hoặc mã hoạt động")).toHaveValue("ACT-DRAFT");
   expect(screen.getByRole("button", { name: "Lọc theo hoạt động" })).toBeEnabled();
 
   setLanguage("en");
   expect(screen.getByRole("heading", { name: "Participation History" })).toBeVisible();
-  expect(screen.getByLabelText("Activity ID")).toHaveValue("ACT-DRAFT");
+  expect(screen.getByLabelText("Activity name or code")).toHaveValue("ACT-DRAFT");
 });

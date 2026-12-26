@@ -2,7 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
@@ -137,8 +139,8 @@ export function LocationsView() {
       key: "actions", header: tc("actions"), className: "text-right whitespace-nowrap",
       cell: (r) => (
         <div className="flex flex-nowrap justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => openRoom(building, r)} aria-label={`${tc("edit")}: ${r.code}`}>{tc("edit")}</Button>
-          <Button size="sm" variant="dangerOutline" onClick={() => setRemoving({ name: localName(r), call: () => referenceDataService.removeRoom(r) })} aria-label={`${tc("remove")}: ${r.code}`}>{tc("remove")}</Button>
+          <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${tc("edit")}: ${r.code}`} onClick={() => openRoom(building, r)} />
+          <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${tc("remove")}: ${r.code}`} onClick={() => setRemoving({ name: localName(r), call: () => referenceDataService.removeRoom(r) })} />
         </div>
       ),
     },
@@ -179,9 +181,9 @@ export function LocationsView() {
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => openCampus(campus)} aria-label={`${tc("edit")}: ${campus.code}`}>{tc("edit")}</Button>
+              <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${tc("edit")}: ${campus.code}`} onClick={() => openCampus(campus)} />
               <Button size="sm" variant="outline" onClick={() => openBuilding(campus, null)}>{t("addBuilding")}</Button>
-              <Button size="sm" variant="dangerOutline" onClick={() => setRemoving({ name: localName(campus), call: () => referenceDataService.removeCampus(campus) })} aria-label={`${tc("remove")}: ${campus.code}`}>{tc("remove")}</Button>
+              <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${tc("remove")}: ${campus.code}`} onClick={() => setRemoving({ name: localName(campus), call: () => referenceDataService.removeCampus(campus) })} />
             </div>
           </div>
           {buildingsOf(campus).length === 0 ? <p className="text-sm text-text-muted">{t("noBuildings")}</p> : null}
@@ -195,9 +197,9 @@ export function LocationsView() {
                   <span className="text-sm font-normal text-text-muted">{t("rooms", { count: roomsOf(building).length })}</span>
                 </h4>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => openBuilding(campus, building)} aria-label={`${tc("edit")}: ${building.code}`}>{tc("edit")}</Button>
+                  <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${tc("edit")}: ${building.code}`} onClick={() => openBuilding(campus, building)} />
                   <Button size="sm" variant="outline" onClick={() => openRoom(building, null)}>{t("addRoom")}</Button>
-                  <Button size="sm" variant="dangerOutline" onClick={() => setRemoving({ name: localName(building), call: () => referenceDataService.removeBuilding(building) })} aria-label={`${tc("remove")}: ${building.code}`}>{tc("remove")}</Button>
+                  <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${tc("remove")}: ${building.code}`} onClick={() => setRemoving({ name: localName(building), call: () => referenceDataService.removeBuilding(building) })} />
                 </div>
               </div>
               <DataTable

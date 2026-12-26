@@ -925,6 +925,17 @@ paths:
           required: false
           schema:
             type: string
+        - name: semesterIds
+          in: query
+          description: Comma-separated semester IDs; mutually exclusive with semesterId.
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Literal activity title or code substring, case and Vietnamese accent insensitive.
+          schema:
+            type: string
+            maxLength: 120
         - name: page
           in: query
           required: false
@@ -6679,10 +6690,39 @@ paths:
       - Manager - Activities
       summary: Publish an activity
       operationId: publishManagerActivity
-      description: 'UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: Requires activity.manage, organizational scope and explicit ActivityManage assignment. Publish a ready draft with an exact approved Base rule, explicit no participation points or a deferred outcome. Retry with identical fields and version.
       parameters:
       - $ref: '#/components/parameters/ActivityId'
-      - $ref: '#/components/parameters/IfMatch'
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [semesterId, policyKey, interpretationRevision, packageDigest, mode, publicationRef, reason]
+              properties:
+                semesterId: { type: string, pattern: '^[1-9][0-9]{0,9}$' }
+                policyKey: { type: string, minLength: 1, maxLength: 200 }
+                interpretationRevision: { type: string, minLength: 1, maxLength: 200 }
+                packageDigest: { type: string, pattern: '^[a-f0-9]{64}$' }
+                publicationRef: { type: string, minLength: 1, maxLength: 200 }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+                mode: { type: string, enum: [required_numeric_base, participation_only, outcome_deferred] }
+                ruleKey: { type: string, minLength: 1, maxLength: 200 }
+              oneOf:
+              - properties:
+                  mode: { enum: [required_numeric_base] }
+                required: [ruleKey]
+              - properties:
+                  mode: { enum: [participation_only, outcome_deferred] }
+                not:
+                  required: [ruleKey]
       responses:
         '200':
           description: Activity published.
@@ -6693,6 +6733,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ManagerActivityResponse'
+        '400':
+          description: Malformed request or version header.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6700,13 +6746,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The activity is not a draft (`INVALID_TRANSITION`).
+          description: Publication conflicts with the current activity or scoring policy.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: The activity cannot be published (`NOT_PUBLISHABLE`); `errors[]` explains each reason.
+          description: Invalid selection or incomplete activity.
           content:
             application/json:
               schema:
@@ -6715,6 +6761,18 @@ paths:
           $ref: '#/components/responses/PreconditionFailed'
         '428':
           description: The If-Match header is required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: JSON is required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Scoring configuration unavailable.
           content:
             application/json:
               schema:
@@ -7722,6 +7780,16 @@ paths:
                             type: array
                             items:
                               $ref: '#/components/schemas/ActivityDiscoverySummary'
+                          scoreCriteria:
+                            type: array
+                            description: Published scoring criteria across visible activities, returned on page 1.
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [value, label]
+                              properties:
+                                value: { type: string }
+                                label: { type: string }
                           pagination:
                             type: object
                             required: [page, limit, hasMore]
@@ -11901,6 +11969,8 @@ components:
             required: ["groupKey","sectionKey","category","identity","awardEffect","requiresOccurrenceRef","allowedStatuses","allowedPoints","rules"]
             properties:
               display: { $ref: "#/components/schemas/PolicyDisplayText" }
+              criterionDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
+              categoryDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
               groupKey:
                 type: "string"
                 description: "Policy-defined logical group key returned by the options operation."
@@ -12871,6 +12941,8 @@ components:
           required: [state, binding]
           properties:
             state: { type: string, enum: [bound] }
+            criterionCode: { type: string }
+            ruleDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
             binding:
               type: object
               required: [semesterId, mode, ruleKey, publicationRef, publishedAt]
@@ -12914,6 +12986,7 @@ components:
                 properties:
                   sectionKey: { type: string }
                   category: { type: integer }
+                  categoryDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
                   ruleKeys:
                     type: array
                     items: { type: string }
@@ -12965,6 +13038,16 @@ components:
           type: string
         activity:
           $ref: "#/components/schemas/Function7ActivityRef"
+        scheduleTimes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [sessionId, startsAt, endsAt]
+            properties:
+              sessionId: { type: string }
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
         semesterIds:
           type: array
           items:
@@ -13013,6 +13096,16 @@ components:
           type: string
         activity:
           $ref: "#/components/schemas/Function7ActivityRef"
+        scheduleTimes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [sessionId, startsAt, endsAt]
+            properties:
+              sessionId: { type: string }
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
         semesterIds:
           type: array
           items:
@@ -19350,6 +19443,9 @@ components:
         subjectLabel:
           type: string
           minLength: 1
+        criterionCode: { type: string }
+        subjectDisplay:
+          $ref: "#/components/schemas/PolicyDisplayText"
         subjectState:
           type: string
           enum:
@@ -19397,6 +19493,8 @@ components:
           format: date-time
         proposedRule:
           $ref: "#/components/schemas/NullablePolicyRuleRef"
+        proposedRuleDisplay:
+          $ref: "#/components/schemas/PolicyDisplayText"
         evidence:
           type: array
           items:
@@ -20639,6 +20737,9 @@ components:
         semesterId:
           type: string
           pattern: ^[1-9][0-9]*$
+        criterionCode: { type: string }
+        criterionDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
+        categoryDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
         display: { $ref: "#/components/schemas/PolicyDisplayText" }
         label:
           type: string
@@ -20654,6 +20755,9 @@ components:
         subjectRef:
           type: string
           minLength: 1
+        criterionCode: { type: string }
+        criterionDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
+        categoryDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
         display: { $ref: "#/components/schemas/PolicyDisplayText" }
         label:
           type: string

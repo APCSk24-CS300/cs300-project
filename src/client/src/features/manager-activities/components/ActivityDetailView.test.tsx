@@ -1,3 +1,9 @@
+import { pickCriterion } from "@/features/participation-shared/criterion-test-utils";
+import { vi } from "vitest";
+import { PublishDraft } from "./PublishDraft";
+import { trainingSectionService } from "../services/training-section.service";
+import { attendanceApi } from "@/features/manager-participation/attendance-api";
+import { managerActivityService } from "../services/manager-activity.service";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -126,32 +132,78 @@ describe("ActivityDetailView and the activity form (UC-18)", () => {
     expect(await screen.findByDisplayValue("Changed elsewhere")).toBeInTheDocument();
   });
 
-  it("publish: an incomplete draft is refused with every reason and stays a draft (A6)", async () => {
-    open("ACT-DRAFT");
-    await screen.findByDisplayValue("Draft workshop");
-    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
-    expect(await screen.findByText("This draft cannot be published yet. It stays a draft.")).toBeInTheDocument();
-    expect(screen.getByText("Enter a description")).toBeInTheDocument();
-    expect(screen.getByText("Add at least one session")).toBeInTheDocument();
-    expect(activity("ACT-DRAFT").status).toBe("draft");
-    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  it("expands a section and retries the exact approved rule with the original reference", async () => {
+    const version = activity("ACT-DRAFT").version;
+    const identity = { semesterId: "20261", policyKey: "fixture", interpretationRevision: "revision", packageDigest: "a".repeat(64) };
+    const lookup = vi.spyOn(attendanceApi, "scoringOptions").mockResolvedValue({
+      ...identity, state: "available", semesterName: "Semester 1", activityVersion: version,
+      rules: ["a","b"].map((ruleKey,index) => ({ ruleKey, sectionKey: "3.1", points: 3,en:{label:index?"Second configuration":"First configuration"},vi:{label:index?"Cấu hình thứ hai":"Cấu hình thứ nhất"} })),
+      sections: [{ sectionKey: "3.1", category: 3, ruleKeys: ["a","b"], en:{label:"Competitions"},vi:{label:"Cuộc thi"},categoryDisplay:{en:{label:"Social activities",description:null},vi:{label:"Hoạt động xã hội",description:null}} }],
+      suggestedRuleKeys: ["a"], noBaseModes: ["participation_only","outcome_deferred"], tuples: [],
+    });
+    const send = vi.spyOn(managerActivityService, "publish").mockRejectedValue(new Error("offline"));
+    try {
+      open("ACT-DRAFT");
+      const selector = await screen.findByLabelText("Participation scoring criterion");
+      await waitFor(()=>expect(selector).toBeEnabled());
+      expect(screen.queryByLabelText("Publication reason")).not.toBeInTheDocument();
+      expect(screen.queryByText("Reference classification (does not determine points)")).not.toBeInTheDocument();
+      expect(document.querySelectorAll('[data-criterion-select]')).toHaveLength(1);
+      const button = screen.getByRole("button", { name: "Publish" });
+      expect(button).toBeDisabled();
+      await userEvent.click(screen.getByLabelText("Participation scoring criterion"));
+      expect(screen.getByRole("button",{name:"No participation points"})).toBeVisible();
+      expect(document.querySelector('[data-criterion-value="outcome_deferred"]')).toBeNull();
+      await pickCriterion(screen,"Participation scoring criterion","rule:b");
+      expect(screen.getByLabelText("Participation scoring criterion")).toHaveTextContent(/Second configuration.*3 potential points/);
+      await userEvent.click(button);
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      expect(send).toHaveBeenCalledWith("ACT-DRAFT", version, { ...identity, mode: "required_numeric_base",
+        ruleKey: "b", publicationRef: expect.any(String), reason: "Manager selected the participation scoring rule in the activity form." });
+      expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+      await waitFor(() => expect(button).toBeEnabled());
+      await pickCriterion(screen,"Participation scoring criterion","participation_only");
+      await userEvent.click(button);
+      expect(send).toHaveBeenCalledTimes(3);
+      expect(send.mock.calls[2][2]).toEqual({...identity,mode:"participation_only",publicationRef:expect.any(String),reason:"Manager selected no participation points in the activity form."});
+    } finally {
+      lookup.mockRestore();
+      send.mockRestore();
+    }
   });
 
-  it("publish: a complete draft becomes published and offers the next move", async () => {
-    updateDb((db) => {
-      const a = ensureManager(db).activities.find((x) => x.activityId === "ACT-DRAFT")!;
-      Object.assign(a, {
-        description: "Ready", categoryId: "1", semesterId: "20261", scoringSemesterId: "20261", registrationOpensAt: "2026-12-01T01:00:00.000Z", registrationClosesAt: "2026-12-10T01:00:00.000Z",
-        sessions: [{ sessionId: "s1", startsAt: "2026-12-20T02:00:00.000Z", endsAt: "2026-12-20T05:00:00.000Z", accessMode: "offline", location: "Hall", accessLink: null, capacity: null }],
-      });
-    });
+  it("uses AI section hints without offering unauthorized rules or selecting a multi-rule suggestion automatically", async () => {
+    signInAs("manager1@example.invalid");
+    const identity={semesterId:"20261",policyKey:"fixture",interpretationRevision:"revision",packageDigest:"a".repeat(64)};
+    const lookup=vi.spyOn(attendanceApi,"scoringOptions").mockResolvedValue({...identity,state:"available",semesterName:"Semester 1",activityVersion:1,
+      rules:["a","b"].map((ruleKey,index)=>({ruleKey,sectionKey:"3.1",points:5,en:{label:index?"University":"Faculty"},vi:{label:index?"Cấp trường":"Cấp khoa"}})),
+      sections:[{sectionKey:"3.1",category:3,ruleKeys:["a","b"],en:{label:"Competitions"},vi:{label:"Cuộc thi"},categoryDisplay:{en:{label:"Social activities",description:null},vi:{label:"Hoạt động xã hội",description:null}}}],noBaseModes:["participation_only"],suggestedRuleKeys:[],tuples:[]});
+    const suggest=vi.spyOn(trainingSectionService,"suggest").mockResolvedValue({requestId:"ai-test",status:"ok",grounded:true,suggestions:[
+      {policyKey:"old",sectionKey:"5.2",category:5,title:"Outside Base",reason:"Not allowed",distance:0.1,confidence:"high"},
+      {policyKey:"old",sectionKey:"3.1",category:3,title:"Legacy title",reason:"Competition",distance:0.2,confidence:"high"}]});
+    const prepared=vi.fn();
+    try {
+      renderWithProviders(<PublishDraft id="ACT-DRAFT" version={1} title="Contest" description="A university competition open to eligible participants." disabled={false} onPrepared={prepared}/>, {route:"/manager/activities/ACT-DRAFT"});
+      const selector=await screen.findByLabelText("Participation scoring criterion");await waitFor(()=>expect(selector).toBeEnabled());
+      await userEvent.click(selector);
+      await userEvent.click(screen.getByRole("button",{name:/Suggestion by AI|Suggest.*AI/i}));
+      const hint=await screen.findByRole("button",{name:/3\.1.*Competitions.*Expand options/i});
+      expect(screen.queryByText("Outside Base")).toBeNull();
+      expect(screen.queryByText("Legacy title")).toBeNull();
+      await userEvent.click(hint);
+      expect(prepared.mock.calls.at(-1)?.[0]).toBeNull();
+      await userEvent.click(screen.getByRole("button",{name:/3\.1.*University.*5 potential points/}));
+      expect(prepared.mock.calls.at(-1)?.[0]).toMatchObject({id:"ACT-DRAFT",version:1});
+      expect(suggest).toHaveBeenCalledWith({title:"Contest",description:"A university competition open to eligible participants."});
+    } finally {lookup.mockRestore();suggest.mockRestore();}
+  });
+
+  it("keeps the draft unpublished while scoring selection is unavailable", async () => {
     open("ACT-DRAFT");
     await screen.findByDisplayValue("Draft workshop");
-    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
-    expect(await screen.findByText("Published. Eligible students can now see it.")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Mark as ongoing" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
-    expect(activity("ACT-DRAFT").status).toBe("published");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(activity("ACT-DRAFT").status).toBe("draft");
   });
 
   it("cancel asks for confirmation, then cancels and tells the participants", async () => {
@@ -210,6 +262,9 @@ describe("ActivityForm (create)", () => {
     let saved: string | null = null;
     renderWithProviders(<ActivityForm onSaved={(s, created) => { saved = `${s.activity.title}:${created}`; }} />, { route: "/manager/activities/new" });
     await userEvent.type(await screen.findByLabelText(/^Title/), "New seminar");
+    expect(screen.getByLabelText(/^Participation scoring criterion/)).toBeDisabled();
+    expect(screen.getByLabelText(/^Participation scoring criterion/)).toHaveTextContent("Save draft to choose a criterion");
+    expect(document.querySelectorAll('[data-criterion-select]')).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(saved).toBe("New seminar:true"));
     expect(ensureManager(readDb()).activities.some((a) => a.title === "New seminar" && a.status === "draft")).toBe(true);

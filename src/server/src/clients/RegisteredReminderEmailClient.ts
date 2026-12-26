@@ -1,6 +1,14 @@
 import type { EmailDeliveryResult, RegisteredReminderRecipient, RegistrationConfirmationRecipient } from '../types/Notification.ts';
 import { registeredReminderEmailContent, registrationConfirmationEmailContent } from './registeredReminderEmailContent.ts';
 
+const NO_REPLY_SENDER_NAME = 'Do not reply to this email';
+
+function formatNoReplySender(raw: string): string {
+	const match = /<([^<>]+)>/.exec(raw);
+	const address = (match ? match[1]! : raw).trim();
+	return address ? `${NO_REPLY_SENDER_NAME} <${address}>` : raw;
+}
+
 export class RegisteredReminderEmailClient {
 	readonly testRecipient = process.env.ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT?.trim().toLowerCase() || undefined;
 
@@ -41,7 +49,7 @@ export class RegisteredReminderEmailClient {
 					'content-type': 'application/json',
 					'idempotency-key': `${kind}/${recipient.queuedAt.toISOString()}/${notificationId}`
 				},
-				body: JSON.stringify({ from, to: [recipient.email], ...content }),
+				body: JSON.stringify({ from: formatNoReplySender(from), to: [recipient.email], ...content }),
 				redirect: 'error',
 				signal: AbortSignal.timeout(15_000)
 			});

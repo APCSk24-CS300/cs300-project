@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { RegisteredReminderEmailClient } from '../../src/clients/RegisteredReminderEmailClient.ts';
+import { registrationConfirmationEmailContent } from '../../src/clients/registeredReminderEmailContent.ts';
 
 const recipient = {
 	email: 'student@example.test',
@@ -35,14 +36,17 @@ test('the registered reminder sends to the resolved account with Vietnam time an
 		assert.equal(headers.get('authorization'), 'Bearer test-key');
 		keys.push(headers.get('idempotency-key')!);
 		const body = JSON.parse(request?.body as string);
+		assert.equal(body.from, 'Do not reply to this email <reminder@example.test>');
 		assert.deepEqual(body.to, [recipient.email]);
 		assert.equal(body.subject, 'myHCMUS reminder: Campus volunteering');
 		assert.match(body.text, /09:00 \(Vietnam time\)/);
 		assert.match(body.text, /confirmed registration/);
 		assert.match(body.text, /https:\/\/myhcmus\.example\.test\/student\/registrations/);
+		assert.match(body.text, /https:\/\/myhcmus\.example\.test\/settings#notifications/);
 		assert.match(body.html, /<h1[^>]*>Campus volunteering<\/h1>/);
 		assert.match(body.html, /09:00 Vietnam time/);
 		assert.match(body.html, /href="https:\/\/myhcmus\.example\.test\/student\/registrations"/);
+		assert.match(body.html, /href="https:\/\/myhcmus\.example\.test\/settings#notifications"/);
 		return Response.json({ id: 'test-message' });
 	});
 	assert.deepEqual(await client.send('42', recipient), { sent: true });
@@ -91,6 +95,17 @@ test('provider failure is reported without exposing its response body', async t 
 	});
 });
 
+test('the confirmation content bolds the activity title and links to registrations and settings', () => {
+	const content = registrationConfirmationEmailContent('Campus volunteering', 'https://myhcmus.example.test');
+	assert.equal(content.subject, 'myHCMUS registration confirmed: Campus volunteering');
+	assert.match(content.text, /Your registration is confirmed/);
+	assert.match(content.text, /https:\/\/myhcmus\.example\.test\/student\/registrations/);
+	assert.match(content.text, /https:\/\/myhcmus\.example\.test\/settings#notifications/);
+	assert.match(content.html, /<strong>Campus volunteering<\/strong>/);
+	assert.match(content.html, /href="https:\/\/myhcmus\.example\.test\/student\/registrations"/);
+	assert.match(content.html, /href="https:\/\/myhcmus\.example\.test\/settings#notifications"/);
+});
+
 test('the confirmation uses a separate delivery key and links to the registration list', async t => {
 	setEnvironment(t, {
 		RESEND_API_KEY: 'test-key', ACTIVITY_REMINDER_EMAIL_FROM: 'reminder@example.test',
@@ -105,6 +120,9 @@ test('the confirmation uses a separate delivery key and links to the registratio
 		assert.equal(body.subject, 'myHCMUS registration confirmed: Campus volunteering');
 		assert.match(body.text, /Your registration is confirmed/);
 		assert.match(body.text, /https:\/\/myhcmus\.example\.test\/student\/registrations/);
+		assert.match(body.text, /https:\/\/myhcmus\.example\.test\/settings#notifications/);
+		assert.match(body.html, /<strong>Campus volunteering<\/strong>/);
+		assert.match(body.html, /href="https:\/\/myhcmus\.example\.test\/settings#notifications"/);
 		return Response.json({ id: 'test-confirmation' });
 	});
 	assert.deepEqual(await client.sendConfirmation('42', recipient), { sent: true });

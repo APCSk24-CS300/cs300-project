@@ -25,28 +25,28 @@ export function AccountDetailsCard({ user }: { user: DashboardUser }) {
   return (
     <section
       aria-labelledby="account-details-heading"
-      className="flex animate-fade-up flex-wrap items-center justify-between gap-4 rounded-card border border-divider bg-gradient-to-r from-info-surface via-surface to-surface px-5 py-4 shadow-card"
+      className="flex animate-fade-up flex-wrap items-center justify-between gap-3 rounded-card border border-divider bg-gradient-to-r from-info-surface via-surface to-surface px-4 py-3 shadow-card"
     >
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-on-primary shadow-sm"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dark text-sm font-bold text-on-primary shadow-sm"
         >
           {initials}
         </span>
         <div>
-          <h2 id="account-details-heading" className="text-base font-semibold text-heading">
+          <h2 id="account-details-heading" className="text-sm font-semibold text-heading">
             {t("title")}
           </h2>
-          <p className="text-[0.8125rem] text-text-muted">{t("university")}</p>
+          <p className="text-xs text-text-muted">{t("university")}</p>
         </div>
       </div>
 
-      <dl className="flex flex-wrap items-center gap-x-7 gap-y-2.5">
+      <dl className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {rows.map(([term, value]) => (
           <div key={term} className="flex flex-col">
-            <dt className="text-xs font-semibold uppercase tracking-wider text-text-muted">{term}</dt>
-            <dd className="text-[0.9375rem] font-medium text-heading">{value}</dd>
+            <dt className="text-[0.6875rem] font-semibold uppercase tracking-wider text-text-muted">{term}</dt>
+            <dd className="text-sm font-medium text-heading">{value}</dd>
           </div>
         ))}
       </dl>

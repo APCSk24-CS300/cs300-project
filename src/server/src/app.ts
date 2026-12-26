@@ -219,6 +219,7 @@ import { ParticipationVerificationService } from './services/ParticipationVerifi
 import { ActivityPolicyPublisher } from './services/ActivityPolicyPublisher.ts';
 import { normalActivityEligibility } from './services/ActivityEligibilityEvidence.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
+import { RegisteredReminderEmailClient } from './clients/RegisteredReminderEmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
 import { randomBytes } from 'node:crypto';
@@ -373,7 +374,8 @@ export function createApp(options: AppOptions = {}) {
 		options.notificationStore ?? new NotificationRepository(DbConnection.pool),
 		new ExternalEmailClient(),
 		options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
-		options.requestNoticeAccess ?? requestRuntime?.noticeAccess
+		options.requestNoticeAccess ?? requestRuntime?.noticeAccess,
+		new RegisteredReminderEmailClient()
 	);
 	// Flags and per-user limits (specs/005 FR-015 to FR-020, FR-032). Like the classifier, tests that pass a fake model
 	// get neither unless they pass the stores too.

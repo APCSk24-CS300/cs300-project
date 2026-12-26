@@ -18,11 +18,11 @@ export function useIsMockMode(): boolean {
  */
 export function MockProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("shell");
-  const mockMode = getApiMode() === "mock";
+  const mockMode = process.env.NODE_ENV !== "production" && getApiMode() === "mock";
   const [ready, setReady] = useState(!mockMode);
 
   useEffect(() => {
-    if (!mockMode) return;
+    if (process.env.NODE_ENV === "production" || !mockMode) return;
     let cancelled = false;
     (async () => {
       const [{ worker }, { installMockDevTools }] = await Promise.all([

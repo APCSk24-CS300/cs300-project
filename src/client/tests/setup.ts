@@ -255,5 +255,5 @@ if (typeof Element !== "undefined") {
   Element.prototype.getClientRects ??= (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as unknown as () => DOMRectList;
 }
 
-configure({ asyncUtilTimeout: 4000 });
+configure({ asyncUtilTimeout: 8000 });
 

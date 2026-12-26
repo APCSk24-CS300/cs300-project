@@ -5,12 +5,15 @@ import { trainingSectionService } from "../services/training-section.service";
 import { attendanceApi } from "@/features/manager-participation/attendance-api";
 import { managerActivityService } from "../services/manager-activity.service";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { ActivityDetailView } from "@/features/manager-activities/components/ActivityDetailView";
 import { ActivityForm } from "@/features/manager-activities/components/ActivityForm";
 import { setToken } from "@/libs/token-store";
 import { ensureManager } from "@/mocks/db/manager-activities";
 import { readDb, setMockFailures, updateDb } from "@/mocks/db/store";
+import { activityView } from "@/mocks/handlers/manager-activities";
+import { server } from "@/mocks/node";
 import { expectNoA11yViolations, fireEvent, mockRouter, renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
 
 /** The modal dialog that is open now, if any (a closed native dialog stays in the page). */
@@ -44,6 +47,50 @@ describe("ActivityDetailView and the activity form (UC-18)", () => {
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(activity("ACT-1").title).toBe("Open Day 2026");
     expect(activity("ACT-1").version).toBe(2);
+  });
+
+  it("a lowered capacity below the confirmed count asks first, then sends the confirmation", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.patch("http://localhost:8080/api/v1/manager/activities/ACT-2", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        if (bodies.length === 1) {
+          return HttpResponse.json(
+            {
+              success: false,
+              code: "CAPACITY_CONFIRMATION_REQUIRED",
+              message: "Confirm the capacity reduction",
+              confirmedCount: 2,
+              excessCount: 1,
+            },
+            { status: 409 },
+          );
+        }
+        const saved = { ...activity("ACT-2"), title: String(body.title), version: 2 };
+        return HttpResponse.json(
+          { success: true, data: activityView(ensureManager(readDb()), saved, "user-002") },
+          { headers: { ETag: '"2"' } },
+        );
+      }),
+    );
+    open("ACT-2");
+    const title = await screen.findByDisplayValue("Research Skills Bootcamp");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Research Skills Bootcamp edited");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reduce the capacity?" });
+    expect(
+      within(dialog).getByText(/2 people are confirmed and the new capacity is lower\. The 1 most recently registered/),
+    ).toBeInTheDocument();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].confirmCapacityReduction).toBeUndefined();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Reduce capacity" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1].confirmCapacityReduction).toBe(true);
+    await waitFor(() => expect(openDialog()).toBeNull());
   });
 
   it("server field errors appear next to the fields and every typed value is kept (A3)", async () => {

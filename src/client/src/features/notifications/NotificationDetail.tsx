@@ -43,6 +43,7 @@ export function NotificationDetail({
 	const hasTarget = Boolean(item.targetType && item.targetId);
 	const requestNotice = ["request_submitted","request_decision","request_assigned","request_updated"].includes(item.type);
 	const verificationNotice = ["participation_verification_reminder","participation_verification_overdue"].includes(item.type);
+	const relatedActivityTitle = activityTitleOf(body);
 
 	useEffect(() => {
 		let active = true;
@@ -90,12 +91,12 @@ export function NotificationDetail({
 				</div>
 			) : null}
 
-			{hasTarget ? (
+			{hasTarget && (requestNotice || (item.activityId && relatedActivityTitle)) ? (
 				<div className="mt-5 rounded-xl border border-divider bg-surface-muted/60 p-3.5">
 					<p className="text-xs font-bold uppercase tracking-wider text-text-muted">{requestNotice ? (text.locale === "vi" ? "Yêu cầu liên quan" : "Related request") : t('detail.relatedActivity')}</p>
 					<div className="mt-1.5 flex items-center justify-between gap-3">
 						<p className="min-w-0 truncate text-sm font-semibold text-heading">
-							{activityTitleOf(item.message) ?? `${item.targetType!.replace('_', ' ')} #${item.targetId}`}
+							{requestNotice ? text.title(item) : relatedActivityTitle}
 						</p>
 						<span className={cn('shrink-0 rounded-pill px-2.5 py-0.5 text-xs font-semibold', tint)}>{text.kindLabel(item)}</span>
 					</div>

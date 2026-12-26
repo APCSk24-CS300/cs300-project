@@ -2788,9 +2788,6 @@
       "title": "Log in",
       "subtitle": "Use your HCMUS account to continue."
     },
-    "test": {
-      "action": "Click Me"
-    },
     "calendars": {
       "title": "Programs & academic calendars",
       "description": "Which calendar each program follows, term by term. All university plans are tentative, so every date stays editable."

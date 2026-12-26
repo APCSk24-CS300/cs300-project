@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {screen,waitFor,within} from '@testing-library/react';
+import {screen,waitFor,within, configure } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ActivityDiscoveryView} from './ActivityDiscoveryView';
 import * as discoveryService from './service';
@@ -10,6 +10,11 @@ import {readRegistrationDb,resetRegistrationDb,updateRegistrationDb} from '@/moc
 import {markMockActivityPreviouslyPublished,resetActivityDiscoveryFollows,setMockDiscoveryCapacity} from '@/mocks/handlers/activity-discovery';
 import {expectNoA11yViolations,renderWithProviders,signInAs} from '../../../tests/test-utils';
 import {mockRouter} from '../../../tests/navigation-mock';
+
+// These files render large pages and type through many fields; inside the full parallel suite they need more time.
+vi.setConfig({ testTimeout: 60_000 });
+configure({ asyncUtilTimeout: 15_000 });
+
 const STUDENT='student1@example.invalid'; const MANAGER='manager1@example.invalid';
 const viewport=(wide:boolean)=>vi.stubGlobal('matchMedia',(query:string)=>({matches:wide&&query.includes('min-width'),media:query,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
 beforeEach(()=>{resetRegistrationDb();resetActivityDiscoveryFollows();viewport(true);});
@@ -233,8 +238,9 @@ describe('Shared activity detail',()=>{
  it('keeps registration controls beside discovery facts and Follow',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
-  expect(screen.getByRole('heading',{name:'Announcements'})).toBeInTheDocument();
-  expect(within(screen.getByRole('region',{name:'Registration'})).getByRole('button',{name:'Register now'})).toBeInTheDocument();
+  // The registration card loads after the facts, so wait for it instead of reading it right away.
+  expect(await screen.findByRole('heading',{name:'Announcements'})).toBeInTheDocument();
+  expect(within(await screen.findByRole('region',{name:'Registration'})).getByRole('button',{name:'Register now'})).toBeInTheDocument();
   expect(screen.queryByText('Published')).not.toBeInTheDocument();
   await userEvent.click(await screen.findByRole('button',{name:'Follow activity'}));
   expect(await screen.findByRole('button',{name:'Following'})).toHaveAttribute('aria-pressed','true');

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { ActivityGrid } from "@/features/activities/components/ActivityGrid";
 import { createActivity } from "../../../../tests/fixtures";
-import { renderWithProviders } from "../../../../tests/test-utils";
 
 function activity(id: string, title: string) {
   return createActivity({ id, title, href: `/activities/${id}` });
@@ -10,7 +9,7 @@ function activity(id: string, title: string) {
 
 describe("ActivityGrid", () => {
   it("renders two featured cards and three compact cards", () => {
-    renderWithProviders(
+    render(
       <ActivityGrid
         activities={{
           featured: [
@@ -40,7 +39,7 @@ describe("ActivityGrid", () => {
   });
 
   it("renders one featured card with compact cards", () => {
-    renderWithProviders(
+    render(
       <ActivityGrid
         activities={{
           featured: [activity("f-1", "Only Featured")],
@@ -57,7 +56,7 @@ describe("ActivityGrid", () => {
   });
 
   it("lets a single featured card span the grid width", () => {
-    renderWithProviders(
+    render(
       <ActivityGrid
         activities={{
           featured: [activity("f-1", "Only Featured")],
@@ -75,7 +74,7 @@ describe("ActivityGrid", () => {
   });
 
   it("places two featured cards side by side", () => {
-    renderWithProviders(
+    render(
       <ActivityGrid
         activities={{
           featured: [
@@ -95,7 +94,7 @@ describe("ActivityGrid", () => {
   });
 
   it("renders up to five upcoming activities in a max-three-column grid", () => {
-    renderWithProviders(
+    render(
       <ActivityGrid
         activities={{
           featured: [],
@@ -119,7 +118,7 @@ describe("ActivityGrid", () => {
   });
 
   it("never renders a grid for an empty collection", () => {
-    const { container } = renderWithProviders(
+    const { container } = render(
       <ActivityGrid activities={{ featured: [], upcoming: [] }} />,
     );
 

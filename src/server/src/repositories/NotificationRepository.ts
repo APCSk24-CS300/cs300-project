@@ -8,6 +8,9 @@ import type {
 	NotificationPage,
 	NotificationDeliveryView,
 	ClaimedNotificationDelivery,
+	EmailDeliveryResult,
+	EmailDeliveryScope,
+	RegisteredReminderRecipient,
 	QueueNotificationInput,
 	NotificationTargetType
 } from '../types/Notification.ts';
@@ -74,6 +77,7 @@ const SELECT_NOTIFICATIONS = `
 	FROM "Notification" n
 	LEFT JOIN "NotificationDelivery" d ON d.notification_id=n.notification_id AND d.channel='email'`;
 const managedNotice = `coalesce(n.event_key ~ '${managedRequestNoticePattern}',false)`;
+const registeredReminder = `starts_with(coalesce(n.event_key,''), 'activity_reminder:')`;
 
 export class NotificationRepository implements NotificationStore {
 	private readonly pool: Pool;
@@ -152,7 +156,7 @@ export class NotificationRepository implements NotificationStore {
 		return rows[0] ?? null;
 	}
 
-	async claimPendingEmailDeliveries(limit: number, includeManagedRequests = false): Promise<ClaimedNotificationDelivery[]> {
+	async claimPendingEmailDeliveries(limit: number, includeManagedRequests = false, scope: EmailDeliveryScope = 'all', testRecipient?: string): Promise<ClaimedNotificationDelivery[]> {
 		await this.pool.query(
 			`UPDATE "NotificationDelivery" SET status='exhausted',
 			 last_error=COALESCE(NULLIF(last_error,''),'Final email attempt lease expired'), claim_token=NULL, claimed_until=NULL
@@ -163,6 +167,10 @@ export class NotificationRepository implements NotificationStore {
 				 SELECT d.delivery_id FROM "NotificationDelivery" d JOIN "Notification" n USING (notification_id)
 				 WHERE d.channel='email' AND d.status IN ('pending','retrying') AND d.attempt_count<3
 				   AND (d.claimed_until IS NULL OR d.claimed_until<=CURRENT_TIMESTAMP)
+				   AND ($3 = 'all' OR (${registeredReminder} = ($3 = 'registered-reminders')))
+				   AND ($4::text IS NULL OR EXISTS (
+				     SELECT 1 FROM "User" u WHERE u.user_id=n.recipient_user_id AND lower(u.email)=$4
+				   ))
 				   AND (NOT ${managedNotice} OR ($2 AND (d.claim_token IS NOT NULL OR d.last_attempt_at IS NULL OR
 				     d.last_attempt_at + GREATEST(1,d.attempt_count) * INTERVAL '30 seconds' <= CURRENT_TIMESTAMP)))
 				 ORDER BY CASE WHEN ${managedNotice} THEN d.last_attempt_at END NULLS FIRST,d.delivery_id
@@ -176,9 +184,32 @@ export class NotificationRepository implements NotificationStore {
 			 RETURNING d.delivery_id::text AS "deliveryId", d.notification_id::text AS "notificationId",
 			           n.recipient_user_id AS "recipientUserId", n.type, n.message, n.event_key AS "eventKey",
 			           d.attempt_count AS "attemptCount", d.claim_token AS "claimToken"`,
-			[Math.max(1, Math.min(500, limit)),includeManagedRequests]
+			[Math.max(1, Math.min(500, limit)),includeManagedRequests,scope,testRecipient ?? null]
 		);
 		return rows;
+	}
+
+	async getRegisteredReminderRecipient(notificationId: string, recipientUserId: string): Promise<RegisteredReminderRecipient | null> {
+		const { rows } = await this.pool.query<RegisteredReminderRecipient>(
+			`SELECT u.email, a.title, first_session.starts_at AS "startsAt", n.created_at AS "queuedAt"
+			 FROM "Notification" n
+			 JOIN "User" u ON u.user_id = n.recipient_user_id
+			 JOIN "Activity" a ON a.activity_id = n.activity_id
+			 JOIN LATERAL (
+			   SELECT min(starts_at) AS starts_at FROM "ActivitySchedule" WHERE activity_id=a.activity_id
+			 ) first_session ON true
+			 WHERE n.notification_id=$1::bigint AND n.recipient_user_id=$2 AND u.is_active IS TRUE
+			   AND n.type='activity_reminder' AND ${registeredReminder}
+			   AND a.status IN ('published','ongoing')
+			   AND first_session.starts_at > CURRENT_TIMESTAMP
+			   AND first_session.starts_at <= CURRENT_TIMESTAMP + INTERVAL '72 hours'
+			   AND EXISTS (
+			     SELECT 1 FROM "Registration" r
+			     WHERE r.activity_id=a.activity_id AND r.user_id=u.user_id AND r.status='confirmed'
+			   )`,
+			[notificationId, recipientUserId]
+		);
+		return rows[0] ?? null;
 	}
 
 	/** Release an unsent claim without spending the recipient's delivery budget. */
@@ -267,19 +298,19 @@ export class NotificationRepository implements NotificationStore {
 		];
 	}
 
-	async finishEmailAttempt(notificationId: string, claimToken: string, result: { sent: boolean; error?: string }): Promise<NotificationDeliveryView | null> {
+	async finishEmailAttempt(notificationId: string, claimToken: string, result: EmailDeliveryResult): Promise<NotificationDeliveryView | null> {
 		const { rows } = await this.pool.query<{
 			delivery_id: string; notification_id: string; channel: 'email'; status: NotificationDeliveryView['status'];
 			attempt_count: number; last_error: string | null; sent_at: Date | null; last_attempt_at: Date | null
 		}>(
 			`UPDATE "NotificationDelivery"
-			 SET status=CASE WHEN $3::boolean THEN 'sent' WHEN attempt_count>=3 THEN 'exhausted' ELSE 'retrying' END,
+			 SET status=CASE WHEN $3::boolean THEN 'sent' WHEN attempt_count>=3 OR NOT $5::boolean THEN 'exhausted' ELSE 'retrying' END,
 			     sent_at=CASE WHEN $3::boolean THEN CURRENT_TIMESTAMP ELSE NULL END,
 			     last_error=CASE WHEN $3::boolean THEN NULL ELSE COALESCE(NULLIF($4,''),'External Email Service failed') END,
 			     claim_token=NULL, claimed_until=NULL
 			 WHERE notification_id=$1::bigint AND channel='email' AND claim_token=$2
 			 RETURNING delivery_id::text, notification_id::text, channel, status, attempt_count, last_error, sent_at, last_attempt_at`,
-			[notificationId, claimToken, result.sent, result.error ?? null]
+			[notificationId, claimToken, result.sent, result.error ?? null, result.retryable !== false]
 		);
 		const row = rows[0];
 		return row ? {

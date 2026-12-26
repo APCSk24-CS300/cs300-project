@@ -75,8 +75,8 @@ describe('NotificationBell', () => {
 		renderBell();
 		fireEvent.click(await screen.findByRole('button', { name: /Notifications, 1 unread/ }));
 		fireEvent.click(screen.getByRole('tab', { name: 'Unread (1)' }));
-		expect(screen.getByText('Message 1')).toBeTruthy();
-		expect(screen.queryByText('Message 2')).toBeNull();
+		expect(screen.getByText('Message 1')).toBeInTheDocument();
+		expect(screen.queryByText('Message 2')).not.toBeInTheDocument();
 		fireEvent.pointerDown(document.body);
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
@@ -91,7 +91,7 @@ describe('NotificationBell', () => {
 		expect(row).toHaveAttribute('href', '/notifications?id=1');
 		fireEvent.click(row);
 		await waitFor(() => expect(notificationService.markRead).toHaveBeenCalledWith('1'));
-		expect(await screen.findByRole('button', { name: 'Notifications, 0 unread' })).toBeTruthy();
+		expect(await screen.findByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument();
 	});
 
 	it('toasts a new confirmed registration found by a later poll', async () => {

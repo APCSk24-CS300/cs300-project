@@ -1,3 +1,4 @@
+import { Function7Error } from '../services/Function7Access.ts';
 import type { Request, Response } from 'express';
 import type { ActivityResult, ManagerActivityService } from '../services/ManagerActivityService.ts';
 import { fail, ok, paged, withEtag } from '../helper/adminResponses.ts';
@@ -92,7 +93,12 @@ export class ManagerActivityController {
 	publish = (req: Request, res: Response): Promise<void> => guarded(res, 'activity_publish', async () => {
 		const version = requireVersion(req, res);
 		if (version === undefined) return;
-		send(res, await this.service.publish(String(req.params.activityId), version, actorOf(res)), 200);
+		try {
+			send(res, await this.service.publish(String(req.params.activityId), version, actorOf(res), req.body), 200);
+		} catch (error) {
+			if (error instanceof Function7Error) return fail(res, error.status, error.code, error.message);
+			throw error;
+		}
 	});
 
 	transition = (req: Request, res: Response): Promise<void> => guarded(res, 'activity_transition', async () => {

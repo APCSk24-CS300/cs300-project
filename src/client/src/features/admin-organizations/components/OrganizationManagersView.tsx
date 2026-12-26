@@ -4,11 +4,13 @@ import { msg } from "@/i18n/message";
 import { useMessage } from "@/i18n/useMessage";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { UserMinusIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { IconButton } from "@/components/ui/IconButton";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Pagination } from "@/components/ui/Pagination";
 import { useOrganizations } from "@/features/admin-lookups/hooks/useLookups";
@@ -65,9 +67,13 @@ export function OrganizationManagersView() {
       className: "text-right whitespace-nowrap",
       cell: (m) =>
         m.isActive ? (
-          <Button variant="dangerOutline" size="sm" onClick={() => setEnding(m)} aria-label={t("endName", { name: m.userFullName })}>
-            {t("end")}
-          </Button>
+          <IconButton
+            variant="dangerOutline"
+            size="sm"
+            icon={UserMinusIcon}
+            label={t("endName", { name: m.userFullName })}
+            onClick={() => setEnding(m)}
+          />
         ) : null,
     },
   ];

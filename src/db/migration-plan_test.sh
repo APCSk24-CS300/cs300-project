@@ -104,7 +104,7 @@ assert_extensions() {
       '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory',
       '047_trusted_training_policy_publication','048_rule_bound_training_evidence','049_f7_declarative_scoring_effects',
       '050_c4_request_scoring_effects','052_training_score_lifecycle','053_complete_training_score_lifecycle',
-      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier')) = 19"
+      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references')) = 20"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
     # D3.2-v15: admin reference data (specs/020-admin-reference-data).
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
@@ -132,7 +132,7 @@ assert_extensions() {
 }
 
 history dev
-assert_sql '(SELECT count(*) FROM schema_migrations) = 43'
+assert_sql '(SELECT count(*) FROM schema_migrations) = 44'
 add_evidence
 sql <<'SQL'
 INSERT INTO "ActivityTopicCredit" (activity_id,enrollment_year,orientation_stage,academic_year,topic,evidence_ref)

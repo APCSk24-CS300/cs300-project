@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ArrowsClockwiseIcon, TrashIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { ActionToast } from "@/components/ui/ActionToast";
 import { Alert } from "@/components/ui/Alert";
@@ -12,6 +13,7 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
+import { IconButton } from "@/components/ui/IconButton";
 import { Select } from "@/components/ui/Select";
 import { inputClasses } from "@/components/ui/TextInput";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
@@ -126,12 +128,8 @@ export function KnowledgeManager({ service = adminAiKnowledgeService }: { servic
           <Badge tone="neutral">{t("builtIn")}</Badge>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setUploading({ replacing: s })} aria-label={t("replaceNamed", { title: s.title || s.sourceId })}>
-              {t("replace")}
-            </Button>
-            <Button size="sm" variant="dangerOutline" onClick={() => setRemoving(s)} aria-label={t("removeNamed", { title: s.title || s.sourceId })}>
-              {t("remove")}
-            </Button>
+            <IconButton size="sm" variant="outline" icon={ArrowsClockwiseIcon} label={t("replaceNamed", { title: s.title || s.sourceId })} onClick={() => setUploading({ replacing: s })} />
+            <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={t("removeNamed", { title: s.title || s.sourceId })} onClick={() => setRemoving(s)} />
           </div>
         ),
     },

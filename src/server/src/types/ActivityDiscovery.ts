@@ -25,6 +25,7 @@ export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
  announcements:{id:string;title:string;body:string;publishedAt:string}[];
 }
 export interface ActivityDiscoveryStore {
+ publishedScoreCriteria?():Promise<{value:string;label:string}[]>;
  list(userId:string,filters:DiscoveryFilters,activityId?:string,paging?:{offset:number;limit:number}):Promise<ActivityDiscoverySummary[]>;
  get(userId:string,activityId:string,locale?:NameLocale):Promise<ActivityDiscoveryDetail|null>;
  listFollowed(userId:string):Promise<ActivityDiscoverySummary[]>;

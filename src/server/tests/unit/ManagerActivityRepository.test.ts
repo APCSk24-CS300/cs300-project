@@ -1,3 +1,4 @@
+import { publicationFixture } from '../helpers/managerWorld.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
@@ -5,10 +6,10 @@ import { ManagerActivityRepository } from '../../src/repositories/ManagerActivit
 // A recording stand-in for the pool: it keeps every statement in order and answers just enough for update() to run (D-019).
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: RegExp, auditChanges = false) {
+function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: RegExp, auditChanges = false, draft = false) {
 	const log: string[] = [];
 	const activityRow = {
-		activity_id: 'ACT-1', organization_id: '1', organization_name: 'Org', title: 'T', description: 'd', status: 'published', category_id: '1', topic: 'neither',
+		activity_id: 'ACT-1', organization_id: '1', organization_name: 'Org', title: 'T', description: 'd', status: draft ? 'draft' : 'published', category_id: '1', topic: 'neither',
 		semester_id: '20261', second_semester_id: null, scoring_semester_id: '20261', registration_opens_at: new Date(0), registration_closes_at: new Date(1000), cancellation_deadline: null,
 		waitlist_enabled: waitlistEnabled, capacity: 10, min_attended_sessions: null, version: 1, created_at: new Date(0), updated_at: new Date(0), confirmed_count: String(confirmed), can_manage: true
 	};
@@ -18,6 +19,8 @@ function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: Reg
 		const sql = squash(text);
 		log.push(sql);
 		if (failOn && failOn.test(sql)) throw new Error('boom');
+		if (draft && sql.includes('FROM "OrganizationMember"')) return { rows: [{ organization_id: '1', scope_level: 'office' }] };
+		if (draft && sql.includes('FROM "Organization" ORDER BY')) return { rows: [{ id: '1' }] };
 		if (/FROM "Activity" a JOIN "Organization"/.test(sql)) {
    loaded++;
    return { rows: [{ ...activityRow, ...(auditChanges ? {
@@ -99,4 +102,21 @@ test('audit detects mandatory-session and section-classification changes togethe
  assert.equal(after.sessions[0].mandatory, true);
  assert.equal(before.trainingSection.classification, 'proposed');
  assert.equal(after.trainingSection.classification, 'confirmed');
+});
+
+test('publication rechecks version and readiness on a locked draft and prevents generic publish', async () => {
+	const { log, pool } = recordingPool(0, false, undefined, false, true);
+	const repository = new ManagerActivityRepository(pool);
+	const selection = { ...publicationFixture, actor: 'M1', activityId: 'ACT-1', expectedActivityVersion: 1 };
+	const stale = await repository.publish({ ...selection, expectedActivityVersion: 2 }, () => assert.fail('Stale version'));
+	assert.equal(stale.kind, 'precondition_failed');
+	const refused = await repository.publish(selection, current => {
+		assert.equal(current.status, 'draft');
+		assert.ok(log.at(-1)?.includes('FROM "Semester"'));
+		return [{ field: 'sessions', code: 'REQUIRED', message: 'Add a session' }];
+	});
+	assert.equal(refused.kind, 'not_publishable');
+	assert.equal((await repository.transition('ACT-1', 'published', 1, 'M1')).kind, 'invalid_transition');
+	assert.equal(log.filter(sql => sql.includes('FOR UPDATE OF a')).length, 2);
+	assert.ok(!log.some(sql => sql.startsWith('UPDATE "Activity"')));
 });

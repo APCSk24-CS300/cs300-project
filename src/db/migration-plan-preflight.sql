@@ -68,7 +68,7 @@ BEGIN
       (22,'049_f7_declarative_scoring_effects'), (23,'050_c4_request_scoring_effects'),
       (24,'052_training_score_lifecycle'), (25,'053_complete_training_score_lifecycle'),
       (26,'054_verification_notice_runtime'), (27,'055_evidence_cleanup_writer_barrier'),
-      (28,'057_room_floor')
+      (28,'057_room_floor'), (28,'057_student_semester_references')
     ) AS release(version,name)
     JOIN public.numbered_migration_plans receipt ON receipt.version = 'd3.2-v' || release.version
     LEFT JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v' || (release.version - 1)

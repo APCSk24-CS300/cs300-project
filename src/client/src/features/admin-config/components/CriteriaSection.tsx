@@ -5,6 +5,7 @@ import { msg } from "@/i18n/message";
 import { useMessage } from "@/i18n/useMessage";
 import { useTranslations, useLocale } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -14,6 +15,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
+import { IconButton } from "@/components/ui/IconButton";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput } from "@/components/ui/TextInput";
@@ -182,18 +184,21 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
             <Badge tone={criterion.isActive ? "success" : "neutral"} withDot>
               {criterion.isActive ? t("active") : t("inactive")}
             </Badge>
-            <Button size="sm" variant="outline" onClick={() => setEditing({ name: criterion.name, description: criterion.description })} aria-label={t("editName", { name: criterion.name })}>
-              {t("edit")}
-            </Button>
+            <IconButton
+              size="sm"
+              variant="outline"
+              icon={PencilSimpleIcon}
+              label={t("editName", { name: criterion.name })}
+              onClick={() => setEditing({ name: criterion.name, description: criterion.description })}
+            />
             {criterion.isActive ? (
-              <Button
+              <IconButton
                 size="sm"
                 variant="dangerOutline"
+                icon={ProhibitIcon}
+                label={t("deactivateName", { name: criterion.name })}
                 onClick={() => setRemoving(true)}
-                aria-label={t("deactivateName", { name: criterion.name })}
-              >
-                {t("deactivate")}
-              </Button>
+              />
             ) : null}
           </div>
         </div>

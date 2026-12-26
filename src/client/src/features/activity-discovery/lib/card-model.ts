@@ -10,6 +10,8 @@ export interface ActivityCardModel {
 	organizer: string;
 	term: string;
 	category: string;
+	/** Published Base projection, not earned points. Null/absent does not establish no-Base. */
+	publishedScore?: DiscoverySummary['score'];
 	start: Date | null;
 	end: Date | null;
 	location: string | null;
@@ -42,6 +44,7 @@ export function toActivityCardModel(summary: DiscoverySummary): ActivityCardMode
 		organizer: summary.organization,
 		term: summary.semester?.name ?? '',
 		category: summary.category ?? '',
+		publishedScore: summary.score ?? null,
 		start: date(summary.startsAt),
 		end: date(summary.endsAt),
 		location: summary.location,

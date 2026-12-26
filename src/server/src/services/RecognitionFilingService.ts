@@ -1,3 +1,4 @@
+import { compiledDisplay, criterionMetadata } from './PolicySelectorDisplay.ts';
 import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import jwt from 'jsonwebtoken';
@@ -11,13 +12,15 @@ import { readCurrentTrainingPolicy, readDeclarativeWorkflowPolicy, readHistorica
 	trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { declarativeRecognitionRules } from './RecognitionApproval.ts';
 import { requestSemester } from './RequestInputs.ts';
+import { currentStudentSemester } from './StudentScoreSemesterService.ts';
 import { hasScoringRoutine } from '../repositories/ScoringInventory.ts';
 import { bindPrivateScoringScope } from '../repositories/PrivateScoringScope.ts';
 import { hasCertifiedSchoolMembership } from './DeclarativeTrainingScore.ts';
 
 type Ref = { id: string; label: string };
 type Rule = { policyKey: string; ruleKey: string };
-type RuleOption = { rule: Rule; label: string };
+type RuleOption = { rule: Rule; label: string; criterionCode?:string;
+ display?: ReturnType<typeof compiledDisplay>; criterionDisplay?: ReturnType<typeof compiledDisplay>; categoryDisplay?: ReturnType<typeof compiledDisplay> };
 export type RecognitionReferences = {
 	semester: Ref;
 	revision: string;
@@ -32,9 +35,13 @@ export type RecognitionAuthority = {
 
 /** Filing uses the shared category catalogue and the published policy independently. */
 export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['references'] = async (db,actor,target) => {
-	const current = await readCurrentTrainingPolicy(db);
+	const scopedSemester = await hasScoringRoutine(db,'public.student_semester_references(text)');
+	const current = scopedSemester ? null : await readCurrentTrainingPolicy(db);
 	const lifecycle = await hasScoringRoutine(db,'public.d2b_feedback(text,integer,text)');
-	const selected = current.term.kind === 'resolved' ? current.term.semester : null;
+	const currentId = scopedSemester ? await currentStudentSemester(db,actor) : null;
+	const selected = scopedSemester ? (currentId ? (await db.query<{ id:string;code:string }>(
+		'SELECT semester_id::text AS id,btrim(quarter_academic_year) AS code FROM "Semester" WHERE semester_id=$1',[currentId])).rows[0] ?? null : null)
+		: current?.term.kind === 'resolved' ? current.term.semester : null;
 	const term = target && target !== selected?.id && lifecycle
 		? (await db.query<{ id: string; code: string }>(
 			'SELECT semester_id::text AS id,btrim(quarter_academic_year) AS code FROM "Semester" WHERE semester_id=$1',[target])).rows[0]
@@ -52,18 +59,19 @@ export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['refer
 	if (bound) {
 		if (bound.kind !== 'resolved' || await trainingPolicyRetiredForWrites(db,bound.binding.policyKey)) return null;
 		const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label:name }));
-		const rules = declarativeRecognitionRules(bound.compiled).map(({ rule }) => ({
-			rule:{ policyKey:bound.binding.policyKey,ruleKey:rule.ruleKey },label:rule.metadata.description ?? rule.ruleKey }));
+		const rules = declarativeRecognitionRules(bound.compiled).map(({ rule,group }) => ({
+			rule:{ policyKey:bound.binding.policyKey,ruleKey:rule.ruleKey },label:rule.metadata.description ?? rule.ruleKey, ...criterionMetadata(bound.compiled,group.sectionKey),
+            display:compiledDisplay(bound.compiled,'rule',rule.ruleKey) }));
 		// Keep the signed filing token bounded when the seal carries a full projection inventory.
 		return { categories,rules,semester:{ id,label:semesterName(code) },revision:requestFingerprint([bound.binding,categories]) };
 	}
-	const policy = id === selected?.id ? current.policy : await readHistoricalTrainingPolicy(db,id);
+	const policy = current && id === selected?.id ? current.policy : await readHistoricalTrainingPolicy(db,id);
 	if (policy?.kind !== 'resolved' || await trainingPolicyRetiredForWrites(db, policy.binding.policyKey)) return null;
 	const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
 	const rules = [...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override &&
 		(!rule.config || rule.config.eligibility !== 'review_required' && rule.points! >= 0))
 		.sort((a, b) => a.key.localeCompare(b.key))
-		.map(rule => ({ rule: { policyKey: policy.binding.policyKey, ruleKey: rule.key }, label: rule.applicability }));
+		.map(rule => ({ rule: { policyKey: policy.binding.policyKey, ruleKey: rule.key }, label: rule.applicability, criterionCode:rule.section }));
 	return { categories, rules, semester: { id, label: semesterName(code) },
 		revision: JSON.stringify([policy.binding.interpretationRevision, policy.binding.publicationRef, categories]) };
 };
@@ -172,10 +180,10 @@ export class RecognitionFilingService {
 			const page = rows.slice(0, pageSize);
 			const empty = refs.categories.length === 0;
 			const reader = new TrainingPolicyTextRepository(db);
-			const catalogues = new Map(await Promise.all([...new Set(refs.rules.map(({ rule }) => rule.policyKey))]
+			const catalogues = new Map(await Promise.all([...new Set(refs.rules.filter(option=>!option.display).map(({ rule }) => rule.policyKey))]
 				.map(async policyKey => [policyKey,await reader.load(policyKey)] as const)));
 			return { type: 'external_recognition', semesters: [refs.semester], categories: refs.categories,
-				ruleChoices: refs.rules.map(({ rule, label }) => ({ rule, label, semesterId: refs.semester.id, display:catalogues.get(rule.policyKey)?.display('rule',rule.ruleKey) })),
+				ruleChoices: refs.rules.map(({ rule, label, criterionCode, display, criterionDisplay, categoryDisplay }) => ({ rule, label, semesterId: refs.semester.id, display:display ?? catalogues.get(rule.policyKey)?.display('rule',rule.ruleKey), ...(criterionCode?{criterionCode,criterionDisplay:criterionDisplay ?? catalogues.get(rule.policyKey)?.display('section',criterionCode),categoryDisplay}:{}) })),
 				availability: empty ? 'empty' : 'ready', blockerCodes: [],
 				...(empty ? {} : { contextToken: jwt.sign({ semester: refs.semester.id, revision: refs.revision },
 					this.tokenKey, { algorithm: 'HS256', subject: actor, audience: tokenAudience, expiresIn: '15m' }) }),

@@ -1,3 +1,4 @@
+import { compiledDisplay, criterionMetadata } from './PolicySelectorDisplay.ts';
 import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -369,13 +370,13 @@ export class NonActivityAppealApproval {
 			const ready = bound.kind === 'resolved' ? await this.declarativeContext(db,head,assignment,bound) : undefined;
 			const record = ready?.record ?? { state:'unavailable' as const };
 			const available = !!ready?.choices.length && (record.state === 'missing' || record.state === 'recorded');
-			const text = available && includeDisplay && bound.kind === 'resolved' ? await new TrainingPolicyTextRepository(db).load(bound.binding.policyKey) : undefined;
 			const context: Partial<RequestSchemas['ReviewContext']> = { nonActivityProofRequired:true,effectiveRecord:record,
 				relatedSourceState:record.state,blockerCodes:available ? [] : ['SCORING_CONFIGURATION_REQUIRED'],
 				duplicateReview:{ priorResults:[],comparators:available ? 'available' : 'essential_unavailable' },
-				...(available && bound.kind === 'resolved' && { policyChoices:ready.choices.map(({ rule }) => ({
+				...(available && bound.kind === 'resolved' && { policyChoices:ready.choices.map(({ rule,group }) => ({
 					rule:{ policyKey:bound.binding.policyKey,ruleKey:rule.ruleKey },semesterId:bound.binding.semesterId,
-					label:rule.metadata.description ?? rule.ruleKey,display:text?.display('rule',rule.ruleKey),proofFacts:policyProofFactControls(rule,'non_activity',bound.compiled.interpretation.rules[rule.ruleKey]?.group),
+					label:rule.metadata.description ?? rule.ruleKey,display:includeDisplay ? compiledDisplay(bound.compiled,'rule',rule.ruleKey) : undefined,
+                    ...(includeDisplay ? criterionMetadata(bound.compiled,group.sectionKey) : {}),proofFacts:policyProofFactControls(rule,'non_activity',bound.compiled.interpretation.rules[rule.ruleKey]?.group),
 				})) }),...('ref' in record && { relatedResultRef:record.ref }) };
 			return { context,canApprove:available && (ready.target.filed.claim === 'missing' ? record.state === 'missing' : record.state === 'recorded') };
 		}
@@ -389,7 +390,8 @@ export class NonActivityAppealApproval {
 			...(ready && { decisionToken:ready.token,policyChoices:ready.target.subject.ruleKeys.flatMap(ruleKey => {
 				const rule = ready.historical.policy.rules.get(ruleKey);
 				return rule && rule.group === ready.target.identity.group && !rule.override ? [{
-					rule:{ policyKey:ready.historical.binding.policyKey,ruleKey },semesterId:ready.target.scope.semesterId,label:rule.applicability,display:text?.display('rule',ruleKey),
+					rule:{ policyKey:ready.historical.binding.policyKey,ruleKey },semesterId:ready.target.scope.semesterId,label:rule.applicability,display:text?.display('rule',ruleKey),criterionCode:rule.section,
+                    criterionDisplay:text?.display('section',rule.section),categoryDisplay:text?.display('category',String(rule.category)),
 				}] : [];
 			}) }),
 			...('ref' in record && { relatedResultRef:record.ref }),

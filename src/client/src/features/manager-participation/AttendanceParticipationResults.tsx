@@ -48,6 +48,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
   const confirmation = confirmationCopy[locale];
   const [page, setPage] = useState(1);
   const [showProof,setShowProof] = useState(false);
+  const [proofStudent,setProofStudent]=useState<string>();
   const [intent, setIntent] = useState<Awaited<ReturnType<typeof attendanceApi.proposal>> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -108,12 +109,15 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
     { key: "change", header: result.change, cell: row => row.difference === "unchanged" && row.confirmedAttendedCount === null ? "—" : m[row.difference] },
   ];
   if (proposal?.ruleBoundScoring && proposal.scoringMode === "required_numeric_base") {
-    columns.push({ key:"score",header:proof.points,cell:row=>!row.score ? m.unavailable : row.score.state === "effective" ? row.score.points :
-      row.score.state === "held" ? proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proof.deniedFacts });
+    columns.push({ key:"score",header:proof.points,cell:row=><div className="space-y-1"><div>{!row.score ? m.unavailable : row.score.state === "effective" ? row.score.points :
+      row.score.state === "held" ? proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proof.deniedFacts}</div>
+      {row.score?.state==="held"&&<Button type="button" variant="secondary" className="!rounded-md" onClick={()=>{setProofStudent(row.student.studentNumber);setShowProof(true);}}>{locale==="vi"?"Xác minh":"Verify"}</Button>}</div> });
   }
 
-  return <section aria-label={m.results}><SurfaceCard className="space-y-4 p-5">
-    <h2 className="text-xl font-semibold text-heading">{m.results}</h2>
+  return <section aria-label={m.results}><SurfaceCard className="space-y-5 !rounded-xl border border-divider p-5 sm:p-6">
+    <div className="border-b border-divider pb-4">
+      <h2 className="text-xl font-semibold text-heading">{m.results}</h2>
+    </div>
     <OfficialParticipationList activityId={activityId} locale={locale} hasOfficialVersion={Boolean(latestVersion || proposal?.activity.latestVersion)} />
     <ActivityScoringPublication activityId={activityId} locale={locale} onRefreshProposal={refreshAfterScoringChange} />
     {!canConfirm && <p className="text-sm text-text-muted">{m.resultsUnavailable}</p>}
@@ -134,13 +138,16 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
           <ParticipationPager page={proposal.pagination.page} totalPages={Math.max(proposal.pagination.totalPages, page)}
             onChange={setPage} locale={locale} />
         </>}
-        <Button type="button" variant="activity" disabled={!canConfirm || submitting} onClick={() => {
+        <div className="flex flex-wrap items-center gap-3 border-t border-divider pt-4">
+        <Button type="button" className="!rounded-md" variant="primary" disabled={!canConfirm || submitting} onClick={() => {
           setIntent(resource.data); setProblem(""); setUncertain(false);
         }}>{verb}</Button>
         {proposal.ruleBoundScoring && proposal.scoringMode === "required_numeric_base" && <>
-          <Button type="button" aria-expanded={showProof} onClick={()=>setShowProof(!showProof)}>{proof.activityBase}</Button>
-          {showProof && <NonActivityTrainingScoresView activityId={activityId} baseActivity language={locale} onRecorded={resource.retry}/>}
+          <Button type="button" className="!rounded-md" variant="outline" aria-expanded={showProof} onClick={()=>{setProofStudent(undefined);setShowProof(!showProof);}}>{locale === "vi" ? "Xác minh điều kiện điểm tham gia" : "Verify participation score conditions"}</Button>
         </>}
+        </div>
+        {showProof && proposal.ruleBoundScoring && proposal.scoringMode === "required_numeric_base" &&
+          <NonActivityTrainingScoresView key={proofStudent??"all"} activityId={activityId} baseActivity baseStudentNumber={proofStudent} language={locale} onRecorded={resource.retry}/>}
       </>}
     </AttendanceResource>
     <ConfirmDialog open={Boolean(intent)} title={intent?.data.activity.latestVersion ? confirmation.reconfirm : confirmation.confirm}

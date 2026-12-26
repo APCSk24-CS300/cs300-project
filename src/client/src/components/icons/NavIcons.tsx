@@ -58,14 +58,20 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
         </svg>
       );
     case "calendar":
+    case "calendars":
       return (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
           <rect x="2.5" y="3.75" width="15" height="13.75" rx="2" />
           <path strokeLinecap="round" d="M6.5 2v3.5M13.5 2v3.5M2.5 8h15" />
         </svg>
       );
-    case "registrations":
     case "participation-history":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 9a7 7 0 1 1 2 6M3 4v5h5M10 6v4l3 2" />
+        </svg>
+      );
+    case "registrations":
     case "non-activity-training-scores":
     case "attendance":
       return (
@@ -109,11 +115,50 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
         </svg>
       );
     case "categories":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 9.8V4.5A1.5 1.5 0 0 1 4.5 3h5.3a1.5 1.5 0 0 1 1.06.44l5.7 5.7a1.5 1.5 0 0 1 0 2.12l-5.3 5.3a1.5 1.5 0 0 1-2.12 0l-5.7-5.7A1.5 1.5 0 0 1 3 9.8Z" />
+          <circle cx="6.75" cy="6.75" r="1" />
+        </svg>
+      );
     case "configuration":
-    case "service-links":
       return (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 6.5h11m-11 7h11M7.5 4v5m5 2v5" />
+        </svg>
+      );
+    case "service-links":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8.06 11.94a3 3 0 0 0 4.24 0l2.12-2.12a3 3 0 0 0-4.24-4.24l-1 1M11.94 8.06a3 3 0 0 0-4.24 0L5.58 10.18a3 3 0 0 0 4.24 4.24l1-1" />
+        </svg>
+      );
+    case "organizations":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <rect x="7.5" y="2.5" width="5" height="4" rx="1" />
+          <rect x="2.5" y="13.5" width="5" height="4" rx="1" />
+          <rect x="12.5" y="13.5" width="5" height="4" rx="1" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 6.5V10m0 0H5v3.5M10 10h5v3.5" />
+        </svg>
+      );
+    case "locations":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 1 0-11 0c0 4.4 5.5 9 5.5 9Z" />
+          <circle cx="10" cy="8.5" r="2" />
+        </svg>
+      );
+    case "ai-flags":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 17.5v-14M4.5 3.5h9.5l-2 3.25 2 3.25H4.5" />
+        </svg>
+      );
+    case "ai-monitoring":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 10h3l1.6-4 3.3 8 1.6-4h5.5" />
         </svg>
       );
     case "audit":

@@ -348,10 +348,10 @@ describe('Activity cards',()=>{
  });
  it('filters with chips, keeps them in the address and drops the featured card',async()=>{
   await showcase();
+  expect(screen.queryByText(/Sorted by soonest/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab',{name:/^Registered/}));
   expect(screen.getByRole('tab',{name:/^Registered/})).toHaveAttribute('aria-selected','true');
-  // The summary names the scope and offers to clear it.
-  expect(screen.getByText(/· Registered · Sorted by soonest/)).toBeInTheDocument();
+  expect(screen.queryByText(/· Registered · Sorted by soonest/)).not.toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Open activity'})).not.toBeInTheDocument();
   expect(card('Registered activity')).not.toHaveAttribute('data-featured');
   await waitFor(()=>expect(mockRouter.replace).toHaveBeenLastCalledWith(expect.stringContaining('status=registered'),{scroll:false}));

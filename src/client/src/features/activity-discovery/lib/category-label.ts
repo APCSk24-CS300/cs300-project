@@ -1,20 +1,23 @@
 import { useTranslations } from 'next-intl';
 
 // The catalogue stores one name. Translate exact canonical seed labels only; custom categories stay as stored.
-const seedLabels = {
-	'Academic Workshop': 'academic',
-	'Arts and Creativity': 'arts',
-	'Career Development': 'career',
-	'Community Service': 'community',
-	'Cultural Event': 'culture',
-	'Environmental Sustainability': 'environment',
-	'Health and Wellbeing': 'health',
-	'Leadership and Personal Development': 'leadership',
-	'Sports and Recreation': 'sports',
-	'Technology and Innovation': 'technology',
-} as const;
+const seedLabels: Record<string, 'academic' | 'arts' | 'career' | 'community' | 'culture' | 'environment' | 'health' | 'leadership' | 'sports' | 'technology'> = {
+	'academic workshop': 'academic',
+	'arts and creativity': 'arts',
+	'career development': 'career',
+	'community service': 'community',
+	'cultural event': 'culture',
+	'environmental sustainability': 'environment',
+	'health and wellbeing': 'health',
+	'leadership and personal development': 'leadership',
+	'sports and recreation': 'sports',
+	'technology and innovation': 'technology',
+};
 
 export function useCategoryLabel() {
 	const t = useTranslations('discovery.categoryNames');
-	return (name: string): string => Object.hasOwn(seedLabels, name) ? t(seedLabels[name as keyof typeof seedLabels]) : name;
+	return (name: string): string => {
+		const key = seedLabels[name.trim().toLowerCase()];
+		return key ? t(key) : name;
+	};
 }

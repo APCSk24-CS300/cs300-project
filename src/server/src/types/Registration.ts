@@ -101,6 +101,8 @@ export interface RegistrationTx {
 	registration(registrationId: string): Promise<RegistrationRecord | null>,
 	/** Sessions of the student's other Confirmed registrations. */
 	bookedSessions(userId: string): Promise<BookedSession[]>,
+	/** UI-009: the term code ('HK3') this activity runs in that the student's own program calendar does not have; null otherwise. */
+	missingTerm?(userId: string): Promise<'HK3' | null>,
 	/** Inserts a new attempt (next attempt number; waiting entries get the next queue sequence). */
 	insert(input: { userId: string, status: 'confirmed' | 'waitlisted', sessionIds: string[], at: Date }): Promise<RegistrationRecord>,
 	/** Confirmed → cancelled. `decidedBy` is set for staff decisions (manager cancellation), null for the student. */
@@ -135,6 +137,8 @@ export interface RegistrationStore {
 	findActivity(activityId: string): Promise<ActivityRecord | null>,
 	/** The student profile used for eligibility; null when the user is not a student. */
 	findStudent(userId: string): Promise<StudentRecord | null>,
+	/** UI-009: see `RegistrationTx.missingTerm`, outside a transaction. */
+	missingTerm?(activityId: string, userId: string): Promise<'HK3' | null>,
 	isManager(managerId: string, activityId: string): Promise<boolean>,
 	findRegistration(registrationId: string): Promise<RegistrationRecord | null>,
 	/** All attempts of the student, newest first. */
@@ -214,6 +218,8 @@ export interface ActivityDetailView extends ActivitySummaryView {
 	eligibilityNotes: string | null,
 	eligibleFaculties: { id: string, name: string }[],
 	eligible: boolean | null,
+	/** UI-009: why `eligible` is false when the reason is not a participation filter of the activity. */
+	ineligibleReason?: 'TERM_NOT_IN_PROGRAM' | null,
 	sessions: SessionView[],
 	minSessionsRequired: number | null,
 	cancellationDeadline: string | null,

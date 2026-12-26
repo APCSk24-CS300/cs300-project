@@ -71,6 +71,8 @@ export class FakeRegistrationStore implements RegistrationStore {
 	students: StudentRecord[];
 	state: State = { registrations: [], notifications: [], audit: [], nextId: 1, nextQueue: 1 };
 	fail = false;
+	/** UI-009: `activityId/userId` pairs whose student program has no HK3 while the activity runs only in one. */
+	missingTerms = new Set<string>();
 	/** Fails the next write inside a transaction (simulates a save failure mid-transaction). */
 	failNextWrite = false;
 	private queue: Promise<unknown> = Promise.resolve();
@@ -154,6 +156,10 @@ export class FakeRegistrationStore implements RegistrationStore {
 		const s = this.students.find((x) => x.userId === userId);
 		return s ? { ...s } : null;
 	}
+	async missingTerm(activityId: string, userId: string): Promise<'HK3' | null> {
+		this.check();
+		return this.missingTerms.has(`${activityId}/${userId}`) ? 'HK3' : null;
+	}
 	async isManager(managerId: string, activityId: string) {
 		this.check();
 		return this.activities.some((a) => a.id === activityId && a.managers.includes(managerId));
@@ -205,6 +211,7 @@ export class FakeRegistrationStore implements RegistrationStore {
 		return {
 			async activity() { return store.findActivity(activityId); },
 			async student(userId: string) { return store.findStudent(userId); },
+			async missingTerm(userId: string) { return store.missingTerm(activityId, userId); },
 			async activeRegistration(userId: string) {
 				const r = store.state.registrations.find((x) => x.activityId === activityId && x.userId === userId && ACTIVE_STATUSES.includes(x.status));
 				return r ? store.toRecord(r) : null;

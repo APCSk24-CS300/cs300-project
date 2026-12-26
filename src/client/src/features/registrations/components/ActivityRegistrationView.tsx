@@ -286,8 +286,12 @@ export function ActivityRegistrationView({
       ) : null}
       {decision.kind === "ineligible" ? (
         <Alert variant="warning" className="mt-5" title={t("ineligible.title")}>
-          {model.eligibilityNotes ?? (model.eligibleFaculties.length > 0 ? t("ineligible.openTo", { faculties: model.eligibleFaculties.join(", ") }) : t("ineligible.requirements"))}
-          {model.eligibleYears.length > 0 ? ` ${t("ineligible.years", { years: model.eligibleYears.join(", ") })}` : ""}
+          {model.termNotInProgram ? t("ineligible.termNotInProgram") : (
+            <>
+              {model.eligibilityNotes ?? (model.eligibleFaculties.length > 0 ? t("ineligible.openTo", { faculties: model.eligibleFaculties.join(", ") }) : t("ineligible.requirements"))}
+              {model.eligibleYears.length > 0 ? ` ${t("ineligible.years", { years: model.eligibleYears.join(", ") })}` : ""}
+            </>
+          )}
         </Alert>
       ) : null}
 
@@ -389,6 +393,7 @@ const EMPTY_MODEL: ActivityDetailPageModel = {
   canFollow: false,
   followLocked: true,
   eligible: null,
+  termNotInProgram: false,
   eligibilityNotes: null,
   eligibleFaculties: [],
   eligibleYears: [],

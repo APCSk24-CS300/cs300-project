@@ -3057,6 +3057,7 @@
       "title": "Bạn không thể đăng ký hoạt động này",
       "openTo": "Hoạt động dành cho: {faculties}.",
       "years": "Khóa: {years}.",
+      "termNotInProgram": "Chương trình đào tạo của bạn không có học kỳ 3 (HK3), nên bạn không thể đăng ký hoặc vào danh sách chờ của hoạt động diễn ra trong học kỳ này.",
       "requirements": "Bạn chưa đáp ứng điều kiện tham gia."
     },
     "outcome": {

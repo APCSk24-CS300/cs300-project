@@ -4175,7 +4175,8 @@
     "liftPause": "Lift pause",
     "switchOff": "Switch off for this user",
     "switchOn": "Switch on for this user",
-    "quotaSaved": "User limits saved"
+    "quotaSaved": "User limits saved",
+    "trendEmptyDays": "Days with no requests are left out of the table."
   },
   "adminAiKnowledge": {
     "filters": "Filter documents",

@@ -4095,7 +4095,8 @@
     "liftPause": "Bỏ tạm dừng",
     "switchOff": "Tắt cho người dùng này",
     "switchOn": "Bật cho người dùng này",
-    "quotaSaved": "Đã lưu giới hạn người dùng"
+    "quotaSaved": "Đã lưu giới hạn người dùng",
+    "trendEmptyDays": "Bảng bỏ qua những ngày không có yêu cầu."
   },
   "adminAiKnowledge": {
     "filters": "Lọc tài liệu",

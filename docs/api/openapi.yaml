@@ -21737,6 +21737,10 @@ components:
         name:
           type: string
           description: 'Resolved for the user locale: vi → en → code.'
+        floor:
+          type: string
+          nullable: true
+          description: Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code.
         type:
           type: string
           enum:
@@ -21785,6 +21789,12 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        floor:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+          description: Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code.
         type:
           type: string
           enum:
@@ -21824,6 +21834,12 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        floor:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+          description: Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code.
         type:
           type: string
           enum:
@@ -22042,6 +22058,10 @@ components:
                     name:
                       type: string
                       description: 'Resolved for the user locale: vi → en → code.'
+                    floor:
+                      type: string
+                      nullable: true
+                      description: Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code.
                     type:
                       type: string
                       enum:

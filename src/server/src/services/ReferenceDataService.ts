@@ -27,6 +27,8 @@ const day: Rule = v => (isDay(v) ? null : 'Use a date YYYY-MM-DD');
 const intRange = (min: number, max: number): Rule => v => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? null : `Use a whole number from ${min} to ${max}`);
 const numRange = (min: number, max: number): Rule => v => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? null : `Use a number from ${min} to ${max}`);
 const list = (item: Rule, max: number): Rule => v => (Array.isArray(v) && v.length <= max && v.every(x => item(x) === null) ? null : `Use a list of at most ${max} valid values`);
+// UI-019: the floor as the administrator writes it ("1", "Trệt", "B1"); trimmed, at most 20 characters.
+const floorText: Rule = v => (typeof v === 'string' && v.trim() === v && v !== '' && v.length <= 20 ? null : 'Use 1 to 20 characters without leading or trailing spaces');
 const https: Rule = v => (typeof v === 'string' && /^https:\/\/\S+$/.test(v) && v.length <= 2000 ? null : 'Use an https:// link');
 
 const NAMES: Spec = { nameVi: { rule: text(200), required: true }, nameEn: { rule: text(200), required: true } };
@@ -50,7 +52,7 @@ const SPECS: Record<SimpleEntity | 'term' | 'mapping', Spec> = {
 	building: { campusId: { rule: id, required: true }, code: { rule: pattern(/^[A-Za-z0-9_-]{1,20}$/, 'Use 1 to 20 letters, digits, _ or -'), required: true },
 		...NAMES, isActive: { rule: bool } },
 	room: { buildingId: { rule: id, required: true }, code: { rule: pattern(/^[A-Za-z0-9._-]{1,20}$/, 'Use 1 to 20 letters, digits, ., _ or -'), required: true },
-		...NAMES, type: { rule: oneOf(['hall', 'classroom', 'lab', 'office', 'outdoor', 'other']), required: true },
+		...NAMES, floor: { rule: floorText, nullable: true }, type: { rule: oneOf(['hall', 'classroom', 'lab', 'office', 'outdoor', 'other']), required: true },
 		capacity: { rule: intRange(1, 100000), nullable: true }, accessible: { rule: bool }, isActive: { rule: bool } },
 	organization: { code: { rule: pattern(/^[A-Z0-9_-]{1,30}$/, 'Use 1 to 30 capital letters, digits, _ or -'), required: true },
 		nameVi: { rule: text(200), required: true }, nameEn: { rule: text(200), nullable: true },
@@ -337,7 +339,7 @@ export class ReferenceDataService {
 			buildings: buildings.filter(b => b.campusId === c.campusId).map(b => ({
 				buildingId: String(b.buildingId), code: String(b.code), ...pick(b),
 				rooms: rooms.filter(r => r.buildingId === b.buildingId).map(r => ({
-					roomId: String(r.roomId), code: String(r.code), ...pick(r), type: r.type as never, capacity: (r.capacity as number | null) ?? null, accessible: Boolean(r.accessible)
+					roomId: String(r.roomId), code: String(r.code), ...pick(r), floor: (r.floor as string | null) ?? null, type: r.type as never, capacity: (r.capacity as number | null) ?? null, accessible: Boolean(r.accessible)
 				}))
 			}))
 		}));

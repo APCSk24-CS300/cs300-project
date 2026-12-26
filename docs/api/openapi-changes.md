@@ -6,6 +6,12 @@
 >
 > The tracked contract is `docs/api/openapi.yaml` (version 1.16.2). Published planned operations require implementation before callers enable them; the three retired participation-review operations remain planned and deprecated.
 
+## Room floor (UI-019)
+
+Status: `accepted`. Additive.
+
+1. `Room`, `RoomInput`, `RoomPatch` and the rooms of `GET /lookups/locations` gain the optional `floor` (string, 1 to 20 characters, no leading or trailing spaces, or `null`). It is stored only when an administrator enters it (migration `057_room_floor`) and is never derived from the room code. The activity room picker groups rooms Building → Floor → Room when it is set, and lists them directly under the building otherwise.
+
 ## 1.16.2 - Knowledge upload errors
 
 1. `POST /admin/ai/knowledge` returns `429 AI_QUOTA_EXCEEDED` with `Retry-After` when the embedding quota is used up (it was `503`). Other embedding failures stay `503 SERVICE_UNAVAILABLE`. When some pieces were saved before the failure, both carry `errors: [{ field: "contentMd", code: "PARTIALLY_INDEXED", message }]`; uploading the same document again embeds only the rest (specs/003 T076).

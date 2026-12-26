@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
 import { categoryTheme } from '../config/categoryTheme';
 import { deriveActivityStatus, placesLeft } from '../lib/card-model';
+import { useCategoryLabel } from '../lib/category-label';
 import { ActivityCover } from './ActivityCover';
 import { ActivityCta } from './ActivityCta';
 import { CapacityMeter } from './CapacityMeter';
@@ -14,6 +15,7 @@ import { StatusPill } from './StatusPill';
 export function ActivityCard(props: CardProps) {
 	const { model, now, href } = props;
 	const t = useTranslations('discovery.card');
+	const categoryLabel = useCategoryLabel();
 	const dates = useDateParts();
 	const status = deriveActivityStatus(model, now);
 	return (
@@ -34,7 +36,7 @@ export function ActivityCard(props: CardProps) {
 			</ActivityCover>
 			<div className="flex flex-1 flex-col gap-2.5 px-4.5 py-4">
 				<div className="flex flex-wrap items-center gap-2">
-					<span className={cn('text-[0.6875rem] font-bold tracking-wider uppercase', categoryTheme(model.category).ink)}>{model.category || t('otherCategory')}</span>
+					<span className={cn('text-[0.6875rem] font-bold tracking-wider uppercase', categoryTheme(model.category).ink)}>{model.category ? categoryLabel(model.category) : t('otherCategory')}</span>
 					{model.hasMandatorySessions ? <span className="inline-flex min-h-5 items-center rounded-pill border border-danger/30 bg-danger-surface px-2 text-[0.6875rem] font-bold text-danger">{t('required')}</span> : null}
 				</div>
 				<TitleLink model={model} href={href} className="text-lg" />

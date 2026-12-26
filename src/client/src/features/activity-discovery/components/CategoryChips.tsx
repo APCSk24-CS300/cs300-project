@@ -1,10 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
 import { CheckIcon } from '@/components/icons/NavIcons';
 import { cn } from '@/libs/cn';
 import { categoryTheme } from '../config/categoryTheme';
+import { useCategoryLabel } from '../lib/category-label';
 import { toggleCategory } from '../lib/filters';
 
 /** How many chips the desktop row shows before "More" (about two lines); every category is also in the Filters panel. */
@@ -29,18 +29,15 @@ export function CategoryChips({
 	onMore: () => void;
 }) {
 	const t = useTranslations('discovery.card');
-	const labelId = useId();
+	const categoryLabel = useCategoryLabel();
 	if (categories.length === 0) return null;
 	let shown = phone ? categories : categories.slice(0, VISIBLE_CATEGORIES);
 	// The selected category always stays visible.
 	if (value && !shown.includes(value)) shown = [...shown.slice(0, VISIBLE_CATEGORIES - 1), value];
 	const hidden = categories.length - shown.length;
 	return (
-		<div className="flex min-w-0 items-start gap-3">
-			<span id={labelId} className="shrink-0 pt-3 text-xs font-bold tracking-wider text-text-muted uppercase sm:pt-2">
-				{t('categoryLabel')}
-			</span>
-			<div role="group" aria-labelledby={labelId} className={cn('flex min-w-0 gap-2', phone ? 'overflow-x-auto pb-1 [scrollbar-width:none]' : 'flex-wrap')}>
+		<div className="min-w-0 border-t border-divider pt-3">
+			<div role="group" aria-label={t('categoryLabel')} className={cn('flex min-w-0 gap-2', phone ? 'overflow-x-auto pb-1 [scrollbar-width:none]' : 'flex-wrap')}>
 				{shown.map((category) => {
 					const theme = categoryTheme(category);
 					const selected = value === category;
@@ -56,7 +53,7 @@ export function CategoryChips({
 							)}
 						>
 							{selected ? <CheckIcon className="size-3.5 shrink-0" /> : <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full', theme.dot)} />}
-							{category}
+							{categoryLabel(category)}
 						</button>
 					);
 				})}

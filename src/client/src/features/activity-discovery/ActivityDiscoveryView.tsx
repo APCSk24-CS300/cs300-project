@@ -32,6 +32,7 @@ import { ScopeTabs,scopeTabId } from './components/ScopeTabs';
 import { FeaturedActivityCard } from './components/FeaturedActivityCard';
 import type { CardProps } from './components/parts';
 import { compareActivities,isPast,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
+import { useCategoryLabel } from './lib/category-label';
 import { categoriesOf,hasActiveFilters,hasValue,matchesView,scopeCounts,scopesFor,type Scope } from './lib/filters';
 import type { DiscoveryFilters,DiscoverySummary } from './types';
 const format=(value:string|null,locale:Locale)=>value ? new Intl.DateTimeFormat(INTL_TAG[locale],{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)) : msg("discovery.toBeAnnounced");
@@ -67,6 +68,7 @@ function CheckboxFilterGroup({label,options,selected,onToggle,emptyText,error}:{
 }
 export function ActivityDiscoveryView(){
  const t=useTranslations('discovery');
+ const categoryLabel=useCategoryLabel();
  const locale=useLocale();
  const tm=useMessage();
  const {user}=useAuth(); const isStudent=user?.role==='student'; const root=isStudent?'/student/activities':'/manager/activity-discovery';
@@ -164,7 +166,7 @@ export function ActivityDiscoveryView(){
  {terms.length>0&&<FormField label={t('termFilter')} hideRequirementBadge error={fieldErrors.termId}><Select value={draft.termId??''} onChange={e=>change('termId',e.target.value)} placeholder={t('allTerms')} options={terms} /></FormField>}
  <CheckboxFilterGroup label={t('topic')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} selected={draft.topic??[]} onToggle={value=>toggle('topic',value)} />
  <CheckboxFilterGroup label={t('criterion')} options={criteria} selected={draft.scoreCriterionId??[]} onToggle={value=>toggle('scoreCriterionId',value)} emptyText={t('allCriteria')} error={fieldErrors.scoreCriterionId} />
- {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:value}))} /></FormField>}
+ {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:categoryLabel(value)}))} /></FormField>}
  <CheckboxFilterGroup label={t('registrationStatus')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} selected={draft.registrationStatus??[]} onToggle={value=>toggle('registrationStatus',value)} />
  </div>;
  return <div className="space-y-5">
@@ -186,6 +188,6 @@ export function ActivityDiscoveryView(){
  {status==='ready'&&rest.length>0&&<ul aria-label={t('activities')} data-view={wide?view:'compact'} className={wide&&view==='grid'?`stagger ${GRID}`:"stagger flex flex-col gap-4"}>{rest.map(model=><li key={model.id} className="min-w-0">{!wide?<ActivityRow variant="compact" {...cardProps(model)} />:view==='list'?<ActivityRow variant="list" {...cardProps(model)} />:<ActivityCard {...cardProps(model)} />}</li>)}</ul>}
  {status==='ready'&&hasMore&&<div className="flex justify-center"><Button variant="activity" onClick={()=>void loadMore()} isLoading={loadingMore} disabled={loadingMore}>{t('loadMore')}</Button></div>}
  </div>
- <ConfirmDialog open={pending!==null} title={pending?.item.registrationState==='full'?t('joinQuestion'):t('confirmTitle')} confirmLabel={pending?.item.registrationState==='full'?t('join'):t('register')} confirmDisabled={Boolean(pending?.detail.hasSelectableSessions&&sessionIds.length===0)} cancelLabel={t('keep')} confirmVariant="activity" cancelVariant="activity" onConfirm={()=>void register()} onCancel={()=>setPending(null)}><div className="space-y-3"><p>{pending?.item.title}</p>{pending?.detail.hasSelectableSessions&&<fieldset className="space-y-2"><legend className="font-semibold">{t('chooseSessions')}</legend>{pending.detail.sessions.map(session=><label key={session.id} className="flex gap-2 text-sm"><input type="checkbox" checked={sessionIds.includes(session.id)} disabled={session.isFull} onChange={()=>setSessionIds(current=>current.includes(session.id)?current.filter(id=>id!==session.id):[...current,session.id])} />{tm(format(session.startsAt.toISOString(),locale))} · {session.location}</label>)}</fieldset>}</div></ConfirmDialog>
+ <ConfirmDialog open={pending!==null} title={pending?.item.registrationState==='full'?t('joinQuestion'):t('confirmTitle')} confirmLabel={pending?.item.registrationState==='full'?t('join'):t('register')} confirmDisabled={Boolean(pending?.detail.hasSelectableSessions&&sessionIds.length===0)} cancelLabel={t('keep')} confirmVariant="primary" cancelVariant="outline" onConfirm={()=>void register()} onCancel={()=>setPending(null)}><div className="space-y-3"><p className="font-medium text-text">{pending?.item.title}</p>{pending?.detail.hasSelectableSessions&&<fieldset className="space-y-2"><legend className="font-semibold text-heading">{t('chooseSessions')}</legend>{pending.detail.sessions.map(session=><label key={session.id} className="flex gap-2 text-sm text-text"><input type="checkbox" checked={sessionIds.includes(session.id)} disabled={session.isFull} onChange={()=>setSessionIds(current=>current.includes(session.id)?current.filter(id=>id!==session.id):[...current,session.id])} />{tm(format(session.startsAt.toISOString(),locale))} · {session.location}</label>)}</fieldset>}</div></ConfirmDialog>
  </div>;
 }

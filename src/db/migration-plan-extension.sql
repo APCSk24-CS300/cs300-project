@@ -1006,5 +1006,32 @@ BEGIN
  END IF;
 END $student_semester_references_receipt$;
 
+DO $official_guard$
+BEGIN
+ IF NOT EXISTS (SELECT FROM release_ledger WHERE name='058_official_base_lineage') OR
+    EXISTS (SELECT FROM unnest(ARRAY[
+      'public.check_declarative_native_award()'::regprocedure,
+      'public.check_declarative_request_effect()'::regprocedure,
+      'public.p1_assert_legacy_score_mutable(bigint)'::regprocedure
+    ]) guard WHERE strpos(pg_get_functiondef(guard),'officialBase')=0) THEN
+   RAISE EXCEPTION 'Official Base guards are incomplete';
+ END IF;
+END $official_guard$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v29',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v28' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $official_base_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v28'
+  WHERE current_plan.version='d3.2-v29' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Official Base lineage release receipt is missing or incompatible';
+ END IF;
+END $official_base_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v28';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v29';

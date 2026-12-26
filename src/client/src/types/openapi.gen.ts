@@ -7222,6 +7222,8 @@ export interface components {
             hasProposal: boolean;
             canConfirm: boolean;
             ruleBoundScoring?: boolean;
+            /** @description Eligible official participation is the bound internal Base authority. */
+            officialBaseConfirmation?: boolean;
             /**
              * @description Approved historical activity scoring mode, when resolved.
              * @enum {string}

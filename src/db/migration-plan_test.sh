@@ -97,6 +97,7 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v26' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v27' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v28' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v29' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
@@ -104,7 +105,7 @@ assert_extensions() {
       '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory',
       '047_trusted_training_policy_publication','048_rule_bound_training_evidence','049_f7_declarative_scoring_effects',
       '050_c4_request_scoring_effects','052_training_score_lifecycle','053_complete_training_score_lifecycle',
-      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references')) = 20"
+      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references','058_official_base_lineage')) = 21"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
     # D3.2-v15: admin reference data (specs/020-admin-reference-data).
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',

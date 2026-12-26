@@ -18789,6 +18789,7 @@ components:
         hasProposal: { type: boolean }
         canConfirm: { type: boolean }
         ruleBoundScoring: { type: boolean }
+        officialBaseConfirmation: { type: boolean, description: Eligible official participation is the bound internal Base authority. }
         scoringMode:
           type: string
           enum: [ required_numeric_base, participation_only, outcome_deferred ]

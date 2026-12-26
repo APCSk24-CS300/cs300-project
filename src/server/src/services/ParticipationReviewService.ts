@@ -1,3 +1,4 @@
+import { usesOfficialBase } from './OfficialBase.ts';
 import type { Pool, PoolClient } from 'pg';
 import { paged, type PageParams } from '../helper/adminResponses.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
@@ -79,7 +80,9 @@ export class ParticipationReviewService {
 				: { items: [], participantCount: null, addedCount: null, removedCount: null, unchangedCount: null };
 			return { revision, data: { activity, hasProposal: evaluation.hasProposal, canConfirm: Boolean(plan && !blockers.length), blockers,
 				...(policy && policy.mode !== 'legacy_numeric' && { scoringMode:policy.binding.mode }),
-				...(policy?.mode === 'declarative_activity' && { ruleBoundScoring:true }),
+				...(policy?.mode === 'declarative_activity' && { ruleBoundScoring:true,
+					...(policy.legacy && policy.binding.baseRuleKey && usesOfficialBase(policy.bound.compiled.interpretation) &&
+						{ officialBaseConfirmation:true }) }),
 				...counts, ...paged(items.slice((page - 1) * limit, page * limit).map(item => {
 					const score = scoring?.decisions.find(row => row.studentId === item.student.studentNumber);
 					return score ? { ...item,score:{ state:score.state,points:score.points,reason:score.reason } } : item;

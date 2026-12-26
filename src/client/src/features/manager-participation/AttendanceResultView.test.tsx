@@ -476,3 +476,17 @@ it("uses the supplied interface locale rather than the URL language", () => {
   expect(attendanceHref(navigation)).toBe("/manager/attendance-result?q=Lab&view=list");
   expect(attendanceHref(readAttendanceQuery({}, "en"))).toBe("/manager/attendance-result");
 });
+
+it.each([true,false])("uses the explicit official Base capability (%s)", async officialBaseConfirmation => {
+  const scoringMode = "required_numeric_base";
+  const activity = (await attendanceApi.activity(activityId)).activity;
+  server.use(http.get(api + `/activities/${activityId}/proposal`, () => Response.json({ success: true, data: {
+    activity, hasProposal: true, canConfirm: true, ruleBoundScoring: true, officialBaseConfirmation, scoringMode, blockers: [], participantCount: 0,
+    addedCount: 0, removedCount: 0, unchangedCount: 0, items: [],
+    pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 },
+  } }, { headers: { ETag: '"approved"' } })));
+
+  render(<AttendanceActivityView activityId={activityId} navigation={readAttendanceQuery({}, "en")} />);
+  expect(await screen.findByRole("button",{ name:"Confirm participation" })).toBeVisible();
+  expect(Boolean(screen.queryByRole("button",{ name:"Verify participation score conditions" }))).toBe(!officialBaseConfirmation);
+});

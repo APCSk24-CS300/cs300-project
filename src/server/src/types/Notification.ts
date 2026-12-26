@@ -8,7 +8,7 @@ export type NotificationTargetType =
 	| 'announcement';
 
 export type NotificationDeliveryStatus = 'pending' | 'retrying' | 'sent' | 'exhausted';
-export type EmailDeliveryScope = 'all' | 'registered-reminders' | 'other';
+export type EmailDeliveryScope = 'all' | 'registered-activities' | 'other';
 
 export interface EmailDeliveryResult {
 	sent: boolean;
@@ -16,11 +16,14 @@ export interface EmailDeliveryResult {
 	retryable?: boolean;
 }
 
-export interface RegisteredReminderRecipient {
+export interface RegistrationConfirmationRecipient {
 	email: string;
 	title: string;
-	startsAt: Date;
 	queuedAt: Date;
+}
+
+export interface RegisteredReminderRecipient extends RegistrationConfirmationRecipient {
+	startsAt: Date;
 }
 
 export interface NotificationDeliveryView {
@@ -98,6 +101,7 @@ export interface NotificationStore {
 	claimPendingEmailDeliveries(limit: number, includeManagedRequests?: boolean, scope?: EmailDeliveryScope, testRecipient?: string): Promise<ClaimedNotificationDelivery[]>;
 	deferRequestEmailAttempt?(notificationId: string, claimToken: string): Promise<void>;
 	finishEmailAttempt(notificationId: string, claimToken: string, result: EmailDeliveryResult): Promise<NotificationDeliveryView | null>;
+	getRegistrationConfirmationRecipient?(notificationId: string, recipientUserId: string): Promise<RegistrationConfirmationRecipient | null>;
 	getRegisteredReminderRecipient?(notificationId: string, recipientUserId: string): Promise<RegisteredReminderRecipient | null>;
 	listDueActivityReminders(now: Date, windowEnd: Date): Promise<QueueNotificationInput[]>;
 	queue(input: QueueNotificationInput): Promise<boolean>;

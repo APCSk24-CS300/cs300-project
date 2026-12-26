@@ -45,14 +45,12 @@ export function NotificationPanel() {
 	const [more, setMore] = useState<{ unreadOnly: boolean; items: NotificationItem[]; page: number } | null>(null);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [moreFailed, setMoreFailed] = useState(false);
-	// Items changed in place (email delivery retried), shown instead of the loaded copy.
-	const [patched, setPatched] = useState<Record<string, NotificationItem>>({});
 	const extra = more && more.unreadOnly === unreadOnly ? more : null;
 	const loadedPage = extra?.page ?? 1;
 	const totalPages = first.data?.pagination.totalPages ?? 1;
 
 	const overlay = store?.readOverlay ?? {};
-	const all: NotificationItem[] = [...(first.data?.items ?? []), ...(extra?.items ?? [])].map(loaded => patched[loaded.notificationId] ?? loaded).map(item =>
+	const all: NotificationItem[] = [...(first.data?.items ?? []), ...(extra?.items ?? [])].map(item =>
 		item.readAt === null && overlay[item.notificationId] ? { ...item, readAt: overlay[item.notificationId]! } : item
 	);
 	const shown = all.filter(item => category === 'all' || categoryOf(item) === category);
@@ -177,7 +175,6 @@ export function NotificationPanel() {
 							{selected ? (
 								<NotificationDetail
 									item={selected}
-									onChanged={updated => setPatched(current => ({ ...current, [updated.notificationId]: updated }))}
 									registrationsHref={role === 'student' ? '/student/registrations' : undefined}
 									onMarkRead={store && !store.markReadOnOpen ? () => void store.markRead(selected) : undefined}
 								/>

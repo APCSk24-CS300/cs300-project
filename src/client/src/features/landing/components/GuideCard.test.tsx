@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { GuideCard } from "@/features/landing/components/GuideCard";
 import type { GuideEntry } from "@/features/landing/config/guides";
-import { renderWithProviders } from "../../../../tests/test-utils";
 
 const availableGuide: GuideEntry = {
   id: "getting-started",
@@ -22,7 +21,7 @@ const unavailableGuide: GuideEntry = {
 
 describe("GuideCard", () => {
   it("renders an available guide as one whole-card link", () => {
-    const { container } = renderWithProviders(
+    const { container } = render(
       <GuideCard guide={availableGuide} />,
     );
 
@@ -38,7 +37,7 @@ describe("GuideCard", () => {
   });
 
   it("renders an unavailable guide without a dead link", () => {
-    const { container } = renderWithProviders(
+    const { container } = render(
       <GuideCard guide={unavailableGuide} />,
     );
 

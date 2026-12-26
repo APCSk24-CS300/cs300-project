@@ -10,7 +10,7 @@ import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
 import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
 import { isActivityBaseReplacement, policyOccurrenceEntitlementRef, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
-import { readCurrentSemester } from '../repositories/SemesterRepository.ts';
+import { currentStudentSemester } from './StudentScoreSemesterService.ts';
 import { readBoundDeclarativeTrainingPolicy, readDeclarativeWorkflowPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { schoolWidePopulation } from './TrainingPolicyDeclarativeModel.ts';
 import { hasCertifiedSchoolMembership, presentDeclarativeTrainingScore, readDeclarativeScoreAssessment,
@@ -467,14 +467,13 @@ export class OwnedTrainingPolicyScoreService {
 	}
 
 	async current(actor: string) {
-		return this.withOwnedSnapshot(actor,async (db,studentId)=>{
-			const term = await readCurrentSemester(db);
-			return term.kind === 'resolved'
-				? (await this.readStage(db,studentId,term.semester.id)).summary : null;
+		return this.withOwnedSnapshot(actor,async (db,studentId,runtime)=>{
+			const semester = await currentStudentSemester(runtime,studentId);
+			return semester ? (await this.readStage(db,studentId,semester)).summary : null;
 		});
 	}
 
-	private withOwnedSnapshot<T>(actor: string, read: (db: PoolClient, studentId: string) => Promise<T>) {
+	private withOwnedSnapshot<T>(actor: string, read: (db: PoolClient, studentId: string, runtime: PoolClient) => Promise<T>) {
 		return withTransaction(this.pool,async db=>{
 			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
 			if (this.scopedPool && this.scopedPool !== this.pool && await privateScoringScopeRequired(db)) {
@@ -484,7 +483,7 @@ export class OwnedTrainingPolicyScoreService {
 					if (!await bindPrivateScoringScope(scoped,{ operation:'owned_score',actor,student:studentId,semester:null })) {
 						throw new Function7Error(503,'SCORE_UNAVAILABLE','The authorized score source is unavailable');
 					}
-					return read(scoped,studentId);
+					return read(scoped,studentId,db);
 				});
 			}
 			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
@@ -492,7 +491,7 @@ export class OwnedTrainingPolicyScoreService {
        !await bindPrivateScoringScope(db,{operation:'owned_score',actor,student:studentId,semester:null})) {
     throw new Function7Error(503,'SCORE_UNAVAILABLE','The authorized score source is unavailable');
    }
-   return read(db,studentId);
+   return read(db,studentId,db);
 		});
 	}
 

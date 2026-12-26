@@ -1,5 +1,5 @@
-import type { EmailDeliveryResult, RegisteredReminderRecipient } from '../types/Notification.ts';
-import { registeredReminderEmailContent } from './registeredReminderEmailContent.ts';
+import type { EmailDeliveryResult, RegisteredReminderRecipient, RegistrationConfirmationRecipient } from '../types/Notification.ts';
+import { registeredReminderEmailContent, registrationConfirmationEmailContent } from './registeredReminderEmailContent.ts';
 
 const NO_REPLY_SENDER_NAME = 'Do not reply to this email';
 
@@ -18,7 +18,22 @@ export class RegisteredReminderEmailClient {
 		return !!(process.env.RESEND_API_KEY?.trim() && process.env.ACTIVITY_REMINDER_EMAIL_FROM?.trim());
 	}
 
-	async send(notificationId: string, recipient: RegisteredReminderRecipient): Promise<EmailDeliveryResult> {
+	send(notificationId: string, recipient: RegisteredReminderRecipient): Promise<EmailDeliveryResult> {
+		return this.deliver(notificationId, recipient, 'registered-reminder',
+			registeredReminderEmailContent(recipient.title, recipient.startsAt, process.env.ACTIVITY_REMINDER_APP_URL));
+	}
+
+	sendConfirmation(notificationId: string, recipient: RegistrationConfirmationRecipient): Promise<EmailDeliveryResult> {
+		return this.deliver(notificationId, recipient, 'registration-confirmation',
+			registrationConfirmationEmailContent(recipient.title, process.env.ACTIVITY_REMINDER_APP_URL));
+	}
+
+	private async deliver(
+		notificationId: string,
+		recipient: RegistrationConfirmationRecipient,
+		kind: 'registered-reminder' | 'registration-confirmation',
+		content: { subject: string; text: string; html?: string }
+	): Promise<EmailDeliveryResult> {
 		const apiKey = process.env.RESEND_API_KEY?.trim();
 		const from = process.env.ACTIVITY_REMINDER_EMAIL_FROM?.trim();
 		if (!apiKey || !from) return { sent: false, error: 'Registered activity email is not configured' };
@@ -26,29 +41,27 @@ export class RegisteredReminderEmailClient {
 			return { sent: false, error: 'Recipient outside the reminder email test scope', retryable: false };
 		}
 
-		const content = registeredReminderEmailContent(recipient.title, recipient.startsAt, process.env.ACTIVITY_REMINDER_APP_URL);
-
 		try {
 			const response = await this.sendRequest('https://api.resend.com/emails', {
 				method: 'POST',
 				headers: {
 					authorization: `Bearer ${apiKey}`,
 					'content-type': 'application/json',
-					'idempotency-key': `registered-reminder/${recipient.queuedAt.toISOString()}/${notificationId}`
+					'idempotency-key': `${kind}/${recipient.queuedAt.toISOString()}/${notificationId}`
 				},
 				body: JSON.stringify({ from: formatNoReplySender(from), to: [recipient.email], ...content }),
 				redirect: 'error',
 				signal: AbortSignal.timeout(15_000)
 			});
-			if (!response.ok) return { sent: false, error: `Reminder email provider returned HTTP ${response.status}` };
+			if (!response.ok) return { sent: false, error: `Activity email provider returned HTTP ${response.status}` };
 			const receipt = await response.json() as { id?: unknown } | null;
 			if (typeof receipt?.id !== 'string' || !receipt.id) {
-				return { sent: false, error: 'Reminder email provider returned no message ID' };
+				return { sent: false, error: 'Activity email provider returned no message ID' };
 			}
-			console.info('[NOTIFICATION] Registered reminder accepted', { notificationId, providerMessageId: receipt.id });
+			console.info('[NOTIFICATION] Activity email accepted', { kind, notificationId, providerMessageId: receipt.id });
 			return { sent: true };
 		} catch {
-			return { sent: false, error: 'Reminder email provider request failed' };
+			return { sent: false, error: 'Activity email provider request failed' };
 		}
 	}
 }

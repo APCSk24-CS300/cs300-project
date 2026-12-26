@@ -50,7 +50,8 @@ export class ActivityDiscoveryController {
 			const { page, limit } = parsed.paging;
 			// One extra row tells whether another page exists without a second COUNT query.
 			const rows = await this.store.list(userId(res), parsed.value, undefined, { offset: (page - 1) * limit, limit: limit + 1 });
-			send(res, generate200Response({items:rows.slice(0, limit),filters:parsed.value,pagination:{page,limit,hasMore:rows.length > limit}}));
+			const scoreCriteria=page===1?await this.store.publishedScoreCriteria?.():undefined;
+			send(res, generate200Response({items:rows.slice(0, limit),filters:parsed.value,pagination:{page,limit,hasMore:rows.length > limit},...(scoreCriteria!==undefined?{scoreCriteria}:{})}));
 		} catch (error) { if (error instanceof InvalidDiscoveryFilter) return send(res,generate400Response('Invalid activity search',[{field:error.field,code:'UNKNOWN_FILTER_VALUE',message:error.message}])); failed(res, 'list', error); }
 	};
 

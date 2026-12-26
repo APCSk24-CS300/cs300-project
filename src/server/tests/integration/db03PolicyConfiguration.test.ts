@@ -1,3 +1,4 @@
+import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -935,12 +936,27 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 					}),/Synthetic transition failure/);
 					assert.equal((await db.query('SELECT status FROM "Activity" WHERE activity_id=$1',[activityId])).rows[0].status,'draft');
 					assert.equal((await db.query('SELECT FROM "ActivityTrainingPolicy" WHERE activity_id=$1',[activityId])).rowCount,0);
+					// The historical fixture has closed registration. The HTTP suite covers draft readiness.
+					const owner = new ManagerActivityRepository(runtimePool as unknown as Pool);
 					await db.query('SAVEPOINT p2_owner_rollback');
-					await publishActivityWithScoring(db,input,publishTransition);
+					assert.equal((await owner.publish(input, () => [])).kind, 'ok');
 					await db.query('ROLLBACK TO SAVEPOINT p2_owner_rollback; RELEASE SAVEPOINT p2_owner_rollback');
 					assert.equal((await db.query('SELECT status FROM "Activity" WHERE activity_id=$1',[activityId])).rows[0].status,'draft');
 					assert.equal((await db.query('SELECT FROM "ActivityScore" WHERE activity_id=$1',[activityId])).rowCount,0);
-					const published = await publishActivityWithScoring(db,input,publishTransition);
+					assert.equal((await db.query('SELECT FROM "ActivityTrainingPolicy" WHERE activity_id=$1',[activityId])).rowCount,0);
+					assert.equal((await db.query(`SELECT FROM "AuditLog" WHERE entity_id=$1
+						AND action IN ('activity.publish','training.activity.publish')`,[activityId])).rowCount,0);
+					const first = await owner.publish(input, () => []);
+					assert.equal(first.kind, 'ok');
+					if (first.kind !== 'ok') assert.fail('UC18 publication failed');
+					assert.equal(first.activity.version, input.expectedActivityVersion + 1);
+					const retry = await owner.publish(input, () => assert.fail('Retry checked draft readiness'));
+					assert.equal(retry.kind, 'ok');
+					if (retry.kind === 'ok') assert.equal(retry.activity.version, first.activity.version);
+					const audits = await db.query(`SELECT action FROM "AuditLog" WHERE entity_id=$1
+						AND action IN ('activity.publish','training.activity.publish') ORDER BY action`,[activityId]);
+					assert.deepEqual(audits.rows.map(row => row.action), ['activity.publish','training.activity.publish']);
+					const published = await publishActivityWithScoring(db,input,async () => assert.fail('Retry wrote Activity'));
 					await db.query('SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED');
 					assert.deepEqual(await publishActivityWithScoring(db,input,async () => assert.fail('Replay transitioned the Activity')),published);
 					await assert.rejects(publishActivityWithScoring(db,{ ...input,publicationRef:'different-reference' },publishTransition),

@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { render, fireEvent, screen, within } from "@testing-library/react";
 import { ActivityCard } from "@/features/activities/components/ActivityCard";
 import { createActivity } from "../../../../tests/fixtures";
-import { renderWithProviders } from "../../../../tests/test-utils";
 
 const placeholder = "/images/landing/activity-placeholder.png";
 
 describe("ActivityCard", () => {
   it("uses one whole-card link with no nested link", () => {
-    renderWithProviders(
+    render(
       <ActivityCard activity={createActivity()} variant="featured" />,
     );
 
@@ -23,7 +22,7 @@ describe("ActivityCard", () => {
   it("clamps featured titles to four lines and compact titles to three", () => {
     const activity = createActivity();
 
-    const { rerender } = renderWithProviders(
+    const { rerender } = render(
       <ActivityCard activity={activity} variant="featured" />,
     );
 
@@ -41,7 +40,7 @@ describe("ActivityCard", () => {
   it("omits unavailable categories and location", () => {
     const activity = createActivity({ categories: [], location: null });
 
-    renderWithProviders(
+    render(
       <ActivityCard activity={activity} variant="featured" />,
     );
 
@@ -51,7 +50,7 @@ describe("ActivityCard", () => {
   });
 
   it("renders only the first compact category", () => {
-    renderWithProviders(
+    render(
       <ActivityCard
         activity={createActivity({ categories: ["Academic", "Science"] })}
         variant="compact"
@@ -63,7 +62,7 @@ describe("ActivityCard", () => {
   });
 
   it("falls back to the local placeholder when no image exists", () => {
-    renderWithProviders(
+    render(
       <ActivityCard
         activity={createActivity({ imageUrl: null })}
         variant="featured"
@@ -76,7 +75,7 @@ describe("ActivityCard", () => {
   });
 
   it("falls back after an image load error", () => {
-    renderWithProviders(
+    render(
       <ActivityCard
         activity={createActivity({ imageUrl: "/broken-image.png" })}
         variant="featured"
@@ -95,7 +94,7 @@ describe("ActivityCard", () => {
 
   it("shows status text with a non-color cue only on featured cards", () => {
     const activity = createActivity({ registrationStatus: "upcoming" });
-    const { rerender } = renderWithProviders(
+    const { rerender } = render(
       <ActivityCard activity={activity} variant="featured" />,
     );
 
@@ -110,7 +109,7 @@ describe("ActivityCard", () => {
   });
 
   it("renders multi-day dates with both dates", () => {
-    renderWithProviders(
+    render(
       <ActivityCard
         activity={createActivity({
           startTime: new Date("2026-10-17T08:00:00+07:00"),

@@ -4,8 +4,8 @@
 **Reviewer(s):**  
 **Editor(s):** Phan Minh Khôi
 
-**Version:** 0.4.0  
-**Amendment:** 26/11/2026
+**Version:** 0.5.0  
+**Amendment:** 26/12/2026
 
 ---
 This document describes how the AI Student Assistant (UC-06 "Chat with AI Student Assistant") is built into myHCMUS so that it stays on topic, cannot be turned against the system, and can be monitored and controlled by administrators. It extends phase 1 (`specs/002-ai-prompt-endpoint`). The implementation plan, tasks and API contracts are in `src/specs/003-ai-assistant-safety`; the schema is `src/db/ai_schema.sql`.
@@ -309,10 +309,11 @@ All endpoints use `ServiceResponse`. Request and response details are in `contra
 | 1 | Store flagged prompts? | Yes, redacted, 30 days, with a notice that ordinary chats are not stored. | 7.1 |
 | 2 | Module or container first? | Module with a strict boundary. | 3.1 |
 | 3 | Two separate login tokens? | One issuer, below. | 12.1 |
-| 4 | Assistant for managers? | Yes: hosting rules, venues, points sections. | 6.2 |
+| 4 | Assistant for managers? | ~~Yes: hosting rules, venues, points sections.~~ Withdrawn, see #9. | 6.2 |
 | 5 | Gemini tier? | Free tier, with data minimization and hard limits. | 7.6 |
 | 6 | Spam and DDoS? | Three layers, with a 5-hour and a weekly bar. | 7.5 |
-| 7 | UC-06 lists only students (26/11/2026) | Keep the manager tools; UC-06 to add Activity Manager as an actor. | 6.2 |
+| 7 | UC-06 lists only students (26/11/2026) | ~~Keep the manager tools; UC-06 to add Activity Manager as an actor.~~ Withdrawn, see #9. | 6.2 |
+| 9 | Managers in the chat? (26/12/2026) | No. The assistant is for students only, because myHCMUS is student-oriented. This replaces #4 and #7: managers have no chat assistant, UC-06 keeps Student as its only actor, and the manager's only AI feature is the training-section suggestion in the activity form (`src/specs/019-rag-section-suggestions`). | 6.2 |
 | 8 | Recommendations in UC-06 (26/11/2026) | Add `recommend_activities`, ranked in code. | 6.2 |
 
 ### 12.1 Login token design

@@ -20,4 +20,5 @@ export interface DashboardUser {
   role: RoleCode;
   studentNumber: string | null;
   faculty: { name: string } | null;
+  permissions?: string[];
 }

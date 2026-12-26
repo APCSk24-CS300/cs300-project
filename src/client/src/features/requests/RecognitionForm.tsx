@@ -1,6 +1,6 @@
 "use client";
 
-import { policyDisplay, type PolicyDisplayText } from "@/features/participation-shared/policy-display";
+import { type PolicyDisplayText } from "@/features/participation-shared/policy-display";
 import { msg } from "@/i18n/message";
 import { useLocale } from "next-intl";
 import { parseLocale } from "@/i18n/config";
@@ -16,6 +16,10 @@ import { TextInput } from "@/components/ui/TextInput";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice, requestsHref } from "./RequestLayout";
+import { CriterionSelect } from "./CriterionSelect";
+import { criterionOption, criterionText } from "../participation-shared/criterion-options";
+import { EvidenceFileInput } from "./EvidenceFileInput";
+import { semesterLabel } from "../participation-shared/semester-label";
 import { requestsApi, type FilingDraft, type RequestReceipt, type RequestSchemas } from "./requests-api";
 import { requestMessages, requestStatus } from "./messages";
 import { appealSubjectLabel, workflowCopy } from "./workflow-copy";
@@ -128,8 +132,8 @@ export function RecognitionForm({ kind = "external_recognition", initialSemester
         categoryCode:fields.categoryCode,...(rule ? {proposedRule:rule.rule} : {}) } : kind === "activity_score_appeal" ?
         { ...base,type:kind,activityId:selected } : { ...base,type:kind,semesterId,policySubjectRef:selected,claim,
           ...(claim !== "missing" && record?.state === "recorded" ? { disputedResultRef:record.ref } : {}) };
-      setConfirmation({ input, key:crypto.randomUUID(), semester:options.semesters?.find(item => !semesterId || item.id === semesterId)?.label ??
-        activity?.semesterId ?? m.unavailable, subject:isRecognition ? fields.subject.trim() : activity?.activity.label ?? selectedSubject?.label ?? selected,
+      setConfirmation({ input, key:crypto.randomUUID(), semester:options.semesters?.find(item => item.id === (activity?.semesterId ?? semesterId))?.label ??
+        (activity?.semesterId || semesterId || (options.semesters?.length === 1 ? options.semesters[0].label : m.unavailable)), subject:isRecognition ? fields.subject.trim() : activity?.activity.label ?? selectedSubject?.label ?? selected,
         category:categories.find(category => category.id === fields.categoryCode)?.label ?? fields.categoryCode,
         ruleLabel:rule?.label, ruleDisplay:rule?.display, appealSubject:isRecognition ? undefined : selectedSubject });
     } finally {
@@ -180,9 +184,9 @@ export function RecognitionForm({ kind = "external_recognition", initialSemester
   }
 
   return <RequestLayout title={isRecognition ? m.title : isActivity ? d.activity : d.nonActivity} locale={locale} back>
-    {!saved && !confirmation && !busy && <nav aria-label={d.type} className="flex flex-wrap gap-3">
+    {!saved && !confirmation && !busy && <nav aria-label={d.type} className="flex flex-wrap items-end gap-1 border-b border-divider">
       {([["external_recognition",d.recognition],["activity_score_appeal",d.activity],["non_activity_score_appeal",d.nonActivity]] as const)
-        .map(([type,label]) => <Link key={type} aria-current={type === kind ? "page" : undefined} className="text-sm text-primary underline"
+        .map(([type,label]) => <Link key={type} aria-current={type === kind ? "page" : undefined} className={`-mb-px rounded-t-md border px-3 py-2 text-sm ${type === kind ? "border-divider border-b-surface bg-surface font-semibold text-primary" : "border-transparent text-text-muted hover:text-primary"}`}
           href={`${requestsHref("/new")}?${new URLSearchParams({type,...(initialSemesterId ? {semesterId:initialSemesterId} : {})})}`}>{label}</Link>)}
     </nav>}
     {saved ? <div className="space-y-4">
@@ -208,12 +212,12 @@ export function RecognitionForm({ kind = "external_recognition", initialSemester
           {!isRecognition && !isActivity && <>
             <FormField label={d.chooseTerm} required hideRequirementBadge>
               <Select value={semesterId} onChange={event => {setSemesterId(event.target.value);setSelected("");setClaim("missing");}}
-                options={[{value:"",label:d.select},...(catalogue.data?.semesters ?? []).map(item => ({value:item.id,label:item.label}))]} />
+                options={[{value:"",label:d.select},...(catalogue.data?.semesters ?? []).map(item => ({value:item.id,label:semesterLabel(item.label,locale)}))]} />
             </FormField>
             {!!semesterId && <RequestResourceNotice resource={subjects} locale={locale} />}
             {!!semesterId && <FormField label={d.subject} required hideRequirementBadge>
-              <Select value={selected} onChange={event => {setSelected(event.target.value);setClaim("missing");}}
-                options={[{value:"",label:d.select},...(subjects.data?.policySubjects ?? []).map(item => ({value:item.subjectRef,label:appealSubjectLabel(locale,item,item.label)}))]} />
+              <CriterionSelect value={selected} onValueChange={value => {setSelected(value);setClaim("missing");}}
+                options={[{value:"",label:d.select},...(subjects.data?.policySubjects ?? []).map(item => criterionOption(locale,item.subjectRef,item,item.label,item.criterionCode??item.subjectRef,appealSubjectLabel(locale,item,item.label)))]} />
             </FormField>}
             {record?.state === "recorded" && <FormField label={d.claim} required hideRequirementBadge>
               <Select value={claim === "missing" ? "" : claim} onChange={event => setClaim(event.target.value === "revoke" ? "revoke" :
@@ -234,12 +238,12 @@ export function RecognitionForm({ kind = "external_recognition", initialSemester
                 options={[{ value: "", label: m.selectCategory }, ...categories.map(item => ({ value: item.id, label: item.label }))]} />
             </FormField>
             <FormField label={m.rule} hideRequirementBadge error={fieldProblem("proposedRule")}>
-              <Select disabled={!ruleChoices.length} value={fields.ruleKey} onChange={event => setFields({ ...fields, ruleKey: event.target.value })}
-                options={[{ value: "", label: m.noRule }, ...ruleChoices.map(option => ({ value: option.rule.ruleKey, label: policyDisplay(locale,option.display,"label",option.label) }))]} />
+              <CriterionSelect disabled={!ruleChoices.length} value={fields.ruleKey} onValueChange={value => setFields({ ...fields, ruleKey: value })}
+                options={[{ value: "", label: m.noRule }, ...ruleChoices.map(option => criterionOption(locale,option.rule.ruleKey,option,option.label,option.rule.ruleKey))]} />
             </FormField>
           </div>}
           {selection && <RequestResourceNotice resource={scoped} locale={locale} />}
-          {options?.semesters?.[0] && <p className="text-sm"><strong>{m.term}</strong> {options.semesters[0].label}</p>}
+          {options?.semesters?.[0] && <p className="text-sm"><strong>{m.term}</strong> {semesterLabel(options.semesters[0].label,locale)}</p>}
           {activity && <Alert variant={activity.officialResult === "eligible" ? "info" : "warning"}>
             {d[activity.officialResult]} {activity.awardState === "not_applicable" || activity.awardState === "present" ? d[activity.awardState] : ""}
           </Alert>}
@@ -258,7 +262,7 @@ export function RecognitionForm({ kind = "external_recognition", initialSemester
             })}</ul>
           </div>}
           <FormField label={m.file} required hideRequirementBadge hint={m.fileHint} error={fieldProblem("uploadHandles")}>
-            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="block min-w-0 text-sm"
+            <EvidenceFileInput locale={locale} multiple accept=".pdf,.jpg,.jpeg,.png" aria-label={m.file}
               onChange={event => {
                 const selected = Array.from(event.currentTarget.files ?? []).map(file => ({ file, key: crypto.randomUUID() }));
                 setFiles(previous => [...previous, ...selected].slice(0, 100));
@@ -283,8 +287,8 @@ export function RecognitionForm({ kind = "external_recognition", initialSemester
           <dl className="grid grid-cols-2 gap-2 break-words text-sm">
             <dt>{isRecognition ? m.subject : d.subject}</dt><dd>{appealSubjectLabel(locale,confirmation.appealSubject,confirmation.subject)}</dd>
             {isRecognition && <><dt>{m.category}</dt><dd>{confirmation.category}</dd></>}
-            <dt>{m.term}</dt><dd>{confirmation.semester}</dd>
-            {isRecognition && <><dt>{m.rule}</dt><dd>{policyDisplay(locale,confirmation.ruleDisplay,"label",confirmation.ruleLabel ?? m.noRule)}</dd></>}
+            <dt>{m.term}</dt><dd>{semesterLabel(confirmation.semester,locale)}</dd>
+            {isRecognition && <><dt>{m.rule}</dt><dd>{confirmation.ruleLabel ? criterionText(locale,confirmation.ruleDisplay,confirmation.ruleLabel,confirmation.input.type === "external_recognition" ? confirmation.input.proposedRule?.ruleKey : undefined) : m.noRule}</dd></>}
             {confirmation.input.type === "non_activity_score_appeal" && <><dt>{d.claim}</dt><dd>{d[confirmation.input.claim]}</dd></>}
             <dt>{m.description}</dt><dd>{confirmation.input.description}</dd>
             <dt>{m.file}</dt><dd>{files.map(file => file.file.name).join(", ")}</dd>

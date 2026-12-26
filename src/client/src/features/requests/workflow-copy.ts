@@ -1,6 +1,6 @@
 import en from "@/messages/en.json";
 import vi from "@/messages/vi.json";
-import { policyDisplay } from "@/features/participation-shared/policy-display";
+import { criterionText } from "@/features/participation-shared/criterion-options";
 import type { RequestSchemas } from "./requests-api";
 export const workflowCopy = {
   en: en.requestWorkflow,
@@ -13,7 +13,7 @@ export const proofFactLabels:Record<keyof typeof workflowCopy,Record<string,stri
 
 export function appealSubjectLabel(locale: keyof typeof workflowCopy,
   subject: RequestSchemas["PolicySubjectOption"] | undefined, fallback: string): string {
-  if (!subject?.display) return fallback;
-  const label = policyDisplay(locale,subject.display,"label",fallback);
+  if (!subject) return fallback;
+  const label = criterionText(locale,subject.display,fallback,subject.subjectRef);
   return subject.subjectRef.startsWith("achievement:") ? `${workflowCopy[locale].missing} · ${label}` : label;
 }

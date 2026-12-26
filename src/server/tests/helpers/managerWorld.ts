@@ -1,3 +1,7 @@
+import type { ActivityScoringPublication } from '../../src/services/ActivityPolicyPublisher.ts';
+import type { PublicationCheck, PublicationOutcome } from '../../src/types/ManagerActivity.ts';
+
+export const publicationFixture = { semesterId: '1', policyKey: 'fixture', interpretationRevision: 'v1', packageDigest: 'a'.repeat(64), mode: 'participation_only', publicationRef: 'fixture-1', reason: 'Test publication' } as const;
 // In-memory stand-in for the Activity Management stores (specs/007-activity-management), so unit and integration tests run without
 // PostgreSQL. It follows the same rules as the SQL: scope by the organization tree (D-055) and the ActivityManage link, versions, the closed states, the
 // capacity reduction with the displaced registrants, notices created after the change, one notification per person per
@@ -297,6 +301,23 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		if (displaced.length > 0) this.log(viewer, 'Activity', rec.activityId, 'activity.capacity_reduction_confirmed', 'Capacity reduced below the confirmed count', { capacity: before.capacity, confirmed }, { capacity, displaced, ...this.origin(viewer, rec.activityId) });
 		const afterSchedule = JSON.stringify(rec.sessions.map(s => [s.startsAt, s.endsAt, s.location, s.accessMode, s.accessLink]));
 		return { kind: 'ok', activity: after, displaced, changed, scheduleChanged: beforeSchedule !== afterSchedule };
+	}
+
+	private readonly publications = new Map<string, string>();
+
+	async publish(input: ActivityScoringPublication, check: PublicationCheck): Promise<PublicationOutcome> {
+		const current = await this.find(input.activityId, input.actor);
+		if (!current) return { kind: 'not_found' };
+		if (!current.canManage) return { kind: 'forbidden' };
+		const fingerprint = JSON.stringify(input);
+		if (this.publications.get(input.activityId) === fingerprint) return { kind: 'ok', activity: current, previous: 'draft' };
+		if (current.status !== 'draft') return { kind: 'invalid_transition', status: current.status };
+		if (current.version !== input.expectedActivityVersion) return { kind: 'precondition_failed', current };
+		const errors = check(current, await this.semesters());
+		if (errors.length) return { kind: 'not_publishable', errors };
+		const result = await this.transition(input.activityId, 'published', input.expectedActivityVersion, input.actor);
+		if (result.kind === 'ok') this.publications.set(input.activityId, fingerprint);
+		return result;
 	}
 
 	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {

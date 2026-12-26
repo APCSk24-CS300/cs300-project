@@ -57,6 +57,15 @@ export async function verifyManualBackend(target: Target, logins: { email: strin
 				assert.equal(selected.status, 200);
 				const { data } = await selected.json() as { data: { resultStage: string; total: number } };
 				assert.deepEqual([data.resultStage, data.total], ['live', 3]);
+				const current = await fetch(base + '/training-scores/me/current-policy-summary', { headers });
+				assert.equal(current.status, 200, 'Student-specific current semester must resolve');
+				const currentData = (await current.json()).data;
+				assert.deepEqual([currentData.semesterId, currentData.resultStage, currentData.total], ['847203','live',3]);
+				const references = await fetch(base + '/training-scores/me/semesters', { headers });
+				assert.equal(references.status, 200);
+				const ids = (await references.json()).data.items.map((item: {semesterId: string})=>item.semesterId);
+				for (const id of ['847201','847202','847203']) assert.ok(ids.includes(id), `Missing reference ${id}`);
+				console.log('PASS v28 current and historical semester references', JSON.stringify({current:currentData.semesterId,ids}));
 			}
 		}
 		console.log('PASS manual API launch, 3 synthetic logins and authenticated selected-term score read');

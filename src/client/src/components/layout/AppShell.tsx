@@ -85,7 +85,7 @@ export function AppShell({
         renderAvatar={renderAvatar}
         nav={hasNav ? { open: drawerOpen, controlsId: navId, onToggle: () => setDrawerOpen((v) => !v) } : undefined}
       />
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-4 px-3 py-5 pb-12 sm:px-5 lg:gap-5 lg:px-4 xl:px-5">
         {hasNav ? (
           <>
             {drawerOpen ? (
@@ -101,7 +101,7 @@ export function AppShell({
               id={navId}
               aria-label={t("mainNav")}
               className={cn(
-                "group/nav w-72 shrink-0 rounded-card border border-divider bg-surface p-3.5 shadow-card",
+                "group/nav w-64 shrink-0 rounded-card border border-divider bg-surface p-3 shadow-card",
                 "app-drawer lg:sticky lg:top-22 lg:z-20 lg:block lg:self-start",
                 // The rail narrows smoothly; no transition until the stored choice is known, so it never animates on load.
                 ready && "lg:transition-[width,padding] lg:duration-(--duration-slow) lg:ease-(--ease-out) motion-reduce:lg:transition-none",

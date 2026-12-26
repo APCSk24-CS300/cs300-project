@@ -66,8 +66,8 @@ describe("loadCalendarEvents", () => {
 
     const loaded = await loadCalendarEvents({ getCalendar });
     expect(listSpy).toHaveBeenCalledTimes(2);
-    expect(listSpy).toHaveBeenNthCalledWith(1, { registrationStatus: "open" }, undefined, 1);
-    expect(listSpy).toHaveBeenNthCalledWith(2, { registrationStatus: "open" }, undefined, 2);
+    expect(listSpy).toHaveBeenNthCalledWith(1, { registrationStatus: ["open"] }, undefined, 1);
+    expect(listSpy).toHaveBeenNthCalledWith(2, { registrationStatus: ["open"] }, undefined, 2);
     expect(loaded.events.map((e) => e.activityId)).toEqual(["ACT-1", "ACT-2", "ACT-3"]);
     expect(loaded.events.find((e) => e.activityId === "ACT-1")?.status).toBe("registered");
   });

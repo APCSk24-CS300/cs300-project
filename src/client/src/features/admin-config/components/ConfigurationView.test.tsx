@@ -121,6 +121,41 @@ describe("ConfigurationView (UC-30)", () => {
     await waitFor(() => expect(openDialog()).toBeNull());
   });
 
+  it("adds a criterion and shows it with its code and description, clearing the form", async () => {
+    setup();
+    await screen.findByText("Volunteering");
+    const form = screen.getByRole("form", { name: "Add a criterion" });
+    await userEvent.type(within(form).getByLabelText(/^Code/), "SVC");
+    await userEvent.type(within(form).getByLabelText(/^Name/), "Service learning");
+    await userEvent.type(within(form).getByLabelText(/^Description/), "Community projects");
+    await userEvent.click(within(form).getByRole("button", { name: "Add criterion" }));
+    expect(await screen.findByRole("heading", { name: /Service learning \(SVC\)/ })).toBeInTheDocument();
+    const created = ensureConfig(readDb()).criteria.find((c) => c.code === "SVC")!;
+    expect(created.name).toBe("Service learning");
+    expect(created.description).toBe("Community projects");
+    expect(created.active).toBe(true);
+    expect(within(form).getByLabelText(/^Code/)).toHaveValue("");
+    expect(within(form).getByLabelText(/^Name/)).toHaveValue("");
+    expect(within(form).getByLabelText(/^Description/)).toHaveValue("");
+  });
+
+  it("deactivates a criterion and shows it again only when inactive criteria are included", async () => {
+    setup();
+    const criteria = screen.getByRole("region", { name: "Training-score criteria" });
+    await within(criteria).findByRole("heading", { name: /Academic development/ });
+    await userEvent.click(within(criteria).getByRole("button", { name: "Deactivate Academic development" }));
+    const dialog = await screen.findByRole("dialog", { name: "Deactivate this criterion?" });
+    expect(within(dialog).getByText(/can no longer be used for new awards/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Deactivate" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /Academic development/ })).not.toBeInTheDocument());
+    expect(ensureConfig(readDb()).criteria.find((c) => c.name === "Academic development")?.active).toBe(false);
+
+    await userEvent.click(within(criteria).getByRole("checkbox", { name: "Show inactive" }));
+    const heading = await screen.findByRole("heading", { name: /Academic development/ });
+    const card = heading.closest("div")!.parentElement!.parentElement!;
+    expect(within(card).getByText("Inactive")).toBeInTheDocument();
+  });
+
   it("a rule version is created as a draft, its impact is previewed, and activating a future rule keeps the current one in force", async () => {
     setup();
     await screen.findByRole("table", { name: "Scoring rule versions of Community engagement" });

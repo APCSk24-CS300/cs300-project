@@ -423,6 +423,15 @@ export const managerActivityHandlers = [
     if (version !== a.version) return problem(412, "PRECONDITION_FAILED", "The activity was changed by someone else, review the latest values", { current: activityView(m, a, user.id) }, { ETag: `"${a.version}"` });
     const errors = publishReadiness(toDraft(a), SEMESTERS);
     if (errors.length > 0) return fail(422, "NOT_PUBLISHABLE", "The activity cannot be published yet", errors);
+    const body = await request.json().catch(() => null);
+    const selection = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : null;
+    const fields = ["semesterId", "policyKey", "interpretationRevision", "packageDigest", "mode", "publicationRef", "reason"];
+    if (selection?.mode === 'required_numeric_base') fields.push('ruleKey');
+    if (!selection || typeof selection.mode !== "string" || !['required_numeric_base', 'participation_only'].includes(selection.mode) ||
+        Object.keys(selection).length !== fields.length ||
+        fields.some(key => typeof selection[key] !== "string" || !selection[key].trim())) {
+      return fail(422, "VALIDATION_FAILED", "Select a scoring policy");
+    }
     a.status = "published";
     a.wasPublished = true;
     a.version += 1;

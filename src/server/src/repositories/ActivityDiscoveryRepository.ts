@@ -89,6 +89,14 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 	private readonly pool: Pool;
 	constructor(pool: Pool) { this.pool = pool; }
 
+ async publishedScoreCriteria():Promise<{value:string;label:string}[]> {
+  const {rows}=await this.pool.query<{value:string;label:string}>(`SELECT DISTINCT pts.criterion_id::text AS value, pts.criterion_name AS label
+   FROM activity_published_points_v pts JOIN "Activity" a ON a.activity_id=pts.activity_id
+   WHERE a.status IN ('published','ongoing','completed') AND pts.base_points IS NOT NULL AND pts.criterion_id IS NOT NULL AND pts.criterion_name IS NOT NULL
+   ORDER BY label,value`);
+  return rows;
+ }
+
 	async list(userId: string, filters: DiscoveryFilters, activityId?: string, paging?: { offset: number; limit: number }): Promise<ActivityDiscoverySummary[]> {
         if (filters.facultyId) { const check=await this.pool.query('SELECT 1 FROM "Faculty" WHERE faculty_id=$1',[filters.facultyId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('facultyId','Unknown faculty'); }
         if (filters.campusId) { const check=await this.pool.query('SELECT 1 FROM "Campus" WHERE campus_id=$1::int',[filters.campusId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('campusId','Unknown campus'); }

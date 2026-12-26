@@ -25,7 +25,7 @@ describe("navigation", () => {
     ]);
     expect(NAVIGATION.manager.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "Activities", "Registration Management", "Notifications",
-      "Attendance and Results", "Appeals", "AI Student Assistant", "University Links", "Profile", "Settings",
+      "Attendance and Results", "Appeals", "University Links", "Profile", "Settings",
     ]);
     expect(flattenNav(NAVIGATION.manager.filter((i) => i.id === "activities")).map((i) => [tEnglish(i.label), i.href])).toEqual([
       ["Activity Discovery", "/manager/activity-discovery"],
@@ -43,7 +43,7 @@ describe("navigation", () => {
     expect(available.sort()).toEqual(
       [
         "/admin/dashboard", "/admin/users", "/manager/appeals", "/admin/organizations", "/admin/audit-logs", "/admin/ai-flags", "/admin/ai", "/admin/configuration", "/admin/reports", "/admin/calendars", "/admin/locations",
-        "/manager/dashboard", "/manager/assistant", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
+        "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
         "/student/assistant", "/student/activities", "/student/participation-history", "/student/registrations", "/student/requests",
         "/notifications", "/notifications", "/student/calendar",
         "/services", "/services", "/services",

@@ -1,4 +1,6 @@
 # Team Reflective Report
+**Workers:** Phan Minh Khôi  
+**Reviewers:** Nguyễn Văn Tĩnh, Quách Thiên Lạc, Nguyễn Khang Thịnh
 
 ## 1. Team Experience
 

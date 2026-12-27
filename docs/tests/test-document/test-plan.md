@@ -1,4 +1,6 @@
 # myHCMUS PA5 Test Plan
+**Workers:** Phạm Vân Trang  
+**Reviewers:** Nguyễn Văn Tĩnh, Quách Thiên Lạc, Nguyễn Khang Thịnh, Phan Minh Khôi  
 
 ## 1. Objectives and scope
 Verify important account, profile, activity discovery, AI and registration workflows on a candidate build. Check approved success and rejection behavior, persistence and user-visible feedback. Record outcomes, defects, retests and release risks for PA5.

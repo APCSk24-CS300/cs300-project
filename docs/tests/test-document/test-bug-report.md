@@ -1,26 +1,14 @@
-# myHCMUS PA5 — Test Report and Bug Log
+# myHCMUS PA5 — Test Bug Report
+**Workers:** Phạm Vân Trang  
+**Reviewers:** Nguyễn Văn Tĩnh, Quách Thiên Lạc, Nguyễn Khang Thịnh, Phan Minh Khôi  
 
-## 1. Test summary
-
-| Feature | Total | Pass | Fail | Pending verification |
-|---|---:|---:|---:|---:|
-| UC-01 — Log in | 10 | 10 | 0 | 0 |
-| UC-03 — Manage own profile | 10 | 10 | 0 | 0 |
-| UC-04 — Discover activities | 10 | 5 | 1 | 4 |
-| UC-06 — Chat with AI Student Assistant | 10 | 8 | 0 | 2 |
-| UC-10 — Register for an activity | 10 | 8 | 0 | 2 |
-| UC-13 — Join an activity waiting list | 10 | 7 | 0 | 3 |
-| **Total** | **60** | **48** | **1** | **11** |
-
-**Overall result:** Incomplete. There is one explicitly failed case (`PA5-04-03`) and 11 cases without a confirmed status. Pass rates should not be quoted as final sign-off.
-
-## 2. Official workbook defects
+## 1. Official workbook defects
 
 | Bug ID / Title | Feature / Linked Case | Description | Steps to Reproduce | Expected Result | Actual Result | Severity | Status | Evidence / Retest |
 |---|---|---|---|---|---|---|---|---|
 | `BUG-001` — Activity Discovery search returns HTTP 503 | UC-04 / `PA5-04-03` | Activity Discovery search fails rather than returning matching activities when a Vietnamese title is searched with and without diacritics. | 1. Sign in with a Student account on the affected local build. 2. Ensure a discoverable activity exists with the title `Hoạt động xanh`. 3. Search for `hoạt động` and `hoat dong` independently, and observe the network response. | Both variants find the same seeded activity. | HTTP 503. PostgreSQL SQLSTATE `42883`: `function discovery_fold(text) does not exist`. | Major (from original workbook) | Open (from original workbook; current post-merge status not verified) | Reported date: 2026-12-15 (original report; distinct from normalized test-execution date); Reporter: Not documented in the original bug workbook; Environment: Local PostgreSQL / Activity Discovery (exact candidate commit not documented); Retest: Not shown in the uploaded workbook. Recheck against the latest merged `dev` candidate.; Evidence: `evidence/test-report-original.xlsx`, `evidence/test-cases-original.xlsx`, `03_Test_Execution_Results.md`.; Investigation: Historical review identified a likely local migration parity gap; the function was present in a Supabase migration but missing from the local initialized schema. |
 
-## 3. Historical defects identified during manual and integration testing
+## 2. Historical defects identified during manual and integration testing
 
 | Bug ID / Title | Feature / Linked Case | Description | Steps to Reproduce | Expected Result | Actual Result | Severity | Status | Evidence / Retest |
 |---|---|---|---|---|---|---|---|---|

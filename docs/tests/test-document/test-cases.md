@@ -1,10 +1,11 @@
 # PA5 — Functional Test Cases
+**Workers:** Phạm Vân Trang  
+**Reviewers:** Nguyễn Văn Tĩnh, Quách Thiên Lạc, Nguyễn Khang Thịnh, Phan Minh Khôi  
 
 **Project:** myHCMUS  
-**Source:** `test-cases(3).xlsx` — `Test cases` worksheet  
 **Scope:** 6 use cases; 60 functional test cases (10 per use case).
 
-This document records the **test design only**. The actual results, statuses and remarks are maintained separately in [PA5_Test_Execution.md](PA5_Test_Execution.md). Test descriptions and expected results are transcribed from the source workbook without changing their meaning.
+This document records the **test design only**. The actual results, statuses and remarks are maintained separately in [PA5_Test_Execution.md](PA5_Test_Execution.md). The test cases created during implementation were reviewed and refined by team members, with the results documented in the member-review folder.
 
 ## UC-01 — Log in
 

@@ -24,7 +24,7 @@ export interface CampusRow extends Row {
 }
 export interface BuildingRow extends Row { buildingId: string; campusId: string; code: string; nameVi: string; nameEn: string; isActive: boolean }
 export interface RoomRow extends Row {
-  roomId: string; buildingId: string; code: string; nameVi: string; nameEn: string; type: string; capacity: number | null; accessible: boolean; isActive: boolean;
+  roomId: string; buildingId: string; code: string; nameVi: string; nameEn: string; floor: string | null; type: string; capacity: number | null; accessible: boolean; isActive: boolean;
 }
 /** What an organization gains in 1.14.0 beyond the id, legacy name, type, active flag and parent of `MOCK_ORGANIZATIONS`. */
 export interface OrganizationExtra extends Row { code: string | null; nameVi: string | null; nameEn: string | null; facultyId: string | null }
@@ -105,8 +105,8 @@ function seed(): ReferenceState {
     { buildingId: "3", campusId: "2", code: "B", nameVi: "Tòa nhà B", nameEn: "Building B", isActive: true, ...stamp },
   );
   state.rooms.push(
-    { roomId: "1", buildingId: "2", code: "A01", nameVi: "Phòng A01", nameEn: "Room A01", type: "classroom", capacity: 60, accessible: true, isActive: true, ...stamp },
-    { roomId: "2", buildingId: "3", code: "B02", nameVi: "Phòng B02", nameEn: "Room B02", type: "classroom", capacity: 40, accessible: false, isActive: true, ...stamp },
+    { roomId: "1", buildingId: "2", code: "A01", nameVi: "Phòng A01", nameEn: "Room A01", floor: null, type: "classroom", capacity: 60, accessible: true, isActive: true, ...stamp },
+    { roomId: "2", buildingId: "3", code: "B02", nameVi: "Phòng B02", nameEn: "Room B02", floor: null, type: "classroom", capacity: 40, accessible: false, isActive: true, ...stamp },
   );
   state.organizations = {
     "1": { code: "IT", nameVi: "Khoa Công nghệ Thông tin", nameEn: "Faculty of IT", facultyId: KHOA_CNTT, ...stamp },

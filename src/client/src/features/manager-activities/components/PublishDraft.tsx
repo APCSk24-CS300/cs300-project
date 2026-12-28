@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { inputClasses } from "@/components/ui/TextInput";
 import { FormField } from "@/components/ui/FormField";
@@ -74,7 +74,7 @@ export function PublishDraft({ id, version, disabled, onPrepared, title = "", de
     options && options.state !== "available" && options.state !== "bound" ? t(options.state) : t("unavailable");
   return <FormField label={fieldLabel} size="comfortable" required>
     {resource.status === "error" ?
-      <button type="button" aria-label={fieldLabel} className={inputClasses} disabled={disabled} onClick={resource.retry}>{t("reload")}</button> :
+      <RetryCriterion aria-label={fieldLabel} disabled={disabled} onClick={resource.retry}>{t("reload")}</RetryCriterion> :
       <CriterionSelect aria-label={fieldLabel} value={selection} onValueChange={setSelection}
         disabled={disabled||!available||!digest} options={choices.length?choices:[{value:"",label:status}]}
         renderHeader={available && digest ? actions => <BaseSuggestions key={JSON.stringify([available.policyKey,digest,title,description])}
@@ -132,4 +132,9 @@ function BaseSuggestions({title,description,choices,choose,reveal}:{title:string
    </div>}
   </>}
  </div>;
+}
+
+// FormField supplies aria-required for inputs. The retry action is a button.
+function RetryCriterion({ "aria-required": _required, ...props }: ComponentProps<"button">) {
+  return <button type="button" className={inputClasses} {...props} />;
 }

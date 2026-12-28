@@ -4,12 +4,24 @@ import { fromLocalInput, type ActivityFormValues } from "@/features/manager-acti
 import type { ActivityAttachment, ManagerFaculty, ManagerOrganization } from "@/features/manager-activities/types/manager-activities";
 import { isHttpsUrl } from "@/libs/rich-document";
 import { formatQuarterName } from "@/libs/semester";
+import type { LookupCampus } from "@/features/reference-data/types/reference-data";
 
 export interface PreviewLookups {
   organizations: ManagerOrganization[];
   faculties: ManagerFaculty[];
   categories: { categoryId: string; name: string }[];
   semesters: { semesterId: string; name: string }[];
+  /** UI-019: the room list, so a chosen room is previewed with the label the server will write. */
+  campuses?: LookupCampus[];
+}
+
+/** "Room · Building · Campus", as the server writes the location of a session with a room; null when the room is not listed. */
+function roomPlace(campuses: LookupCampus[] | undefined, roomId: string): string | null {
+  for (const campus of campuses ?? []) for (const building of campus.buildings) {
+    const room = building.rooms.find((r) => r.roomId === roomId);
+    if (room) return [room.name, building.name, campus.name].join(" · ");
+  }
+  return null;
 }
 
 const instant = (local: string): number | null => {
@@ -50,7 +62,9 @@ export function toPreviewModel(v: ActivityFormValues, lookups: PreviewLookups, f
       id: s.sessionId ?? `new-${i}`,
       start: moment(s.startsAt),
       end: moment(s.endsAt),
-      location: s.accessMode === "online" ? null : s.location.trim() || null,
+      location: s.accessMode === "online" ? null
+        : s.locationMode === "room" ? (s.roomId ? roomPlace(lookups.campuses, s.roomId) ?? (s.location.trim() || null) : null)
+          : s.location.trim() || null,
       accessMode: s.accessMode,
       accessLink: s.accessMode !== "offline" && isHttpsUrl(s.accessLink.trim()) ? s.accessLink.trim() : null,
       capacity: positive(s.capacity),

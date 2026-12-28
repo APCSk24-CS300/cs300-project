@@ -23,6 +23,7 @@ import { toUserMessage } from "@/libs/error-messages";
 import { formatQuarterName } from "@/libs/semester";
 import { plainTextOf, type RichDoc } from "@/libs/rich-document";
 import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
+import { SessionLocationFields } from "@/features/manager-activities/components/SessionLocationFields";
 import { CriterionSelect } from "@/features/participation-shared/CriterionSelect";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
@@ -112,6 +113,18 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   }, [activity, knownOrganizations, getValues, setValue]);
   const sessions = useFieldArray({ control, name: "sessions" });
   const sessionCount = useWatch({ control, name: "sessions" }).length;
+  const waitlistOn = useWatch({ control, name: "waitlistEnabled" });
+  // BR-REG-26: a waiting list needs exactly one session. Adding a second session turns it off, except on a published activity whose
+  // saved waiting list is on: students may already be queued there, so the manager clears it on purpose (UI-020).
+  const keepSavedWaitlist = Boolean(activity && activity.activity.status !== "draft" && activity.activity.waitlistEnabled);
+  const [waitlistTurnedOff, setWaitlistTurnedOff] = useState(false);
+  function addSession() {
+    if (sessions.fields.length >= 1 && getValues("waitlistEnabled") && !keepSavedWaitlist) {
+      setValue("waitlistEnabled", false, { shouldDirty: true });
+      setWaitlistTurnedOff(true);
+    }
+    sessions.append({ ...EMPTY_SESSION });
+  }
   const scoringTitle = useWatch({control,name:"title"}) ?? "";
   const scoringDescription = plainTextOf(useWatch({control,name:"descriptionDoc"}) as RichDoc | null).trim();
 
@@ -138,7 +151,11 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
       } else if (error.code === "PRECONDITION_FAILED") {
         setBanner({ kind: "warning", text: msg("managerActivities.form.conflict"), reload: true });
       } else if (error.code === "VALIDATION_FAILED" && error.details.length > 0) {
-        for (const d of error.details) setError(fieldOf(d.field) as never, { type: "server", message: d.message });
+        for (const d of error.details) {
+          // The server explains in English; the rules the form knows are shown in the manager's language.
+          const message = d.field === "waitlistEnabled" && d.code === "RULE_VIOLATION" ? msg("managerActivities.form.waitlistOneSession") : d.message;
+          setError(fieldOf(d.field) as never, { type: "server", message });
+        }
         setBanner({ kind: "error", text: msg("managerActivities.form.attention") });
       } else if (error.status === 403) {
         setBanner({ kind: "error", text: msg("managerActivities.form.notAllowed") });
@@ -156,7 +173,6 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
     return <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(lookups.error, "load")} onRetry={lookups.retry} />;
   }
   const { organizations, faculties, categories, semesters, campuses, programs } = lookups.data;
-  const roomOptions = campuses.flatMap((c) => c.buildings.flatMap((b) => b.rooms.map((r) => ({ value: r.roomId, label: `${c.name} › ${b.name} › ${r.name}` }))));
   const err = (name: string) => (errors as Record<string, { message?: string } | undefined>)[name]?.message;
   const sessionErr = (i: number, name: string) => (errors.sessions?.[i] as Record<string, { message?: string }> | undefined)?.[name]?.message;
 
@@ -292,16 +308,18 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
           </p>
            <p className="text-sm text-text-muted">{t("sessionCapacityOnly")}</p>
           <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
-            <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
+            {/* Locked only while it is off: a checked box with several sessions can always be cleared. */}
+            <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1 && !waitlistOn} />
             {t("waitlist")} {sessionCount > 1 ? t("waitlistOne") : ""}
           </label>
+          {waitlistTurnedOff && sessionCount > 1 && !waitlistOn ? <p className="text-sm text-text-muted" role="status">{t("waitlistTurnedOff")}</p> : null}
           {err("waitlistEnabled") ? <p className="text-sm text-danger">{tm(err("waitlistEnabled"))}</p> : null}
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-heading">{t("sessions")}</h2>
-            <Button type="button" variant="outline" size="sm" onClick={() => sessions.append({ ...EMPTY_SESSION })}>
+            <Button type="button" variant="outline" size="sm" onClick={addSession}>
               {t("addSession")}
             </Button>
           </div>
@@ -323,17 +341,16 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                 <FormField label={t("sessionCapacity")} size="comfortable" hint={t("optional")} error={sessionErr(i, "capacity")}>
                   <TextInput {...register(`sessions.${i}.capacity` as const)} inputMode="numeric" />
                 </FormField>
-                {roomOptions.length > 0 ? (
-                  <FormField label={t("room")} size="comfortable" hint={t("roomHint")} error={sessionErr(i, "roomId")}>
-                    <Select {...register(`sessions.${i}.roomId` as const)} placeholder={t("noRoom")} options={roomOptions} />
-                  </FormField>
-                ) : null}
-                <FormField label={t("location")} size="comfortable" hint={t("locationHint")} error={sessionErr(i, "location")}>
-                  <TextInput {...register(`sessions.${i}.location` as const)} />
-                </FormField>
-                <FormField label={t("link")} size="comfortable" hint={t("linkHint")} error={sessionErr(i, "accessLink")}>
-                  <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
-                </FormField>
+                {/* UI-019: offline and hybrid sessions take a campus and a room (or a typed place); online and hybrid ones a link. */}
+                <SessionLocationFields
+                  form={form}
+                  index={i}
+                  campuses={campuses}
+                  savedRoom={current?.activity.sessions.find((s) => s.sessionId === field.sessionId)?.room}
+                  roomError={sessionErr(i, "roomId")}
+                  locationError={sessionErr(i, "location")}
+                  linkError={sessionErr(i, "accessLink")}
+                />
               </div>
               <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
                 <input type="checkbox" className="size-4 accent-primary" {...register(`sessions.${i}.mandatory` as const)} />

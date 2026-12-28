@@ -6875,6 +6875,11 @@ export interface components {
                 name?: string;
             }[];
             eligible: boolean;
+            /**
+             * @description UI-009. TERM_NOT_IN_PROGRAM when every session falls in a regular semester 3 (HK3) term of an active calendar of one academic year, and the student's own program calendar for that year has no HK3 and no regular term on those dates; `eligible` is then false and registering or joining the waiting list answers 409 NOT_ELIGIBLE. Null otherwise, including students with no program or no calendar.
+             * @enum {string|null}
+             */
+            ineligibleReason?: "TERM_NOT_IN_PROGRAM" | null;
             sessions: components["schemas"]["ActivityRegistrationSession"][];
             minSessionsRequired: number | null;
             /** Format: date-time */
@@ -8360,6 +8365,8 @@ export interface components {
             nameEn?: string;
             /** @description Resolved for the user locale: vi → en → code. */
             name: string;
+            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+            floor?: string | null;
             /** @enum {string} */
             type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
             capacity: number | null;
@@ -8375,6 +8382,8 @@ export interface components {
             code: string;
             nameVi: string;
             nameEn: string;
+            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+            floor?: string | null;
             /** @enum {string} */
             type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
             capacity?: number | null;
@@ -8392,6 +8401,8 @@ export interface components {
             code?: string;
             nameVi?: string;
             nameEn?: string;
+            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+            floor?: string | null;
             /** @enum {string} */
             type?: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
             capacity?: number | null;
@@ -8478,6 +8489,8 @@ export interface components {
                     nameEn?: string;
                     /** @description Resolved for the user locale: vi → en → code. */
                     name: string;
+                    /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+                    floor?: string | null;
                     /** @enum {string} */
                     type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
                     capacity?: number | null;

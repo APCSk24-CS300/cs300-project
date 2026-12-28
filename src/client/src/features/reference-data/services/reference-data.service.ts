@@ -25,7 +25,7 @@ const campusBody = (f: CampusForm) => ({
   aliases: f.aliases.split(/[\n;]/).map((a) => a.trim()).filter(Boolean), isActive: f.isActive,
 });
 const roomBody = (f: RoomForm) => ({
-  buildingId: f.buildingId, code: f.code.trim(), nameVi: f.nameVi.trim(), nameEn: f.nameEn.trim(), type: f.type,
+  buildingId: f.buildingId, code: f.code.trim(), nameVi: f.nameVi.trim(), nameEn: f.nameEn.trim(), floor: orNull(f.floor), type: f.type,
   capacity: f.capacity.trim() === "" ? null : Number(f.capacity), accessible: f.accessible, isActive: f.isActive,
 });
 const organizationBody = (f: OrganizationForm) => ({

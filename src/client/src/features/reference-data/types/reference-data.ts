@@ -104,6 +104,8 @@ export interface Room extends Audited, Named {
   buildingId: string;
   campusId: string;
   code: string;
+  /** UI-019: optional, as the administrator wrote it; never derived from the code. */
+  floor: string | null;
   type: RoomType;
   capacity: number | null;
   accessible: boolean;
@@ -135,6 +137,8 @@ export interface LookupRoom {
   roomId: string;
   code: string;
   name: string;
+  /** Optional (UI-019); rooms without one sit directly under their building in the picker. */
+  floor?: string | null;
   type: RoomType;
   capacity: number | null;
   accessible: boolean;
@@ -227,6 +231,7 @@ export interface RoomForm {
   code: string;
   nameVi: string;
   nameEn: string;
+  floor: string;
   type: RoomType;
   capacity: string;
   accessible: boolean;

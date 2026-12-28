@@ -52,6 +52,29 @@ test('year eligibility extends the existing faculty rule for detail and registra
  assert.deepEqual(await service.register('student2','YEAR',{}),{kind:'not_eligible'});
 });
 
+test('UI-009: a program without a semester 3 blocks registering and joining the waiting list of a semester-3 activity', async () => {
+	const { store, service } = setup([
+		fakeActivity({ id: 'HK3' }),
+		fakeActivity({ id: 'HK3FULL', capacity: 1, waitlistEnabled: true })
+	]);
+	store.missingTerms.add('HK3/student').add('HK3FULL/student');
+	store.seed({ activityId: 'HK3FULL', userId: 'student2', status: 'confirmed' });
+
+	const detail = await service.getActivity('HK3', 'student');
+	assert.equal(detail?.eligible, false);
+	assert.equal(detail?.ineligibleReason, 'TERM_NOT_IN_PROGRAM');
+	assert.equal((await service.getActivity('HK3FULL', 'student'))?.waitlistAvailable, false);
+	assert.deepEqual(await service.register('student', 'HK3', {}), { kind: 'term_not_offered', termCode: 'HK3' });
+	assert.deepEqual(await service.register('student', 'HK3FULL', { joinWaitlist: true }), { kind: 'term_not_offered', termCode: 'HK3' });
+	assert.equal(store.registrations.filter((r) => r.userId === 'student').length, 0);
+
+	// A student whose calendar has the term (or cannot be resolved) is not affected.
+	const other = await service.getActivity('HK3', 'student3');
+	assert.equal(other?.eligible, true);
+	assert.equal(other?.ineligibleReason, null);
+	assert.equal((await service.register('student3', 'HK3', {})).kind, 'ok');
+});
+
 // ---------- UC-10: register ----------
 
 test('register confirms immediately and links the single session', async () => {

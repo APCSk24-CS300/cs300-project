@@ -87,6 +87,7 @@ assert_replay() {
 }
 
 assert_extensions() {
+    sql -c "SELECT origin,ai_enabled,(SELECT count(*) FROM schema_migrations) FROM numbered_migration_plans WHERE version='d3.2-v31'"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v1[4-9]$' AND completed_at IS NOT NULL) = 6"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v20' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v21' AND completed_at IS NOT NULL) = 1"
@@ -99,6 +100,7 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v28' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v29' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v30' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v31' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
@@ -106,7 +108,7 @@ assert_extensions() {
       '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory',
       '047_trusted_training_policy_publication','048_rule_bound_training_evidence','049_f7_declarative_scoring_effects',
       '050_c4_request_scoring_effects','052_training_score_lifecycle','053_complete_training_score_lifecycle',
-      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references','058_official_base_lineage','059_activity_lifecycle_evidence')) = 22"
+      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references','058_official_base_lineage','059_activity_lifecycle_evidence','057_room_floor')) = 23"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
     # D3.2-v15: admin reference data (specs/020-admin-reference-data).
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
@@ -128,6 +130,9 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v19' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '056_activity_discovery_fold') = 1"
     assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
+    # D3.2-v31: optional room floor (UI-019).
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '057_room_floor') = 1"
+    assert_sql "EXISTS (SELECT FROM information_schema.columns WHERE table_name = 'Room' AND column_name = 'floor' AND is_nullable = 'YES')"
 }
 
 history dev
@@ -181,6 +186,32 @@ ROLLBACK;
 SQL
 assert_extensions
 assert_replay
+
+# A valid name alone cannot authorize the early floor order or a weaker check.
+failure_log=$(mktemp)
+reject_floor() {
+    if plan verify > "$failure_log" 2>&1; then echo 'Invalid floor history accepted' >&2; exit 1; fi
+    grep -F "$1" "$failure_log"
+}
+sql -c 'ALTER TABLE "Room" RENAME CONSTRAINT room_floor_text TO saved_floor'
+sql -c 'ALTER TABLE "Room" ADD CONSTRAINT room_floor_text CHECK (floor IS NULL OR char_length(floor) > 0)'
+reject_floor 'Room floor postcondition failed'
+sql -c 'ALTER TABLE "Room" DROP CONSTRAINT room_floor_text; ALTER TABLE "Room" RENAME CONSTRAINT saved_floor TO room_floor_text'
+sql -c "CREATE TABLE saved_floor_history AS TABLE schema_migrations;
+  UPDATE schema_migrations SET applied_at=(SELECT applied_at FROM saved_floor_history WHERE name='058_official_base_lineage')
+  WHERE name='057_room_floor'"
+reject_floor 'canonical room floor history'
+sql -c "UPDATE schema_migrations SET applied_at=(SELECT applied_at FROM saved_floor_history WHERE name='057_room_floor')
+  WHERE name='057_room_floor'"
+sql -c "DELETE FROM schema_migrations WHERE name='058_official_base_lineage'"
+reject_floor 'numbered release receipt'
+sql -c "INSERT INTO schema_migrations SELECT * FROM saved_floor_history WHERE name='058_official_base_lineage';
+  DROP TABLE saved_floor_history"
+sql -c "UPDATE numbered_migration_plans SET version='d3.2-v32' WHERE version='d3.2-v31'"
+reject_floor 'Unsupported numbered migration plan history'
+sql -c "UPDATE numbered_migration_plans SET version='d3.2-v31' WHERE version='d3.2-v32'"
+plan verify
+rm -f "$failure_log"
 
 history f7
 assert_sql '(SELECT count(*) FROM schema_migrations) = 41'
@@ -236,6 +267,7 @@ assert_sql "(SELECT completed_at IS NULL AND dispositions = '{}'::jsonb FROM num
 assert_sql "NOT EXISTS (SELECT FROM schema_migrations WHERE name IN ('010_training_policy_sections',
   '033_activity_policy_sections_reconciliation','012_ai_policy_knowledge'))"
 sql -c 'ALTER TABLE "Activity" DROP COLUMN training_policy_key'
+createdb --template "$test_db" d31_shared_test
 plan
 [ "$f7_before" = "$(snapshot)" ]
 assert_sql "(SELECT dispositions->>'010_training_policy_sections' = 'superseded'
@@ -248,14 +280,29 @@ assert_sql "(SELECT count(*) FROM pg_class WHERE oid IN ('public.\"TrainingPolic
     'public.\"TrainingAssessmentContext\"'::regclass) AND relrowsecurity) = 2"
 assert_extensions
 assert_replay
-# Recreate the old Shared Runtime receipt/ledger shape in this disposable fixture.
-# The AI files are idempotent. Their replay must leave the Shared Runtime timestamps intact.
+# The disposable Shared Runtime branch must start before 059 extends
+# 040's four-column view. Exercise the actual prefix through v13 on a
+# separate copy of the interrupted F7 baseline, then upgrade with the full runner.
+test_db=d31_shared_test
+cp "$root"/migration-plan-*.sql "$tampered/"
+sed '/^DO [$]required_topic_ab_sessions[$]/,$d' "$root/migration-plan-extension.sql" > "$tampered/migration-plan-extension.sql"
+for manifest in "$root"/migration-plan-v*.tsv; do
+    version=$(basename "$manifest" .tsv)
+    [ "${version##*-v}" -gt 13 ] || continue
+    while IFS='|' read -r name rest; do
+        rm "$tampered/migrations/$name.sql"
+    done < "$manifest"
+    : > "$tampered/$version.tsv"
+done
+cp "$root"/migrations/033_activity_policy_sections_reconciliation.sql "$tampered/migrations/"
+MIGRATE_DB="$test_db" sh "$tampered/migrate.sh"
+assert_sql "NOT EXISTS (SELECT FROM schema_migrations WHERE name='059_activity_lifecycle_evidence')"
 sql <<'SQL'
 CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-9]|2[0-8])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-9]|2[0-9]|3[01])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
   '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');

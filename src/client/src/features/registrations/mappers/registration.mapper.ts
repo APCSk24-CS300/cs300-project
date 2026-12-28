@@ -86,6 +86,7 @@ export function mapActivityDetail(dto: ActivityDetailDTO): ActivityRegistrationD
     eligibilityNotes: dto.eligibilityNotes ?? null,
     eligibleFaculties: (dto.eligibleFaculties ?? []).map((f) => ({ id: f.id, name: f.name })),
     eligible: dto.eligible,
+    ineligibleReason: (dto as { ineligibleReason?: "TERM_NOT_IN_PROGRAM" | null }).ineligibleReason ?? null,
     sessions: (dto.sessions ?? []).map(mapActivitySession),
     hasSelectableSessions: (dto.sessions ?? []).length > 1,
     minSessionsRequired: dto.minAttendedSessions ?? dto.minSessionsRequired ?? null,

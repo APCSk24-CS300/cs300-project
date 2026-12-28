@@ -30,7 +30,7 @@ export interface Campus extends Audited, Named {
 export interface Building extends Audited, Named { buildingId: string, campusId: string, code: string, isActive: boolean }
 export type RoomType = 'hall' | 'classroom' | 'lab' | 'office' | 'outdoor' | 'other';
 export interface Room extends Audited, Named {
-	roomId: string, buildingId: string, campusId: string, code: string, type: RoomType, capacity: number | null, accessible: boolean, isActive: boolean
+	roomId: string, buildingId: string, campusId: string, code: string, floor: string | null, type: RoomType, capacity: number | null, accessible: boolean, isActive: boolean
 }
 export const ORGANIZATION_TYPES = ['club', 'faculty', 'department', 'student_affairs_office', 'office', 'union', 'association', 'center', 'external'] as const;
 export type ReferenceOrganizationType = (typeof ORGANIZATION_TYPES)[number];
@@ -40,7 +40,7 @@ export interface ReferenceOrganization {
 }
 export interface ReferenceRemoval { outcome: 'deleted' | 'deactivated', references: number }
 
-export interface LookupRoom { roomId: string, code: string, nameVi: string, nameEn: string, name: string, type: RoomType, capacity: number | null, accessible: boolean }
+export interface LookupRoom { roomId: string, code: string, nameVi: string, nameEn: string, name: string, floor: string | null, type: RoomType, capacity: number | null, accessible: boolean }
 export interface LookupBuilding { buildingId: string, code: string, nameVi: string, nameEn: string, name: string, rooms: LookupRoom[] }
 export interface LookupCampus {
 	campusId: string, code: string, nameVi: string, nameEn: string, name: string, address: string | null, mapUrl: string | null,

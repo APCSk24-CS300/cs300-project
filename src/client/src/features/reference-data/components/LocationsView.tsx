@@ -36,9 +36,9 @@ const campusFormOf = (c: Campus): CampusForm => ({
 });
 const blankBuilding = (campusId: string): BuildingForm => ({ campusId, code: "", nameVi: "", nameEn: "", isActive: true });
 const buildingFormOf = (b: Building): BuildingForm => ({ campusId: b.campusId, code: b.code, nameVi: b.nameVi, nameEn: b.nameEn, isActive: b.isActive });
-const blankRoom = (buildingId: string): RoomForm => ({ buildingId, code: "", nameVi: "", nameEn: "", type: "classroom", capacity: "", accessible: false, isActive: true });
+const blankRoom = (buildingId: string): RoomForm => ({ buildingId, code: "", nameVi: "", nameEn: "", floor: "", type: "classroom", capacity: "", accessible: false, isActive: true });
 const roomFormOf = (r: Room): RoomForm => ({
-  buildingId: r.buildingId, code: r.code, nameVi: r.nameVi, nameEn: r.nameEn, type: r.type,
+  buildingId: r.buildingId, code: r.code, nameVi: r.nameVi, nameEn: r.nameEn, floor: r.floor ?? "", type: r.type,
   capacity: r.capacity === null ? "" : String(r.capacity), accessible: r.accessible, isActive: r.isActive,
 });
 
@@ -130,6 +130,7 @@ export function LocationsView() {
   const roomColumns = (building: Building): Column<Room>[] => [
     { key: "code", header: tc("code"), className: "whitespace-nowrap font-semibold text-heading", cell: (r) => r.code },
     { key: "name", header: tc("nameVi"), cell: (r) => localName(r) },
+    { key: "floor", header: t("floor"), className: "whitespace-nowrap", cell: (r) => r.floor ?? "—" },
     { key: "type", header: t("type"), className: "whitespace-nowrap", cell: (r) => t(`roomTypes.${r.type}`) },
     { key: "capacity", header: t("capacity"), className: "whitespace-nowrap", cell: (r) => r.capacity ?? "—" },
     { key: "accessible", header: t("accessible"), cell: (r) => (r.accessible ? tc("yes") : tc("no")) },
@@ -282,6 +283,9 @@ export function LocationsView() {
               </FormField>
               <FormField label={t("capacity")} size="comfortable" error={error("capacity")}>
                 <TextInput type="number" min={0} value={roomDraft.capacity} onChange={(e) => setRoomDraft({ ...roomDraft, capacity: e.target.value })} />
+              </FormField>
+              <FormField label={t("floor")} size="comfortable" hint={t("floorHint")} error={error("floor")}>
+                <TextInput value={roomDraft.floor} maxLength={20} onChange={(e) => setRoomDraft({ ...roomDraft, floor: e.target.value })} />
               </FormField>
             </div>
             <CheckboxField label={t("accessible")} checked={roomDraft.accessible} onChange={(accessible) => setRoomDraft({ ...roomDraft, accessible })} />

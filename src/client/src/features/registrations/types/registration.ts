@@ -55,6 +55,8 @@ export interface ActivityRegistrationDetail extends OpenActivity {
   /** Empty means every faculty may register. */
   eligibleFaculties: { id: string; name: string }[];
   eligible: boolean | null;
+  /** UI-009: why `eligible` is false when it is not a participation filter of the activity. */
+  ineligibleReason?: "TERM_NOT_IN_PROGRAM" | null;
   sessions: ActivitySession[];
   /** Sessions can be chosen when there is more than one. */
   hasSelectableSessions: boolean;

@@ -1143,7 +1143,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 					now()-interval '3 days',CASE WHEN $4 THEN 'draft' WHEN $5 THEN 'published' ELSE 'completed' END,$3,1
 				FROM "Activity" seed JOIN "OrganizationMember" m USING (organization_id)
 				WHERE m.user_id=$3 AND m.scope_level IS NOT NULL AND m.starts_at<=now() AND (m.ends_at IS NULL OR m.ends_at>now())
-				ORDER BY seed.activity_id LIMIT 1`,[activityId,source.semesterId,reviewer,publish,automatic]);
+				AND seed.category_id IS NOT NULL ORDER BY seed.activity_id LIMIT 1`,[activityId,source.semesterId,reviewer,publish,automatic]);
 			assert.equal(activity.rowCount,1);
 			await db.query('INSERT INTO "ActivityManage"(activity_id,user_id) VALUES ($1,$2)',[activityId,reviewer]);
 			if (publish && (baseRuleKey || unscoredMode === 'outcome_deferred')) {

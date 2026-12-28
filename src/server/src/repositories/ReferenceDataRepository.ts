@@ -71,7 +71,7 @@ const DESCRIPTORS: Record<SimpleEntity, Descriptor> = {
 	},
 	room: {
 		table: 'Room', idColumn: 'room_id', idField: 'roomId', audit: 'Room',
-		columns: { buildingId: c('building_id', 'int'), ...named, type: c('type'), capacity: c('capacity', 'int'), accessible: c('accessible', 'bool'), isActive: c('is_active', 'bool') },
+		columns: { buildingId: c('building_id', 'int'), ...named, floor: c('floor'), type: c('type'), capacity: c('capacity', 'int'), accessible: c('accessible', 'bool'), isActive: c('is_active', 'bool') },
 		extra: { campusId: 'b.campus_id::text' }, joins: 'JOIN "Building" b ON b.building_id = t.building_id', order: 'b.campus_id, b.code, t.code', active: true,
 		references: 'SELECT count(*) AS n FROM "ActivitySchedule" WHERE room_id = $1',
 		filters: (f, bind) => [

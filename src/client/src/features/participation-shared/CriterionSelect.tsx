@@ -6,7 +6,7 @@ import { inputClasses } from "@/components/ui/TextInput";
 
 export type CriterionBranch = { key:string; label:string };
 export type CriterionOption = { value:string; label:string; path?:readonly CriterionBranch[]; disabled?:boolean };
-type Props = AriaAttributes & { id?:string; value:string | readonly string[]; placeholder?:string; disabled?:boolean; className?:string; options:CriterionOption[]; onValueChange:(value:string)=>void; renderHeader?:(actions:{choose:(option:CriterionOption)=>void; reveal:(option:CriterionOption)=>void})=>ReactNode };
+type Props = AriaAttributes & { id?:string; value:string; disabled?:boolean; className?:string; options:CriterionOption[]; onValueChange:(value:string)=>void; renderHeader?:(actions:{choose:(option:CriterionOption)=>void; reveal:(option:CriterionOption)=>void})=>ReactNode };
 type TreeNode = { key:string; order:string; label:string; children:Map<string,TreeNode>; leaves:CriterionOption[] };
 
 function buildTree(options:CriterionOption[]) {
@@ -30,21 +30,18 @@ function selectedPath(option:CriterionOption|undefined) {
 }
 
 /** One disclosure tree. Only actual authorized options are selectable; parent labels are never submitted. */
-export function CriterionSelect({options,value,placeholder,onValueChange,disabled,className,id,renderHeader,"aria-required":_required,...aria}:Props) {
+export function CriterionSelect({options,value,onValueChange,disabled,className,id,renderHeader,"aria-required":_required,...aria}:Props) {
  const [open,setOpen]=useState(false), [expanded,setExpanded]=useState<string[]>([]);
  const root=useRef<HTMLDivElement>(null), trigger=useRef<HTMLButtonElement>(null), panel=useRef<HTMLDivElement>(null);
- const multiple=typeof value !== "string";
- const chosen=(option:CriterionOption)=>multiple ? value.includes(option.value) : option.value===value;
- const selected=options.filter(chosen);
- const caption=selected.map(option=>option.label).join(", ") || placeholder || options[0]?.label || "—";
+ const selected=options.find(item=>item.value===value);
  const tree=buildTree(options);
  useEffect(()=>{
   if(!open)return;
   const close=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false);};
   document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);
  },[open]);
- function show() { setExpanded(selected.flatMap(selectedPath));setOpen(true); }
- function choose(option:CriterionOption) { if(option.disabled||disabled)return;onValueChange(option.value);if(multiple)return;setOpen(false);trigger.current?.focus(); }
+ function show() { setExpanded(selectedPath(selected));setOpen(true); }
+ function choose(option:CriterionOption) { if(option.disabled||disabled)return;onValueChange(option.value);setOpen(false);trigger.current?.focus(); }
  function keydown(event:KeyboardEvent<HTMLDivElement>) {
   if(event.key==="Escape"&&open){event.preventDefault();event.stopPropagation();setOpen(false);trigger.current?.focus();return;}
   if(!open||!panel.current||!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
@@ -56,9 +53,9 @@ export function CriterionSelect({options,value,placeholder,onValueChange,disable
  }
  const rowClass="flex w-full items-start justify-between gap-2 rounded-md py-2.5 pr-3 text-left text-sm text-heading hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60";
  function leaf(option:CriterionOption,depth=0) {
-  return <button type="button" key={option.value} data-criterion-value={option.value} disabled={option.disabled} aria-pressed={chosen(option)}
-   onClick={()=>choose(option)} style={{paddingLeft:12+depth*20}} className={cn(rowClass,chosen(option)&&"bg-primary/10 font-medium text-primary")}>
-    <span className="min-w-0 break-words">{option.label}</span>{chosen(option)&&<span aria-hidden="true" className="shrink-0 text-primary">✓</span>}
+  return <button type="button" key={option.value} data-criterion-value={option.value} disabled={option.disabled} aria-pressed={option.value===value}
+   onClick={()=>choose(option)} style={{paddingLeft:12+depth*20}} className={cn(rowClass,option.value===value&&"bg-primary/10 font-medium text-primary")}>
+    <span className="min-w-0 break-words">{option.label}</span>{option.value===value&&<span aria-hidden="true" className="shrink-0 text-primary">✓</span>}
    </button>;
  }
  function branch(node:TreeNode,depth:number) {
@@ -79,8 +76,8 @@ export function CriterionSelect({options,value,placeholder,onValueChange,disable
  }
  return <div ref={root} data-criterion-select="true" className="relative min-w-0" onKeyDown={keydown} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
   <button ref={trigger} type="button" id={id} {...aria} aria-expanded={open&&!disabled} disabled={disabled} onClick={()=>open?setOpen(false):show()}
-   className={cn(inputClasses,"flex items-center justify-between gap-2 text-left",open&&"border-primary",!value.length&&"text-placeholder",className)}>
-   <span className="min-w-0 truncate" title={caption}>{caption}</span><span aria-hidden="true">{open?"▴":"▾"}</span>
+   className={cn(inputClasses,"flex items-center justify-between gap-2 text-left",open&&"border-primary",!value&&"text-placeholder",className)}>
+   <span className="min-w-0 truncate" title={selected?.label}>{selected?.label??options[0]?.label??"—"}</span><span aria-hidden="true">{open?"▴":"▾"}</span>
   </button>
   {open&&!disabled&&<div ref={panel} className="absolute z-30 mt-1 max-h-[min(55vh,24rem)] w-full overflow-y-auto overscroll-contain rounded-lg border border-divider bg-surface p-1 shadow-lg">
    {renderHeader?.({choose: option => { const exact=options.find(item=>item.value===option.value); if(exact)choose(exact); }, reveal: option => { const exact=options.find(item=>item.value===option.value); if(exact&&!exact.disabled){setExpanded(selectedPath(exact));} }})}

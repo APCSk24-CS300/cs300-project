@@ -2913,7 +2913,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a registration as the activity manager
-         * @description Managers may cancel a Confirmed registration on an assigned published activity strictly before the first session starts, or remove a Waitlisted entry until the last session ends. Both require a reason. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+         * @description Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
          */
         post: operations["cancelRegistrationAsManager"];
         delete?: never;
@@ -6875,11 +6875,6 @@ export interface components {
                 name?: string;
             }[];
             eligible: boolean;
-            /**
-             * @description UI-009. TERM_NOT_IN_PROGRAM when every session falls in a regular semester 3 (HK3) term of an active calendar of one academic year, and the student's own program calendar for that year has no HK3 and no regular term on those dates; `eligible` is then false and registering or joining the waiting list answers 409 NOT_ELIGIBLE. Null otherwise, including students with no program or no calendar.
-             * @enum {string|null}
-             */
-            ineligibleReason?: "TERM_NOT_IN_PROGRAM" | null;
             sessions: components["schemas"]["ActivityRegistrationSession"][];
             minSessionsRequired: number | null;
             /** Format: date-time */
@@ -7227,8 +7222,6 @@ export interface components {
             hasProposal: boolean;
             canConfirm: boolean;
             ruleBoundScoring?: boolean;
-            /** @description Eligible official participation is the bound internal Base authority. */
-            officialBaseConfirmation?: boolean;
             /**
              * @description Approved historical activity scoring mode, when resolved.
              * @enum {string}
@@ -8365,8 +8358,6 @@ export interface components {
             nameEn?: string;
             /** @description Resolved for the user locale: vi → en → code. */
             name: string;
-            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
-            floor?: string | null;
             /** @enum {string} */
             type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
             capacity: number | null;
@@ -8382,8 +8373,6 @@ export interface components {
             code: string;
             nameVi: string;
             nameEn: string;
-            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
-            floor?: string | null;
             /** @enum {string} */
             type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
             capacity?: number | null;
@@ -8401,8 +8390,6 @@ export interface components {
             code?: string;
             nameVi?: string;
             nameEn?: string;
-            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
-            floor?: string | null;
             /** @enum {string} */
             type?: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
             capacity?: number | null;
@@ -8489,8 +8476,6 @@ export interface components {
                     nameEn?: string;
                     /** @description Resolved for the user locale: vi → en → code. */
                     name: string;
-                    /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
-                    floor?: string | null;
                     /** @enum {string} */
                     type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
                     capacity?: number | null;
@@ -15545,7 +15530,6 @@ export interface operations {
                 date?: string;
                 location?: string;
                 topic?: "A" | "B" | "neither";
-                /** @description Comma-separated published Base criterion IDs. Matches any selected ID. */
                 scoreCriterionId?: string;
                 registrationStatus?: "upcoming" | "open" | "full" | "closed";
                 /** @description 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole. */
@@ -15574,16 +15558,10 @@ export interface operations {
                                 /** @description Accepted active query filters. */
                                 filters?: Record<string, never>;
                                 items?: components["schemas"]["ActivityDiscoverySummary"][];
-                                /** @description Published Base criteria across visible activities, independent of search, returned on page 1. */
+                                /** @description Published scoring criteria across visible activities, returned on page 1. */
                                 scoreCriteria?: {
                                     value: string;
                                     label: string;
-                                    sectionCode?: string | null;
-                                    categoryCode?: string | null;
-                                    sectionVi?: string | null;
-                                    sectionEn?: string | null;
-                                    categoryVi?: string | null;
-                                    categoryEn?: string | null;
                                 }[];
                                 pagination?: {
                                     page: number;

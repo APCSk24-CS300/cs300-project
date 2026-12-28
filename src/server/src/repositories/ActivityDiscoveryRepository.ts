@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { ActivityDiscoveryDetail, ActivityDiscoveryStore, ActivityDiscoverySummary, PublishedCriterion } from '../types/ActivityDiscovery.ts';
+import type { ActivityDiscoveryDetail, ActivityDiscoveryStore, ActivityDiscoverySummary } from '../types/ActivityDiscovery.ts';
 import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.ts';
 import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery.ts';
 import { textToDoc } from '../helper/richDocument.ts';
@@ -89,14 +89,11 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 	private readonly pool: Pool;
 	constructor(pool: Pool) { this.pool = pool; }
 
- async publishedScoreCriteria():Promise<PublishedCriterion[]> {
-  const {rows}=await this.pool.query<PublishedCriterion>(`SELECT DISTINCT pts.criterion_id::text AS value, pts.criterion_name AS label,
-   pts.section_code AS "sectionCode", pts.category_code AS "categoryCode",
-   pts.section_vi AS "sectionVi", pts.section_en AS "sectionEn",
-   pts.category_vi AS "categoryVi", pts.category_en AS "categoryEn"
+ async publishedScoreCriteria():Promise<{value:string;label:string}[]> {
+  const {rows}=await this.pool.query<{value:string;label:string}>(`SELECT DISTINCT pts.criterion_id::text AS value, pts.criterion_name AS label
    FROM activity_published_points_v pts JOIN "Activity" a ON a.activity_id=pts.activity_id
    WHERE a.status IN ('published','ongoing','completed') AND pts.base_points IS NOT NULL AND pts.criterion_id IS NOT NULL AND pts.criterion_name IS NOT NULL
-   ORDER BY "sectionCode",value`);
+   ORDER BY label,value`);
   return rows;
  }
 

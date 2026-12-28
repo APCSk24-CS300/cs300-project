@@ -1,4 +1,3 @@
-import type { OfficialBase } from '../services/OfficialBase.ts';
 import type { PoolClient } from 'pg';
 import { paged, type PageParams } from '../helper/adminResponses.ts';
 import { verificationDeadlineInterval } from '../helper/verificationTime.ts';
@@ -17,7 +16,6 @@ export interface BaseScoreDecision {
 	state: 'effective' | 'held' | 'ineligible' | 'not_applicable' | 'suppressed' | 'duplicate';
 	points: number | null;
 	reason?: string;
-	officialBase?: OfficialBase;
 	recordId?: string;
 	eventRevision?: number;
 }

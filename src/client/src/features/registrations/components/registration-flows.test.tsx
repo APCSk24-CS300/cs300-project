@@ -277,20 +277,6 @@ describe("MyRegistrationsView (UC-11, UC-12, UC-13 A7)", () => {
 });
 
 describe("ManagerRegistrationsView (UC-14)", () => {
-  it("hides confirmed cancellation at first start while keeping the waitlist action", async () => {
-    signInAs(MANAGER);
-    updateRegistrationDb(db => {
-      const activity = db.activities.find(row => row.id === "ACT-M03")!;
-      activity.sessions[0]!.startsAt = new Date(Date.now() - 1000).toISOString();
-    });
-    renderWithProviders(<ManagerRegistrationsView />);
-    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Activity" }), "ACT-M03");
-    const table = await screen.findByRole("table", { name: REGISTRATION_CONTENT.manager.tableCaption });
-    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(5));
-    expect(within(table).queryByRole("button", { name: /Cancel registration of/ })).toBeNull();
-    expect(within(table).getByRole("button", { name: /Remove/ })).toBeEnabled();
-  });
-
   it("shows the first assigned activity, filters, and cancels with a reason", async () => {
     signInAs(MANAGER);
     renderWithProviders(<ManagerRegistrationsView />);

@@ -209,7 +209,6 @@ export class FakeRegistrationStore implements RegistrationStore {
 		const store = this;
 		const find = (id: string) => store.state.registrations.find((r) => r.id === id);
 		return {
-			async isManager(id) { return store.isManager(id, activityId); },
 			async activity() { return store.findActivity(activityId); },
 			async student(userId: string) { return store.findStudent(userId); },
 			async missingTerm(userId: string) { return store.missingTerm(activityId, userId); },

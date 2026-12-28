@@ -1,4 +1,3 @@
-import { officialBaseDigest } from '../../src/services/OfficialBase.ts';
 import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
@@ -170,11 +169,6 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 	});
 });
 
-const b1 = process.env.B1_RUNTIME_URL !== undefined;
-if (b1) {
-	assert.ok(process.env.DB03_A2_TEST_DATABASE_URL);
-	assert.deepEqual(Object.keys(process.env).filter(name=>name.startsWith('DB03_') && name !== 'DB03_A2_TEST_DATABASE_URL'),[]);
-}
 const consumptionConnection = process.env.DB03_A2_TEST_DATABASE_URL;
 test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding', { skip: !consumptionConnection }, async t => {
 	const url = new URL(consumptionConnection!);
@@ -185,29 +179,10 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 	let fixtureCommitted = false;
 	try {
 		await db.query("BEGIN; SET LOCAL timezone = 'UTC'");
-		if (b1) {
-			assert.match(process.env.B1_FIXTURE_TAG ?? '',/^b1-[0-9a-f]{32}$/);
-			assert.equal((await db.query("SELECT current_setting('b1.fixture_tag',true) AS tag")).rows[0].tag,process.env.B1_FIXTURE_TAG);
-		}
-		if (process.env.P2_RUNTIME_URL) {
-			assert.equal(url.username,'postgres');
-			const runtime = new URL(process.env.P2_RUNTIME_URL);
-			assert.deepEqual([runtime.protocol,runtime.host,runtime.pathname,runtime.username],['postgresql:','127.0.0.1:15434','/myHCMUS','app_runtime']);
-			assert.equal(runtime.search,'');
-			assert.equal(runtime.hash,'');
-			if (b1) assert.equal(process.env.B1_RUNTIME_URL,process.env.P2_RUNTIME_URL);
-			assert.match(process.env.P2_FIXTURE_TAG ?? '',/^p2-[0-9a-f]{32}$/);
-			assert.equal((await db.query("SELECT current_setting('p2.fixture_tag',true) AS tag")).rows[0].tag,process.env.P2_FIXTURE_TAG);
-			if (!b1) {
-				const { verifyActivityClock } = await import('../helpers/p2ActivityClock.ts');
-				await verifyActivityClock(pool,runtime.href);
-				console.info('P2 app_runtime cancellation, UC21 cutoff and concurrent completion passed');
-			}
-		}
 		const archivedSemesterId = '847102';
 		const r6c = process.env.DB03_R6C_TEST === 'yes';
 		const d3b = process.env.DB03_R6D_P2_TEST === 'yes';
-		const initializedCurrent = Boolean(process.env.P2_RUNTIME_URL) || b1 || d3b && process.env.DB03_R6D_P2_CURRENT_TEST === 'yes';
+		const initializedCurrent = d3b && process.env.DB03_R6D_P2_CURRENT_TEST === 'yes';
 		assert.ok(!d3b || r6c, 'The P2 publication fixture uses the R6C sealed handbook');
 		const c4 = process.env.DB03_R6C_C4_TEST === 'yes';
 		const c5 = process.env.DB03_R6C_C5_TEST === 'yes';
@@ -215,34 +190,16 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 		const d4School = process.env.DB03_R6D_D4_SCHOOL_TEST === 'yes';
 		const school = d4School || process.env.DB03_R6D_D2A_SCHOOL_TEST === 'yes';
 		assert.ok(!school || !(r6c || c4 || c5 || d1 || process.env.DB03_R6B_PROOF_TEST === 'yes'));
-		const seededCurrent = b1 || school ? await readCurrentSemester(db) : null;
+		const seededCurrent = school ? await readCurrentSemester(db) : null;
 		assert.ok(!seededCurrent || seededCurrent.kind === 'resolved' || seededCurrent.kind === 'missing');
 		const semesterId = seededCurrent?.kind === 'resolved' ? seededCurrent.semester.id : '847101';
 		const actor = 'SEED-ADMIN';
 		if (seededCurrent?.kind !== 'resolved') {
 			await db.query(`INSERT INTO "Semester" VALUES
-				($1,'12098',(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + CASE WHEN $2 THEN -40 ELSE 365 END,
-				 (statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + CASE WHEN $2 THEN 10 ELSE 540 END)`,
-				[semesterId,b1 || r6c || c4 || c5 || d1 || school]);
+				($1,'12098',CURRENT_DATE + CASE WHEN $2 THEN -40 ELSE 365 END,CURRENT_DATE + CASE WHEN $2 THEN 10 ELSE 540 END)`,
+				[semesterId,r6c || c4 || c5 || d1 || school]);
 		}
 		await db.query(`INSERT INTO "Semester" VALUES ($1,'22098',CURRENT_DATE+541,CURRENT_DATE+720)`,[archivedSemesterId]);
-		if (b1 || process.env.P2_RUNTIME_URL) {
-			// The numbered seed has 20261 only. Supply the handbook's synthetic HK1
-			// calendar anchor when absent, without ever editing an existing semester.
-			await db.query(`INSERT INTO "Semester"(semester_id,quarter_academic_year,starts_at,ends_at)
-				VALUES (20201,'12020','2020-09-01','2021-01-31') ON CONFLICT (semester_id) DO NOTHING`);
-			const current = await readCurrentSemester(db);
-			assert.equal(current.kind,'resolved');
-			assert.equal(current.semester.id,semesterId);
-			const { rows:[target] } = await db.query(`SELECT s.semester_id::text AS id, s.starts_at, s.ends_at,
-				s.starts_at<=((statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-2)
-					AND s.starts_at>=first_term.starts_at AS applicable,
-				NOT EXISTS (SELECT FROM "SemesterTrainingPolicy" b WHERE b.semester_id=s.semester_id) AS unbound
-				FROM "Semester" s CROSS JOIN "Semester" first_term WHERE s.semester_id=$1 AND first_term.semester_id=$2`,
-			[semesterId,JSON.parse(readFileSync(new URL('../../../db/datasets/handbook-policy-b1.json', import.meta.url),'utf8')).definition.effectiveFromSemesterId]);
-			console.info('B1 owner calendar',seededCurrent?.kind,target);
-			assert.ok(target?.applicable && target.unbound,'Requires an unbound term covering the completed schedule and B1 applicability');
-		}
 		// Provision only the fixture transaction. Keep the catalogue, binding and seal triggers enabled.
 		for (const table of ['TrainingPolicy', 'TrainingPolicySection', 'TrainingPolicyRule', 'SemesterTrainingPolicy', 'AuditLog']) {
 			await db.query(`GRANT INSERT ON "${table}" TO training_policy_publisher;
@@ -253,7 +210,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 			CREATE POLICY db03_fixture_lock ON "Semester" FOR UPDATE TO training_policy_publisher USING (true) WITH CHECK (false);
 			GRANT USAGE ON SEQUENCE "AuditLog_audit_id_seq" TO training_policy_publisher`);
 
-		async function admitCatalogue(semesterId:string, handbook:boolean, handbookVersion?:'b1'|'d1'|'d4'|'d1-school-wide') {
+		async function admitCatalogue(semesterId:string, handbook:boolean, handbookVersion?:'d1'|'d4'|'d1-school-wide') {
 			const fixture = handbook ? JSON.parse(readFileSync(new URL('../fixtures/handbook-v3-a1.json', import.meta.url), 'utf8')) :
 				JSON.parse(readFileSync(new URL('../fixtures/training-policy-a1-vectors.json', import.meta.url), 'utf8')).policies.C;
 			fixture.definition.effectiveFromSemesterId = semesterId;
@@ -270,7 +227,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 			assert.equal(compiled.status, 'valid');
 			const { rows: [time] } = await db.query(`SELECT CASE WHEN $2 THEN clock_timestamp() ELSE least(clock_timestamp(),
 					(starts_at::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') - interval '1 day') END AS now
-					FROM "Semester" WHERE semester_id=$1`,[semesterId,initializedCurrent && (handbookVersion === 'd4' || handbookVersion === 'b1')]);
+					FROM "Semester" WHERE semester_id=$1`,[semesterId,initializedCurrent && handbookVersion === 'd4']);
 			const receipt = {
 				policyKey: compiled.policyKey, schemaVersion: compiled.schemaVersion, evaluator: compiled.evaluator,
 				canonicalization: compiled.canonicalization, packageDigest: compiled.digest, ...compiled.scope,
@@ -299,7 +256,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 			[actor, receipt.policyKey, receipt, receipt.publishedAt]);
 			return { receipt,binding,compiled,firstCategory:compiled.canonicalPackage.sections[0].category };
 		}
-		const catalogue = await admitCatalogue(semesterId,b1 || r6c || c4 || c5,b1 ? 'b1' : d1 || d3b ? 'd4' : undefined);
+		const catalogue = await admitCatalogue(semesterId,r6c || c4 || c5,d1 || d3b ? 'd4' : undefined);
 		const { receipt,binding,firstCategory } = catalogue;
 		await db.query('SAVEPOINT sealed');
 		await assert.rejects(db.query(`INSERT INTO "TrainingPolicySection"(policy_key,section_key,category,storage_profile)
@@ -319,14 +276,6 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 		await db.query('ROLLBACK TO SAVEPOINT raw_binding; SET LOCAL ROLE training_policy_publisher');
 		let boundAt = receipt.publishedAt;
 		if (initializedCurrent) {
-			if (b1) {
-				// 047 grants the publisher id and dates, not the display code.
-				// Use 028's actual local day and count every visible matching term.
-				const { rows } = await db.query(`SELECT s.semester_id::text AS id,s.starts_at,s.ends_at FROM "Semester" s
-					WHERE (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN s.starts_at AND s.ends_at`);
-				console.info('B1 publisher calendar',rows);
-				assert.deepEqual(rows.map(row=>row.id),[semesterId]);
-			}
 			const { rows: [current] } = await db.query<{ stamp: string }>(`
 				INSERT INTO "SemesterTrainingPolicy"(semester_id,policy_key,interpretation_revision,approved_by_user_id,
 					approval_ref,publication_ref,approved_at,published_at,initialized_current)
@@ -407,208 +356,6 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 		}
 		const reviewer = 'SEED-MANAGER';
 		const verified = <T,>(value:T) => ({ status:'verified' as const,value });
-
-		if (b1) {
-			const rules:Record<string,number> = {
-				'1.9.seminar':5,
-				'2.2.course-feedback':5,
-				'2.3.social-survey':5,
-				'3.1.university-or-higher':10,
-				'3.1.faculty':5,
-				'3.3.mobilization':5,
-				'3.8.admission-career-fair':5,
-				'3.9.university-history':5,
-				'3.10.consultation-dialogue':5,
-				'4.2.blood-donation':10,
-				'4.5.donation-drive':3,
-				'4.6.public-education':10,
-			};
-			const url = new URL(process.env.B1_RUNTIME_URL!);
-			assert.notEqual(url.username,new URL(consumptionConnection!).username);
-			assert.equal((await db.query('SELECT count(*)::int AS n FROM "SemesterTrainingPolicy" WHERE policy_key=$1',[receipt.policyKey])).rows[0].n,1);
-			assert.deepEqual([url.hostname,url.port,url.pathname,url.username],
-				['127.0.0.1','15434','/myHCMUS','app_runtime']);
-			assert.equal(receipt.packageDigest,officialBaseDigest);
-			assert.deepEqual(catalogue.compiled.canonicalPackage.rules
-				.filter(rule=>rule.metadata.scoring.allowedLanes.includes('base_activity')).map(rule=>rule.ruleKey).sort(),
-				Object.keys(rules).sort());
-			const activities = [...Object.keys(rules),undefined];
-			const executed = new Set<string>();
-			const faultRule = Object.keys(rules)[0];
-			const fault = 'B1-ROLLBACK';
-			await seedOfficialActivity(fault,['b1-rollback'],faultRule);
-			for (const [index,rule] of activities.entries()) {
-				await seedOfficialActivity('B1-'+index,['b1-user-'+index,'b1-absent-'+index],rule);
-			}
-			// Remove transaction-only producer privileges before opening the runtime pool.
-			await db.query('RESET SESSION AUTHORIZATION; SET CONSTRAINTS ALL IMMEDIATE');
-			for (const table of ['TrainingPolicy','TrainingPolicySection','TrainingPolicyRule','SemesterTrainingPolicy','AuditLog']) {
-				await db.query('DROP POLICY db03_fixture_insert ON "'+table+'"; REVOKE INSERT ON "'+table+'" FROM training_policy_publisher');
-			}
-			await db.query(`DROP POLICY db03_fixture_lock ON "Semester";
-				REVOKE UPDATE (semester_id) ON "Semester" FROM training_policy_publisher;
-				REVOKE SELECT (definition) ON "TrainingPolicy" FROM training_policy_publisher;
-				REVOKE USAGE ON SEQUENCE "AuditLog_audit_id_seq" FROM training_policy_publisher;
-				DELETE FROM "AttendanceListMember" WHERE activity_id LIKE 'B1-%' AND student_id LIKE 'b1-absent-%';
-				COMMIT`);
-			fixtureCommitted = true;
-			const runtime = new Pool({ connectionString:url.href });
-			assert.equal((await runtime.query("SELECT current_setting('b1.fixture_tag',true) AS tag")).rows[0].tag,process.env.B1_FIXTURE_TAG);
-			t.after(()=>runtime.end());
-			const identity = (await runtime.query('SELECT session_user,current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
-			assert.deepEqual(identity,{ session_user:'app_runtime',current_user:'app_runtime',rolsuper:false,rolbypassrls:false });
-			assert.equal((await runtime.query('SELECT public.phase_d_scoring_claims() AS claim')).rows[0].claim,null);
-			console.info('B1 runtime',identity,'unsigned scope empty');
-			const verification = new ParticipationVerificationService(runtime,'approved_binding',normalActivityEligibility);
-			async function preview(activityId:string) {
-				return withTransaction(runtime, async client => {
-					await attendanceAccess(client,reviewer,activityId,false);
-					const review = await readOfficialParticipationReview(client,activityId,'approved_binding',true,false,normalActivityEligibility,false,reviewer);
-					assert.deepEqual(review.blockers,[]);
-					assert.ok(review.plan);
-					return { ...review, etag:'"' + review.revision + '"' };
-				});
-			}
-			if (process.env.P2_RUNTIME_URL) {
-				const { ActivityDiscoveryRepository } = await import('../../src/repositories/ActivityDiscoveryRepository.ts');
-				const discovery = new ActivityDiscoveryRepository(runtime);
-				const criteria = await discovery.publishedScoreCriteria();
-				assert.equal(new Set(criteria.map(item=>item.sectionCode)).size,11);
-				const variants = criteria.filter(item=>item.sectionCode==='3.1');
-				assert.equal(variants.length,2);
-				assert.ok(variants.every(item=>item.sectionEn && item.sectionVi && item.categoryEn && item.categoryVi));
-				const filters = { scoreCriterionId:variants.map(item=>item.value), q:'B1-' };
-				const ids = (await discovery.list('b1-user-3',filters)).map(item=>item.id);
-				assert.deepEqual(ids.sort(),['B1-3','B1-4']);
-				assert.equal((await discovery.list('b1-user-3',filters,undefined,{limit:1,offset:1})).length,1);
-				assert.deepEqual(await discovery.list('b1-user-3',{ ...filters,q:'no-matching-title' }),[]);
-				assert.ok((await discovery.publishedScoreCriteria()).length>=12);
-				const { ManagerActivityRepository } = await import('../../src/repositories/ManagerActivityRepository.ts');
-				await new ManagerActivityRepository(runtime).completeElapsed('B1-2');
-				const first = await preview('B1-3');
-				assert.equal((await verification.confirm(reviewer,'B1-3',first.etag,true)).awardedCredits,1);
-				const closure = new ActivityScoringClosure(runtime);
-				const review = await closure.review(reviewer,'B1-3');
-				assert.ok('subjects' in review);
-				assert.equal(review.subjects[0]?.status,'feedback_pending');
-				console.info('P2 B1 published sections, variants, pagination, official verification and closure feedback guard passed');
-				return;
-			}
-			const count = async (activity:string) => (await db.query('SELECT count(*)::int AS n FROM "TrainingScoreRuleLink" WHERE activity_id=$1',[activity])).rows[0].n;
-			await t.test('B1 authority is rechecked and a failed deferred audit restores the complete transaction',async ()=>{
-				const initial = await preview(fault);
-				const submit = () => verification.confirm(reviewer,fault,initial.etag,true);
-				// Office scope survives removal of a direct ActivityManage assignment.
-				const prior = await db.query(`SELECT organization_id,scope_level FROM "OrganizationMember"
-					WHERE user_id=$1 AND scope_level IS NOT NULL`,[reviewer]);
-				assert.ok(prior.rowCount);
-				await db.query('UPDATE "OrganizationMember" SET scope_level=NULL WHERE user_id=$1',[reviewer]);
-				try {
-					await assert.rejects(submit(),{ status:404,code:'NOT_FOUND' });
-					assert.equal(await count(fault),0);
-				} finally {
-					for (const row of prior.rows) await db.query(`UPDATE "OrganizationMember" SET scope_level=$3
-						WHERE user_id=$1 AND organization_id=$2`,[reviewer,row.organization_id,row.scope_level]);
-				}
-				const fresh = await preview(fault);
-				await db.query(`CREATE FUNCTION public.b1_fixture_lineage_failure() RETURNS trigger LANGUAGE plpgsql AS $test$
-					BEGIN
-						IF NEW.entity_id='B1-ROLLBACK' AND NEW.action='participation.list.confirm' THEN
-							NEW.after_values := NEW.after_values - 'baseScores';
-						END IF;
-						RETURN NEW;
-					END
-					$test$;
-					CREATE TRIGGER b1_lineage_fault BEFORE INSERT ON "AuditLog"
-						FOR EACH ROW EXECUTE FUNCTION public.b1_fixture_lineage_failure()`);
-				try {
-					await assert.rejects(verification.confirm(reviewer,fault,fresh.etag,true),{ code:'23514' });
-					assert.equal(await count(fault),0);
-					for (const table of ['ParticipationListVersion','ParticipationConfirmationReplay','ActivityScoreAwardClaim']) {
-						assert.equal((await db.query('SELECT FROM "'+table+'" WHERE activity_id=$1',[fault])).rowCount,0);
-					}
-				} finally {
-					await db.query('DROP TRIGGER b1_lineage_fault ON "AuditLog"; DROP FUNCTION public.b1_fixture_lineage_failure()');
-				}
-				const result = await verification.confirm(reviewer,fault,fresh.etag,true);
-				assert.equal(result.awardedCredits,1);
-			});
-			for (const [index,rule] of activities.entries()) await t.test('B1 '+(rule ?? 'participation only'),async () => {
-				const activity = 'B1-'+index, student = 'b1-user-'+index;
-				const review = await preview(activity);
-				assert.deepEqual(review.participants.map(row=>row.student.studentNumber),[student]);
-				const decision = review.scoring?.decisions.find(row=>row.studentId===student);
-				if (rule) {
-					assert.equal(decision?.state,'effective');
-					assert.equal(decision?.points,rules[rule]);
-					assert.equal(decision?.officialBase?.kind,'official_base_v1');
-					assert.equal(decision?.recordId,undefined);
-				} else assert.equal(decision,undefined);
-				const apply = () => verification.confirm(reviewer,activity,review.etag,true);
-				if (!index) {
-					await db.query('UPDATE "AttendanceList" SET revision=revision+1 WHERE activity_id=$1',[activity]);
-					await assert.rejects(apply(),{ status:412 });
-					assert.equal(await count(activity),0);
-					const fresh = await preview(activity);
-					const submit = () => verification.confirm(reviewer,activity,fresh.etag,true);
-					const race = await Promise.all([submit(),submit()]);
-					assert.deepEqual(race[0],race[1]);
-				} else {
-					const result = await apply();
-					assert.equal(result.awardedCredits,rule ? 1 : 0);
-					assert.deepEqual(await apply(),result);
-				}
-				assert.equal(await count(activity),rule ? 1 : 0);
-				const { rows:claims } = await db.query(`SELECT c.student_id,c.origin,c.state,
-					t.base_points::int AS raw,t.points_awarded::int AS awarded,l.rule_key,l.policy_key
-					FROM "ActivityScoreAwardClaim" c JOIN "TrainingScore" t USING(score_id)
-					JOIN "TrainingScoreRuleLink" l USING(score_id,activity_id) WHERE c.activity_id=$1`,[activity]);
-				assert.deepEqual(claims,rule ? [{ student_id:student,origin:'participation',state:'claimed',
-					raw:rules[rule],awarded:rules[rule],rule_key:rule,policy_key:receipt.policyKey }] : []);
-				assert.equal((await db.query(`SELECT count(*)::int AS n FROM "Participation" p JOIN "Registration" r USING (registration_id)
-					WHERE r.activity_id=$1 AND p.invalidated_at IS NULL`,[activity])).rows[0].n,1);
-				assert.equal((await db.query('SELECT count(*)::int AS n FROM "ParticipationListVersion" WHERE activity_id=$1',[activity])).rows[0].n,1);
-				assert.equal((await db.query('SELECT count(*)::int AS n FROM "TrainingEvidenceState" WHERE activity_id=$1',[activity])).rows[0].n,0);
-				if (!rule) {
-					executed.add('participation only');
-					return;
-				}
-				const result = await withTransaction(runtime,async client=>{
-					await attendanceAccess(client,reviewer,activity,false);
-					await bindF7ScoringSubjects(client,[student],'staff_scoring',reviewer);
-					assert.ok((await client.query('SELECT public.phase_d_scoring_claims() IS NOT NULL AS signed')).rows[0].signed);
-					return readResolvedDeclarativeContributions(client,student,semesterId,receipt.populationRef);
-				});
-				assert.equal(result.kind,'resolved');
-				assert.deepEqual(result.resolution.outcomes.map(row=>row.points),[rules[rule]]);
-				if (rule.startsWith('2.2.')) {
-					assert.equal(result.resolution.subtotals.get(2),5n);
-					assert.equal((await db.query(`SELECT count(*)::int AS n FROM "ActivityTrainingPolicy"
-						WHERE semester_id=$1 AND base_rule_key=$2`,[semesterId,rule])).rows[0].n,1);
-					assert.equal((await db.query(`SELECT count(*)::int AS n FROM "TrainingScoreRuleLink" l
-						JOIN "ActivityScoreAwardClaim" c USING (activity_id,score_id)
-						WHERE l.semester_id=$1 AND l.rule_key=$2 AND c.student_id=$3 AND c.state='claimed'`,
-					[semesterId,rule,student])).rows[0].n,1);
-					const member = await db.query('DELETE FROM "AttendanceListMember" WHERE activity_id=$1 AND student_id=$2 RETURNING *',[activity,student]);
-					assert.equal(member.rowCount,1);
-					await db.query('UPDATE "AttendanceList" SET revision=revision+1 WHERE activity_id=$1',[activity]);
-					const removal = await preview(activity);
-					assert.equal(removal.participants.length,0);
-					assert.equal((await verification.confirm(reviewer,activity,removal.etag,true)).excludedDependentCredits,1);
-					assert.equal(await count(activity),1);
-					await db.query('INSERT INTO "AttendanceListMember" SELECT * FROM jsonb_populate_record(NULL::"AttendanceListMember",$1::jsonb)',[member.rows[0]]);
-					await db.query('UPDATE "AttendanceList" SET revision=revision+1 WHERE activity_id=$1',[activity]);
-					const restore = await preview(activity);
-					assert.equal((await verification.confirm(reviewer,activity,restore.etag,true)).reactivatedCredits,1);
-				}
-				await verification.confirm(reviewer,activity,(await preview(activity)).etag,true);
-				assert.equal(await count(activity),1);
-				console.info('B1 confirmed',rule,decision?.points,'with one native award; absent excluded; signed read matched');
-				executed.add(rule);
-			});
-			assert.equal(executed.size,13);
-			return;
-		}
 
 		if (process.env.DB03_R7A_DISPOSABLE_RUNTIME_URL) {
 			await t.test('R7A committed D1 and D4 on independent app_runtime sessions', async mixed => {
@@ -702,13 +449,8 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 				assert.deepEqual([denied.status,denied.total,denied.provisionalTotal],['unavailable',null,null]);
 				const liveTerm = await readCurrentSemester(db);
 				assert.ok(liveTerm.kind === 'resolved' && liveTerm.semester.id === semesterId,'Fixture requires a uniquely current seeded scoring term');
-				if (process.env.P2_RUNTIME_URL) {
-					// This fixture has no program calendar until the historical term setup below.
-					await http.call('GET','/training-scores/me/current-policy-summary',404,{ actor:students[0] });
-				} else {
-					const current = (await http.call('GET','/training-scores/me/current-policy-summary',200,{ actor:students[0] })).body.data;
-					assert.deepEqual(current,(await http.call('GET',summary,200,{ actor:students[0] })).body.data);
-				}
+				const current = (await http.call('GET','/training-scores/me/current-policy-summary',200,{ actor:students[0] })).body.data;
+				assert.deepEqual(current,(await http.call('GET',summary,200,{ actor:students[0] })).body.data);
 				await http.call('GET',summary + '&studentId=' + students[1],400,{ actor:students[0] });
 				await http.call('GET',summary,403,{ actor:reviewer });
 				if (process.env.DB03_R6D_D2B_TEST === 'yes') {
@@ -1069,35 +811,10 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 							});
 							return;
 						}
-						if (process.env.P2_RUNTIME_URL) {
-							const evidence = new TrainingEvidenceReviewService(runtimePool,reviewedEvidencePublication());
-							const api = await function7Http(runtime,undefined,undefined,undefined,evidence,undefined,undefined,closure);
-							try {
-								const path = '/manager/training-score-evidence/activities/'+deferred.activityId+'/finalization';
-								await api.call('GET',path,403,{ actor:student });
-								const review = (await api.call('GET',path,200,{ actor:reviewer })).body.data;
-								assert.equal(review.reviewToken,ready.reviewToken);
-								await api.call('POST',path,428,{ actor:reviewer,data:{confirmed:true,noAwardStudents:[student]} });
-								await api.call('POST',path,200,{ actor:reviewer,etag:'"'+ready.reviewToken+'"',data:{confirmed:true,noAwardStudents:[student]} });
-							} finally { await api.close(); }
-						}
 						const closed = await closure.confirm(reviewer,deferred.activityId,ready.reviewToken,[student]);
 						assert.deepEqual(await closure.confirm(reviewer,deferred.activityId,ready.reviewToken,[student]),closed);
-						if (process.env.P2_RUNTIME_URL) {
-							const { startTrainingScoreLifecycle } = await import('../../src/services/TrainingScoreLifecycle.ts');
-							for (const finalize of [false,true,true]) {
-								const stop = startTrainingScoreLifecycle(runtimePool,30_000,finalize);
-								try { await stop.firstSweep; } finally { stop(); }
-								await db.query('RESET SESSION AUTHORIZATION');
-								const finals = await db.query(`SELECT FROM "TrainingScoreResult" WHERE student_user_id=$1 AND stage='final'`,[student]);
-								assert.equal(finals.rowCount,finalize?1:0);
-								await db.query('SET LOCAL SESSION AUTHORIZATION app_runtime');
-							}
-							console.info('P2 HTTP closure and scheduled finalization passed');
-						} else {
-							await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
-							await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
-						}
+						await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
+						await advanceTrainingScoreLifecycle(runtimePool,candidate,true);
 						await db.query('RESET SESSION AUTHORIZATION');
 						const { rows:[result] } = await db.query(`SELECT p.summary->>'total' AS total,p.provenance->>'producer' AS producer,
 							(SELECT count(*)::int FROM "Notification" n JOIN "NotificationDelivery" d USING (notification_id)
@@ -1135,15 +852,13 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 				SELECT $1,permission_id,$2 FROM "Permission"
 				WHERE code IN ('attendance.record','score.submit','appeal.review') OR ($3 AND code='activity.manage')
 				ON CONFLICT DO NOTHING`,[reviewer,actor,publish]);
-			// Leave one synthetic numeric activity for the actual system clock and official review.
-			const automatic = Boolean(process.env.P2_RUNTIME_URL && activityId === 'B1-3');
 			const activity = await db.query(`INSERT INTO "Activity"(activity_id,organization_id,title,category_id,
 				semester_id,scoring_semester_id,capacity,registration_opens_at,registration_closes_at,status,created_by_user_id,min_attended_sessions)
 				SELECT $1,seed.organization_id,$1,seed.category_id,$2,$2,10,now()-interval '5 days',
-					now()-interval '3 days',CASE WHEN $4 THEN 'draft' WHEN $5 THEN 'published' ELSE 'completed' END,$3,1
+					now()-interval '3 days',CASE WHEN $4 THEN 'draft' ELSE 'completed' END,$3,1
 				FROM "Activity" seed JOIN "OrganizationMember" m USING (organization_id)
 				WHERE m.user_id=$3 AND m.scope_level IS NOT NULL AND m.starts_at<=now() AND (m.ends_at IS NULL OR m.ends_at>now())
-				AND seed.category_id IS NOT NULL ORDER BY seed.activity_id LIMIT 1`,[activityId,source.semesterId,reviewer,publish,automatic]);
+				ORDER BY seed.activity_id LIMIT 1`,[activityId,source.semesterId,reviewer,publish]);
 			assert.equal(activity.rowCount,1);
 			await db.query('INSERT INTO "ActivityManage"(activity_id,user_id) VALUES ($1,$2)',[activityId,reviewer]);
 			if (publish && (baseRuleKey || unscoredMode === 'outcome_deferred')) {
@@ -1166,7 +881,7 @@ test('DB-03 A2 restricted runtime consumes only an exact sealed semester binding
 			await db.query(`INSERT INTO "AttendanceListMember"(activity_id,schedule_id,registration_id,student_id)
 				SELECT activity_id,$2,registration_id,user_id FROM "Registration" WHERE activity_id=$1`,[activityId,schedule.id]);
 			const { rows:[completed] } = await db.query<{ now:Date }>("SELECT now()-interval '12 hours' AS now");
-			if (!automatic) await writeAudit(db,{ actorUserId:reviewer,entityType:'Activity',entityId:activityId,action:'activity.transition',
+			await writeAudit(db,{ actorUserId:reviewer,entityType:'Activity',entityId:activityId,action:'activity.transition',
 				before:{ status:'ongoing' },after:{ status:'completed',completedAt:completed.now.toISOString() } });
 			const tuple = source.projections.find(item => item.ruleKey === baseRuleKey);
 			if (baseRuleKey) assert.ok(tuple);

@@ -12,7 +12,6 @@ import type {
 	ActivityTrainingSection, TrainingSectionInput
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
-import { completedTransition } from './ParticipationReviewRepository.ts';
 import { originForActivity } from './ChangeOriginQuery.ts';
 import { toHistoryEntry } from '../helper/activityHistory.ts';
 import { textToDoc } from '../helper/richDocument.ts';
@@ -119,44 +118,6 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 
 	constructor(pool: Pool) {
 		this.pool = pool;
-	}
-
-	// The scan is advisory. Recheck the locked row and schedule in the same transaction as both audits.
-	async completeElapsed(afterId = '') {
-		const { rows } = await this.pool.query<{ activity_id: string }>(`
-			SELECT a.activity_id FROM "Activity" a
-			JOIN "ActivitySchedule" s USING (activity_id)
-			WHERE a.status IN ('published','ongoing') AND a.activity_id > $1
-			GROUP BY a.activity_id HAVING max(s.ends_at) <= statement_timestamp()
-				AND bool_and(isfinite(s.starts_at) AND isfinite(s.ends_at) AND s.starts_at < s.ends_at)
-			ORDER BY a.activity_id LIMIT 50`, [afterId]);
-		for (const { activity_id: id } of rows) {
-			try {
-				await withTransaction(this.pool, async client => {
-					const { rows: [head] } = await client.query(
-						'SELECT status FROM "Activity" WHERE activity_id=$1 FOR UPDATE SKIP LOCKED', [id]);
-					if (!head || !['published','ongoing'].includes(head.status)) return;
-					if (head.status === 'published') {
-						const started = await this.transitionIn(client,id,'ongoing',null,null);
-						if (started.kind !== 'ok') throw new Error('Activity start failed');
-					}
-					const completed = await this.transitionIn(client,id,'completed',null,null);
-					if (completed.kind !== 'ok') throw new Error('Activity completion failed');
-				});
-			} catch (error) {
-				console.error('[ACTIVITY] Automatic completion failed', id, error instanceof Error ? error.name : 'unknown');
-			}
-		}
-		return rows.length === 50 ? rows[rows.length - 1]!.activity_id : '';
-	}
-
-	private async elapsed(client: PoolClient, id: string): Promise<boolean> {
-		const { rows: [schedule] } = await client.query(`
-			SELECT NOT EXISTS (SELECT FROM "AuditLog" WHERE entity_id=$1 AND ${completedTransition})
-				AND bool_and(isfinite(starts_at) AND isfinite(ends_at) AND starts_at < ends_at
-				AND ends_at <= clock_timestamp()) AS elapsed
-			FROM (SELECT starts_at,ends_at FROM "ActivitySchedule" WHERE activity_id=$1 FOR UPDATE) sessions`, [id]);
-		return schedule.elapsed === true;
 	}
 
 	async semesters(db: Queryable = this.pool): Promise<SemesterRef[]> {
@@ -298,7 +259,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		};
 	}
 
-	private async load(db: Queryable, activityId: string, viewerId: string | null, lock = false): Promise<Activity | null> {
+	private async load(db: Queryable, activityId: string, viewerId: string, lock = false): Promise<Activity | null> {
 		const head = await db.query<ActivityRow>(`${ACTIVITY_SELECT} WHERE a.activity_id = $1${lock ? ' FOR UPDATE OF a' : ''}`, [activityId, viewerId]);
 		const r = head.rows[0];
 		if (!r) return null;
@@ -575,19 +536,17 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		return withTransaction(this.pool, client => this.transitionIn(client, activityId, to, expectedVersion, actorUserId));
 	}
 
-	private async transitionIn(client: PoolClient, activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string | null): Promise<TransitionOutcome> {
+	private async transitionIn(client: PoolClient, activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
 		const before = await this.load(client, activityId, actorUserId, true);
 		if (!before) return { kind: 'not_found' };
 		if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
-		// An automatic start is part of the same catch-up transaction as completion.
-		const needsElapsedSchedule = to === 'completed' || (to === 'ongoing' && actorUserId === null);
-		if (!canTransition(before.status, to) || (needsElapsedSchedule && !await this.elapsed(client, activityId))) return { kind: 'invalid_transition', status: before.status };
+		if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
 		const transition = await client.query<{ transitioned_at: string }>(
 			`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
 			 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
 			[activityId, to]);
 		const after = (await this.load(client, activityId, actorUserId))!;
-		const origin = actorUserId === null ? { producer: 'activity_clock' } : await originForActivity(client, actorUserId, activityId);
+		const origin = await originForActivity(client, actorUserId, activityId);
 		await writeAudit(client, {
 			actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
 			reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin,

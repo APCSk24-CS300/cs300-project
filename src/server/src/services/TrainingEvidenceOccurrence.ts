@@ -1,4 +1,3 @@
-import { usesOfficialBase } from './OfficialBase.ts';
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { courseFeedbackBaseRule, hasActivityPolicyAccess, type ActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
@@ -11,7 +10,7 @@ import { activityPolicyEntitlementRef, conflictsOnPolicyOccurrence, isActivityBa
 	policyOccurrenceEntitlementRef, policyOccurrenceKey } from './TrainingPolicyOccurrence.ts';
 import { canonicalPolicyJson } from './TrainingPolicyJson.ts';
 import { officialPolicyFacts, policyProofContext, readOfficialPolicyFacts, readReviewedPolicyProof, type BoundEvidencePolicy, type PolicyProof } from './TrainingEvidenceProof.ts';
-import { matchesBaseLineage, readActivityBasePolicyProof, type OfficialAwardEvidence } from './ActivityAwardEligibility.ts';
+import { readActivityBasePolicyProof, type OfficialAwardEvidence } from './ActivityAwardEligibility.ts';
 import { readParticipationListVersion } from '../repositories/ParticipationListVersionRepository.ts';
 import { readEntitlementEvidence, readEntitlementScores } from '../repositories/TrainingEntitlementInventory.ts';
 import { resolveTrainingPolicyEntitlements, type HistoricalEntitlementClaim, type PolicyEntitlementCandidate } from './TrainingPolicyEntitlement.ts';
@@ -100,7 +99,7 @@ export async function readTrainingPolicyEntitlements(db: PoolClient, bound: Boun
 				} catch { return false; }
 				continue;
 			}
-			const semesterBase = score.ruleKey === courseFeedbackBaseRule && !usesOfficialBase(source.compiled.interpretation);
+			const semesterBase = score.ruleKey === courseFeedbackBaseRule;
 			if ((score.origin === 'participation' || semesterBase) && score.activityId === officialChange?.activityId && score.semesterId === scope.semesterId) continue;
 			const official = await readParticipationListVersion(db, score.activityId);
 			const effect = official?.snapshot.confirmation?.baseScores?.find(item => item.studentId === studentId);
@@ -120,7 +119,7 @@ export async function readTrainingPolicyEntitlements(db: PoolClient, bound: Boun
 				original ? original.snapshot : undefined,independent?.baseProof);
 			if (proof.kind !== 'verified' || proof.proof.ruleKey !== score.ruleKey) return false;
 			const lineage = officialBasis ? effect : score.decision?.baseProof;
-			if (officialBasis && effect?.points !== Number(score.points) || !matchesBaseLineage(lineage,proof.lineage) ||
+			if (officialBasis && effect?.points !== Number(score.points) || proof.recordId !== lineage?.recordId || proof.eventRevision !== lineage.eventRevision ||
 				independent && (!independent.policyProof || canonicalPolicyJson(independent.policyProof) !== canonicalPolicyJson(proof.proof))) return false;
 			add({ id:'native:' + score.id, sourceRef:'native:' + score.id, sourceRevision:String(official.version),
 				ruleKey:score.ruleKey, activityId:score.activityId, achievementRef:proof.proof.achievementRef, context:proof.context },source,score.origin === 'internal_appeal'
@@ -142,7 +141,7 @@ export async function readTrainingPolicyEntitlements(db: PoolClient, bound: Boun
 		const effect = official?.snapshot.confirmation?.baseScores?.find(row => row.studentId === studentId);
 		if (effect?.state !== 'effective' || effect.points !== 0) continue;
 		const proof = await readActivityBasePolicyProof(db,item.activityId,studentId,item.semesterId,bound,effect.ruleKey);
-		if (proof.kind !== 'verified' || !('recordId' in proof) || proof.proof.packageDigest !== compiled.digest || proof.recordId !== effect.recordId ||
+		if (proof.kind !== 'verified' || proof.proof.packageDigest !== compiled.digest || proof.recordId !== effect.recordId ||
 			proof.eventRevision !== effect.eventRevision || official?.scoringSemesterId !== item.semesterId) return finish(false);
 		const id = 'semester-base:'+proof.recordId;
 		sources.set(id,{ kind:'base_award',reference:id });

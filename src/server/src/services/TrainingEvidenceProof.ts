@@ -1,4 +1,3 @@
-import { usesOfficialBase } from './OfficialBase.ts';
 import type { PoolClient } from 'pg';
 import { readParticipationListVersion } from '../repositories/ParticipationListVersionRepository.ts';
 import type { VersionSnapshot } from '../repositories/ParticipationListVersionRepository.ts';
@@ -56,7 +55,6 @@ function invalid(): never {
 }
 
 function validateInput(input: PolicyProofInput, bound: BoundEvidencePolicy, target: PolicyProofTarget) {
-	if (target.lane === 'base_activity' && usesOfficialBase(bound.compiled.interpretation)) return invalid();
 	if (!fields(input, inputKeys) || !ref(input.ruleKey) || input.packageDigest !== bound.compiled.digest ||
 		input.lane !== target.lane || input.populationRef !== bound.binding.populationRef ||
 		bound.binding.semesterId !== target.semesterId || (input.eligible !== null && typeof input.eligible !== 'boolean')) return invalid();

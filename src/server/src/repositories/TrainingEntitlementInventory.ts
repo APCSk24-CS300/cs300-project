@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { declarativePolicyEvaluator } from '../services/TrainingPolicyDeclarativeModel.ts';
 
 type RequestEffectBasis = { requestId:string; revision:number; reviewer:string; policyProof:unknown;
-	baseProof?:{ recordId:string; eventRevision:number } | { officialBase:import('../services/OfficialBase.ts').OfficialBase }; officialVersion?:number; officialAuditId?:string };
+	baseProof?:{ recordId:string; eventRevision:number }; officialVersion?:number; officialAuditId?:string };
 
 /** Historical identity lookup uses both directions from the selected term. */
 export type EntitlementReferences = { activities: string[]; occurrences: string[] };
@@ -68,7 +68,7 @@ export async function readEntitlementScores(db: PoolClient, studentId: string, s
 				ORDER BY version DESC LIMIT 1
 			) official ON c.origin IN ('participation','internal_appeal')
 			LEFT JOIN LATERAL (
-				SELECT item->>'state' AS state,coalesce(item->'officialBase',e.entry->'policyProof') AS proof
+				SELECT item->>'state' AS state,e.entry->'policyProof' AS proof
 				FROM jsonb_array_elements(CASE WHEN jsonb_typeof(official.snapshot->'confirmation'->'baseScores')='array'
 					THEN official.snapshot->'confirmation'->'baseScores' ELSE '[]'::jsonb END) item
 				LEFT JOIN "TrainingEvidenceState" s ON s.record_id::text=item->>'recordId'

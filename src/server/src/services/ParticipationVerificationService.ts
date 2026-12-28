@@ -1,4 +1,3 @@
-import { usesOfficialBase } from './OfficialBase.ts';
 import { bindF7ActivityScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
@@ -37,28 +36,22 @@ async function reviewBaseScores(db:PoolClient, config:DeclarativeActivityConfigu
 	]));
 	for (const studentId of subjects) {
 		const proof = ruleKey ? await readActivityBasePolicyProof(db,activityId,studentId,semesterId,bound,ruleKey,proposed) : null;
-		if (ruleKey && active.has(studentId) && usesOfficialBase(bound.compiled.interpretation) && proof?.kind !== 'verified') {
-			throw new Function7Error(409,'INVALID_STATE','Official Base binding or registration is unavailable');
-		}
 		const native = ruleKey && config.legacy && proof?.kind === 'verified' ? {
-			id:'native-proposal',sourceRef:'native-proposal:' + activityId,sourceRevision:proof.revision,ruleKey:proof.proof.ruleKey,
+			id:'native-proposal',sourceRef:'native-proposal:' + activityId,sourceRevision:String(proof.eventRevision),ruleKey:proof.proof.ruleKey,
 			activityId,achievementRef:proof.proof.achievementRef,context:proof.context,
 		} : undefined;
 		const prior = previous?.confirmation?.baseScores?.find(item => item.studentId === studentId);
-		const priorProof = prior?.state === 'effective' && (prior.officialBase || prior.recordId && prior.eventRevision) ? await readActivityBasePolicyProof(db,activityId,
-			studentId,semesterId,bound,prior.ruleKey,previous,prior) : null;
-		if (prior?.state === 'effective' && usesOfficialBase(bound.compiled.interpretation) && priorProof?.kind !== 'verified') {
-			throw new Function7Error(409,'INVALID_STATE','Official Base lineage is unavailable');
-		}
+		const priorProof = prior?.state === 'effective' && prior.recordId && prior.eventRevision ? await readActivityBasePolicyProof(db,activityId,
+			studentId,semesterId,bound,prior.ruleKey,previous,{ recordId:prior.recordId,eventRevision:prior.eventRevision }) : null;
 		const priorNative = priorProof?.kind === 'verified' ? { id:'native-prior',sourceRef:'native-prior:' + activityId,
-			sourceRevision:priorProof.revision,ruleKey:priorProof.proof.ruleKey,activityId,
+			sourceRevision:String(priorProof.eventRevision),ruleKey:priorProof.proof.ruleKey,activityId,
 			achievementRef:priorProof.proof.achievementRef,context:priorProof.context } : undefined;
 		const result = await readTrainingPolicyEntitlements(db,bound,studentId,{ kind:'read',semesterId },[],{ activityId,proposed,native,priorNative });
 		comparisons.push([studentId,result.kind,result.comparison]);
 		if ('affected' in result && result.affected?.length) affected.push({ studentId,outcomes:result.affected });
 		if (!ruleKey) continue;
 		const outcome = result.outcomes.find(item => item.id === native?.id);
-		const lineage = proof?.kind === 'verified' ? proof.lineage : {};
+		const lineage = proof?.kind === 'verified' ? { recordId:proof.recordId,eventRevision:proof.eventRevision } : {};
 		const { state, points, reason } = !active.has(studentId) ? { state:'ineligible' as const,points:null,reason:'OFFICIAL_PARTICIPATION_REQUIRED' } :
 			outcome ?? { state:'held' as const,points:null,reason:!config.legacy ? 'CONFIGURATION_UNAVAILABLE' :
 				!native ? 'FACT_REQUIRED' : 'COMPARISON_UNAVAILABLE' };

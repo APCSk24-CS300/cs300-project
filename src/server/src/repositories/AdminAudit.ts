@@ -4,7 +4,7 @@ type Queryable = Pick<PoolClient, 'query'>;
 
 /** One audit entry (BR-ADM-03, BR-ADM-09): who changed what, why, and the values before and after. */
 export interface AuditEntry {
-	actorUserId: string | null,
+	actorUserId: string,
 	/** Table-like name, for example <code>User</code> or <code>Role</code>. */
 	entityType: string,
 	entityId: string,

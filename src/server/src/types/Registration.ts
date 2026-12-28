@@ -93,7 +93,6 @@ export interface BookedSession {
  * transaction, so every read sees the latest committed state and no other write to the activity runs meanwhile.
  */
 export interface RegistrationTx {
-	isManager(managerId: string): Promise<boolean>,
 	/** The locked activity with current counts, or null when it does not exist. */
 	activity(): Promise<ActivityRecord | null>,
 	student(userId: string): Promise<StudentRecord | null>,

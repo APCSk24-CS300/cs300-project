@@ -1,4 +1,3 @@
-import { usesOfficialBase } from './OfficialBase.ts';
 import { bindF7ActivityScoringSubjects, bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -382,7 +381,7 @@ export class TrainingEvidenceLifecycle {
 		if (head.officeOverride || head.status !== 'completed') return missing();
 		const config = await readDeclarativeActivityConfiguration(db,{ activityId:scope.activityId,scoringSemesterId:scope.semesterId },true);
 		const semesterBase = config?.binding.baseRuleKey === '2.2.course-feedback';
-		if (!config || usesOfficialBase(config.bound.compiled.interpretation) || config.binding.mode !== 'required_numeric_base' || rows.some(({ policyProofInput:proof }) =>
+		if (!config || config.binding.mode !== 'required_numeric_base' || rows.some(({ policyProofInput:proof }) =>
 			!proof || (semesterBase ? proof.unit.kind !== 'semester' || config.bound.compiled.interpretation.rules[proof.ruleKey]?.group.key !== '2.2' :
 				proof.unit.kind !== 'occurrence' || proof.ruleKey !== config.binding.baseRuleKey))) {
 			return conflict('Review the exact bound Activity Base rule');

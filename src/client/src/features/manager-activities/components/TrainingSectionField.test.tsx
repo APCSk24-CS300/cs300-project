@@ -122,7 +122,7 @@ describe("training policy section drop-down on the activity form (spec 010)", { 
     await userEvent.click(within(panel).getByRole("button", { name: "Suggestion by AI" }));
     const group = await within(panel).findByRole("group", { name: "Suggested sections" });
     expect(within(panel).queryByRole("button", { name: "Suggestion by AI" })).not.toBeInTheDocument();
-    const picks = within(group).getAllByRole("button", { pressed: false });
+    const picks = within(group).getAllByRole("button");
     expect(picks.length).toBeGreaterThan(0);
     expect(picks.length).toBeLessThanOrEqual(3);
     expect(picks[0]).toHaveTextContent("4.1 · Voluntary blood donation");

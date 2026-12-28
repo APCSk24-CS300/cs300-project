@@ -1,4 +1,3 @@
-import { usesOfficialBase, type OfficialBase } from './OfficialBase.ts';
 import type { DeclarativePolicyInterpretation, DeclarativeRuleCapability, OccurrenceKind,
 	PolicyLane } from './TrainingPolicyDeclarativeModel.ts';
 import { evaluatePolicyPredicates, parsePolicyDecimal, scopedFactValue, type ScopedPolicyFacts } from './TrainingPolicyFacts.ts';
@@ -25,7 +24,6 @@ export interface DeclarativeCandidateContext {
 	readonly unit: PolicyUnit;
 	readonly facts: ScopedPolicyFacts;
 	readonly attestation?: ScopedPolicyAttestation;
-	readonly officialBase?: OfficialBase;
 	readonly reviewPending?: true;
 }
 
@@ -104,20 +102,6 @@ export function validateDeclarativePolicyEntry(policy: DeclarativePolicyInterpre
 		return invalid(groupKey, 'INVALID_SCOPE');
 	}
 	if (explicitRule && !allowsDeclarativePolicyLane(policy,explicitRule,lane)) return invalid(groupKey, 'LANE_NOT_ALLOWED');
-	// B1 is an alternative authority for internal Base only. It asserts no reviewed facts.
-	if (lane === 'base_activity' && usesOfficialBase(policy)) {
-		const basis = context.officialBase;
-		if (!explicitRule || entry.kind !== 'rule' || explicitRule.baseProjection === 'none' ||
-			!basis || basis.kind !== 'official_base_v1' || basis.packageDigest !== policy.packageDigest ||
-			basis.ruleKey !== entry.ruleKey || basis.studentId !== context.subjectRef || basis.semesterId !== context.semesterId ||
-			!basis.registrationId || !basis.activityId || basis.lane !== lane || !sameUnit(unit,basis.unit) ||
-			unit.kind === 'occurrence' && unit.occurrenceRef !== basis.activityId || context.attestation || context.reviewPending ||
-			scopedFactValue(facts,'participation.officialEligible') !== true) return unavailable(groupKey,'FACT_AUTHORITY_INVALID');
-		const { category,rule } = explicitRule;
-		const { points } = rule.metadata;
-		if (points <= 0 || entry.points !== undefined && entry.points !== points) return invalid(groupKey,'INVALID_AMOUNT');
-		return { status:'eligible', group:groupKey, category, points, capability:explicitRule };
-	}
 	const applicability = evaluatePolicyPredicates(group.assessment?.appliesWhen, facts);
 	const measurementFact = group.assessment?.measurement?.fact;
 	if (applicability === 'false' || measurementFact && facts[measurementFact]?.status === 'non_applicable') {

@@ -7,7 +7,6 @@ import type { TrainingEvidenceReviewService } from '../../src/services/TrainingE
 import type { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import type { ActivityPolicySource } from '../../src/services/Function7Policy.ts';
 import type { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
-import type { ActivityScoringClosure } from '../../src/services/ActivityScoringClosure.ts';
 import type { ActivityPolicyPublisher } from '../../src/services/ActivityPolicyPublisher.ts';
 import { TrainingPolicyTextRepository } from '../../src/repositories/TrainingPolicyTextRepository.ts';
 
@@ -30,9 +29,9 @@ const { assertFileResponse, assertMatchesContract } = await import('./openapiCon
 
 export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, clock?: () => Date,
 	policySource?: ActivityPolicySource, verification?: ParticipationVerificationService,
-	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService, publication?: ActivityPolicyPublisher, closure?: ActivityScoringClosure) {
+	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService, publication?: ActivityPolicyPublisher) {
 	const access = createRequireAccess(new AdminAccessRepository(pool));
-	if (evidence) app.use('/api/v1/manager',createTrainingEvidenceRoute(evidence,access,closure));
+	if (evidence) app.use('/api/v1/manager',createTrainingEvidenceRoute(evidence,access));
 	if (owned) app.use('/api/v1',createStudentTrainingPolicyScoreRoute(owned,access,new TrainingPolicyTextRepository(pool)));
 	const limits = { maxBytes: 2_097_152, maxRows: 5000, maxColumns: 20 };
 	const attendance = new ManagerAttendanceController(new AttendanceService(pool, 30));
@@ -45,9 +44,9 @@ export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, 
 
 export async function function7Http(pool: Pool, clock?: () => Date, policySource?: ActivityPolicySource,
 	verification?: ParticipationVerificationService,
-	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService, publication?: ActivityPolicyPublisher, closure?: ActivityScoringClosure) {
+	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService, publication?: ActivityPolicyPublisher) {
 	const app = express();
-	mountFunction7Http(app, pool, clock, policySource, verification,evidence,owned,publication,closure);
+	mountFunction7Http(app, pool, clock, policySource, verification,evidence,owned,publication);
 	const server = app.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;

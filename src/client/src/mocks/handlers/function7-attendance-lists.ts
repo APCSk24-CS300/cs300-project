@@ -183,7 +183,8 @@ function proposal(fixture: Fixture) {
   const revision = encodeURIComponent(JSON.stringify([fixture.id, fixture.completion, activity.latestVersion,
     fixture.sessions.map((id, i) => [card(id, i), current(id), roster(id)]), ...(scoring ? [scoring.publicationRef] : [])]));
   const data = { activity, hasProposal, canConfirm: hasProposal && blockers.length === 0, blockers,
-    ...(scoring && { scoringMode: scoring.mode }),
+    ...(scoring && { scoringMode: scoring.mode, ruleBoundScoring:true,
+      ...(scoring.mode === "required_numeric_base" && { officialBaseConfirmation:true }) }),
     participantCount: hasProposal ? participants.length : null,
     addedCount: hasProposal ? items.filter(row => row.difference === "added").length : null,
     removedCount: hasProposal ? items.filter(row => row.difference === "removed").length : null,
@@ -210,9 +211,10 @@ function publishVersion(ctx: AuthContext, fixture: Fixture, review: ReturnType<t
   const version = (previousVersion ?? 0) + 1;
   const versionSummary = { version, confirmedAt, confirmedByUserId: ctx.user.id, confirmedByName: ctx.user.fullName,
     participantCount: review.participants.length, initialLate: previousVersion === null ? activity.initialOverdue : null };
+  const legacyCredits = !scoringPublications.has(fixture.id);
   const creditCounts = {
-    awardedCredits: added.filter(row => !pastParticipants.has(row.student.registrationId)).length,
-    reactivatedCredits: added.filter(row => pastParticipants.has(row.student.registrationId)).length,
+    awardedCredits: legacyCredits ? added.filter(row => !pastParticipants.has(row.student.registrationId)).length : 0,
+    reactivatedCredits: legacyCredits ? added.filter(row => pastParticipants.has(row.student.registrationId)).length : 0,
     excludedDependentCredits: review.items.filter(row => row.difference === "removed" && row.student.registrationId !== independentRegistrationId).length,
     retainedIndependentCredits: review.items.some(row => row.student.registrationId === independentRegistrationId &&
       (row.confirmedAttendedCount !== null || (row.proposedAttendedCount ?? 0) > 0)) ? 1 : 0,

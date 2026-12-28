@@ -981,14 +981,6 @@ BEGIN
  END IF;
 END $evidence_cleanup_writer_barrier_receipt$;
 
-DO $room_floor$
-BEGIN
-  IF NOT EXISTS (SELECT FROM information_schema.columns
-      WHERE table_schema='public' AND table_name='Room' AND column_name='floor' AND is_nullable='YES') THEN
-    RAISE EXCEPTION 'Room floor postcondition failed';
-  END IF;
-END $room_floor$;
-
 DO $student_semester_references$
 BEGIN
  IF NOT has_function_privilege('app_runtime','public.student_semester_references(text)','EXECUTE')
@@ -1004,15 +996,79 @@ INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_
  SELECT 'd3.2-v28',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
  WHERE version='d3.2-v27' ON CONFLICT (version) DO NOTHING;
 \endif
- DO $release_v28_receipt$
+DO $student_semester_references_receipt$
 BEGIN
  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
   JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v27'
   WHERE current_plan.version='d3.2-v28' AND current_plan.completed_at>=prior.completed_at
   AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
-    RAISE EXCEPTION 'v28 release receipt is missing or incompatible';
+   RAISE EXCEPTION 'Student semester references release receipt is missing or incompatible';
  END IF;
- END $release_v28_receipt$;
+END $student_semester_references_receipt$;
+
+DO $official_guard$
+BEGIN
+ IF NOT EXISTS (SELECT FROM release_ledger WHERE name='058_official_base_lineage') OR
+    EXISTS (SELECT FROM unnest(ARRAY[
+      'public.check_declarative_native_award()'::regprocedure,
+      'public.check_declarative_request_effect()'::regprocedure,
+      'public.p1_assert_legacy_score_mutable(bigint)'::regprocedure
+    ]) guard WHERE strpos(pg_get_functiondef(guard),'officialBase')=0) THEN
+   RAISE EXCEPTION 'Official Base guards are incomplete';
+ END IF;
+END $official_guard$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v29',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v28' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $official_base_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v28'
+  WHERE current_plan.version='d3.2-v29' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Official Base lineage release receipt is missing or incompatible';
+ END IF;
+END $official_base_receipt$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v30',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v29' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $activity_lifecycle_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v29'
+  WHERE current_plan.version='d3.2-v30' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Activity lifecycle release receipt is missing or incompatible';
+ END IF;
+END $activity_lifecycle_receipt$;
+
+SELECT pg_temp.check_room_floor();
+DO $floor_record$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.schema_migrations WHERE name='057_room_floor' AND applied_at <= statement_timestamp()) THEN
+   RAISE EXCEPTION 'Missing or invalid room floor ledger entry';
+ END IF;
+END $floor_record$;
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v31',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v30' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $room_floor_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v30'
+  WHERE current_plan.version='d3.2-v31' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Room floor release receipt is missing or incompatible';
+ END IF;
+END $room_floor_receipt$;
 
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v28';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v31';

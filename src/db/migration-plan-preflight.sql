@@ -30,8 +30,9 @@ CREATE TEMP TABLE release_plan (
 );
 \copy release_plan(name,phase,origins,digest) FROM 'plan.tsv' WITH (FORMAT text, DELIMITER '|')
 CREATE TEMP TABLE release_ledger (name text PRIMARY KEY, applied_at timestamptz);
-CREATE TEMP TABLE release_context (stage text NOT NULL, origin text, ai_enabled boolean);
-INSERT INTO release_context VALUES (:'plan_stage');
+CREATE TEMP TABLE release_context (stage text NOT NULL, origin text, ai_enabled boolean,
+  early_floor boolean DEFAULT false);
+INSERT INTO release_context(stage) VALUES (:'plan_stage');
 
 SELECT to_regclass('public.schema_migrations') IS NOT NULL AS existing_ledger,
   to_regclass('public.numbered_migration_plans') IS NOT NULL AS existing_release,
@@ -39,12 +40,30 @@ SELECT to_regclass('public.schema_migrations') IS NOT NULL AS existing_ledger,
 \if :existing_ledger
 INSERT INTO release_ledger SELECT name, applied_at FROM public.schema_migrations;
 \endif
+-- Compare the parsed check with a reference built by this server, including
+-- validation and the constrained column. Recheck after execution before v31.
+CREATE TEMP TABLE expected_floor (floor text CHECK (
+  floor IS NULL OR (btrim(floor) = floor AND floor <> '' AND char_length(floor) <= 20)));
+CREATE FUNCTION pg_temp.check_room_floor() RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_attribute a JOIN pg_constraint c ON c.conrelid = a.attrelid
+    WHERE a.attrelid = 'public."Room"'::regclass AND a.attname = 'floor'
+      AND NOT a.attisdropped AND NOT a.attnotnull AND a.atttypid = 'text'::regtype
+      AND c.conname = 'room_floor_text' AND c.contype = 'c' AND c.convalidated
+      AND c.conkey = ARRAY[a.attnum] AND pg_get_expr(c.conbin,c.conrelid) =
+        (SELECT pg_get_expr(conbin,conrelid) FROM pg_constraint WHERE conrelid = 'pg_temp.expected_floor'::regclass)
+  ) THEN
+    RAISE EXCEPTION 'Room floor postcondition failed';
+  END IF;
+END $$;
+
 \if :existing_release
 DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
     OR EXISTS (SELECT FROM public.numbered_migration_plans
-      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-8])$'
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-9]|3[01])$'
         AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
@@ -68,7 +87,8 @@ BEGIN
       (22,'049_f7_declarative_scoring_effects'), (23,'050_c4_request_scoring_effects'),
       (24,'052_training_score_lifecycle'), (25,'053_complete_training_score_lifecycle'),
       (26,'054_verification_notice_runtime'), (27,'055_evidence_cleanup_writer_barrier'),
-      (28,'057_room_floor'), (28,'057_student_semester_references')
+      (28,'057_student_semester_references'), (29,'058_official_base_lineage'), (30,'059_activity_lifecycle_evidence'),
+      (31,'057_room_floor')
     ) AS release(version,name)
     JOIN public.numbered_migration_plans receipt ON receipt.version = 'd3.2-v' || release.version
     LEFT JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v' || (release.version - 1)
@@ -78,10 +98,70 @@ BEGIN
       OR (receipt.origin,receipt.ai_enabled,receipt.dispositions)
         IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions)
   ) THEN
-    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v28 history';
+    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v31 history';
   END IF;
 END
 $release_lineage$;
+-- Extension SQL commits individually before the receipt loop. A stopped
+-- PR220 run needs its original joint receipt to prove the exceptional order.
+DO $floor_order$
+DECLARE
+  floor_time timestamptz;
+  student_time timestamptz;
+  base_time timestamptz;
+  lifecycle_time timestamptz;
+BEGIN
+  SELECT applied_at INTO floor_time FROM release_ledger WHERE name='057_room_floor';
+  IF NOT FOUND THEN RETURN; END IF;
+  PERFORM pg_temp.check_room_floor();
+  IF EXISTS (
+    SELECT FROM public.numbered_migration_plans current_plan
+    LEFT JOIN public.numbered_migration_plans prior ON prior.version =
+      CASE current_plan.version WHEN 'd3.2-v2' THEN 'd3.1-v1'
+        ELSE 'd3.2-v' || (substring(current_plan.version FROM '[0-9]+$')::int - 1) END
+    WHERE current_plan.version ~ '^d3[.]2-v([2-9]|1[0-9]|2[0-9]|3[01])$' AND (prior.completed_at IS NULL
+      OR current_plan.completed_at IS NULL OR current_plan.completed_at < prior.completed_at
+      OR (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)
+         IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions))
+  ) THEN
+    RAISE EXCEPTION 'Incomplete room floor receipt chain';
+  END IF;
+  SELECT applied_at INTO student_time FROM release_ledger WHERE name='057_student_semester_references';
+  SELECT applied_at INTO base_time FROM release_ledger WHERE name='058_official_base_lineage';
+  SELECT applied_at INTO lifecycle_time FROM release_ledger WHERE name='059_activity_lifecycle_evidence';
+  IF floor_time IS NULL OR NOT isfinite(floor_time) OR NOT EXISTS (
+    SELECT FROM release_ledger WHERE name='055_evidence_cleanup_writer_barrier' AND applied_at < floor_time
+  ) THEN
+    RAISE EXCEPTION 'Invalid floor ledger chronology';
+  END IF;
+  -- The runner writes the receipt suffix after extension SQL.
+  IF EXISTS (SELECT FROM public.numbered_migration_plans
+    WHERE version IN ('d3.2-v27','d3.2-v28','d3.2-v29','d3.2-v30','d3.2-v31')
+      AND (NOT isfinite(completed_at) OR completed_at > statement_timestamp()
+        OR completed_at = floor_time)) THEN
+    RAISE EXCEPTION 'Invalid room floor receipt timestamp';
+  END IF;
+  IF student_time IS NULL OR floor_time < student_time THEN
+    -- An interrupted fork without its joint receipt cannot prove the
+    -- alternative lineage. Finish it with its own runner before upgrading.
+    IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version='d3.2-v28'
+        AND student_time < completed_at)
+      OR EXISTS (
+        SELECT FROM release_ledger l JOIN release_plan p USING (name)
+        WHERE p.step < (SELECT step FROM release_plan WHERE name='057_student_semester_references')
+          AND (l.applied_at IS NULL OR l.applied_at >= floor_time))
+      OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version='d3.2-v27'
+        AND completed_at BETWEEN floor_time AND student_time)
+      OR (base_time IS NOT NULL AND (student_time IS NULL OR base_time <= student_time OR
+        NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version='d3.2-v28' AND completed_at < base_time)))
+      OR (lifecycle_time IS NOT NULL AND lifecycle_time <= base_time) THEN
+      RAISE EXCEPTION 'Incompatible early room floor history';
+    END IF;
+    UPDATE release_context SET early_floor = true;
+  ELSIF (student_time < base_time AND base_time < lifecycle_time AND lifecycle_time < floor_time) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Incompatible canonical room floor history';
+  END IF;
+END $floor_order$;
 UPDATE release_context c SET origin = r.origin, ai_enabled = r.ai_enabled
   FROM public.numbered_migration_plans r WHERE r.version = 'd3.1-v1';
 \endif
@@ -152,8 +232,11 @@ BEGIN
     RAISE EXCEPTION 'The applied ledger does not match its recorded numbered baseline';
   END IF;
 
+  -- Compare the two 057s in their proven order without changing execution or the ledger.
   WITH pending_steps AS (
-    SELECT p.step, p.name, l.name IS NOT NULL AS applied FROM release_plan p LEFT JOIN release_ledger l USING (name)
+    SELECT CASE WHEN context.early_floor AND p.name='057_room_floor'
+      THEN (SELECT step FROM release_plan WHERE name='057_student_semester_references') - 0.5
+      ELSE p.step END AS step, p.name, l.name IS NOT NULL AS applied FROM release_plan p LEFT JOIN release_ledger l USING (name)
     WHERE (p.phase IN ('core','extension') OR (p.phase = 'ai' AND context.ai_enabled))
       AND NOT (context.origin <> 'fresh' AND p.origins IN ('both', context.origin))
   )
@@ -162,7 +245,7 @@ BEGIN
       -- The original Shared Runtime plans ran after 038 without the DEV AI extension.
       AND NOT (earlier.name IN ('039_ai_activity_policy_binding','040_activity_published_points',
           '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy')
-        AND later.step > (SELECT step FROM release_plan WHERE name = '042_ai_confirmed_section_policy'))) INTO gap;
+        AND later.name <> '057_room_floor' AND later.step > (SELECT step FROM release_plan WHERE name = '042_ai_confirmed_section_policy'))) INTO gap;
   IF gap THEN
     RAISE EXCEPTION 'Numbered release history has a gap in the planned execution order';
   END IF;

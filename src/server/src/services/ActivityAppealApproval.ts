@@ -12,7 +12,7 @@ import { hasConsistentAdjustments, lockParticipationCredits } from '../repositor
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { readActivityTrainingEvidence } from '../repositories/TrainingEvidenceRepository.ts';
 import { readDeclarativeWorkflowPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
-import { activityAwardEligible, readActivityBasePolicyProof } from './ActivityAwardEligibility.ts';
+import { matchesBaseLineage, activityAwardEligible, readActivityBasePolicyProof } from './ActivityAwardEligibility.ts';
 import { hasVerifiedCancellationCutoff } from './ActivityEligibilityEvidence.ts';
 import { findActivityBaseOccurrenceConflicts, lockTrainingPolicyOccurrences, readTrainingPolicyEntitlements } from './TrainingEvidenceOccurrence.ts';
 import { canonicalPolicyJson } from './TrainingPolicyJson.ts';
@@ -33,7 +33,7 @@ type Proof = Extract<Awaited<ReturnType<typeof readActivityBasePolicyProof>>, { 
 type Ready = {
 	token: string; config: Base; officialVersion: number; officialAuditId: string; registrationId: string; participationId: string;
 	result?: { ref: string; awardedAt: Date; effectivePoints: string };
-	baseProof?: { recordId:string; eventRevision:number }; policyProof?: Proof['proof']; comparison?:string;
+	baseProof?: Proof['lineage']; policyProof?: Proof['proof']; comparison?:string;
 };
 type Comparison = { official: OfficialState; source: SourceState; version?: number; ready?: Ready };
 
@@ -83,20 +83,20 @@ export async function readDeclarativeActivityAppeal(db:PoolClient, subject:{ act
 	if (proof.kind !== 'verified' || proof.official?.revision !== version || proof.official.evidenceKey !== latest.evidenceKey) {
 		return { official,source:'unavailable',version,rule };
 	}
-	const baseProof = { recordId:proof.recordId,eventRevision:proof.eventRevision };
+	const baseProof = proof.lineage;
 	const effect = latest.snapshot.confirmation.baseScores.find(item => item.studentId === studentId);
-	const semesterBase = rule.ruleKey === courseFeedbackBaseRule;
+	const semesterBase = 'recordId' in proof && rule.ruleKey === courseFeedbackBaseRule;
 	if (effect && effect.ruleKey !== rule.ruleKey && !(semesterBase && effect.ruleKey === '2.2.confirmed-zero') ||
 		award.kind === 'unclaimed' && effect?.state === 'effective' && effect.points !== 0) {
 		return { official,source:'integrity_conflict',version,rule };
 	}
 	const id = award.kind === 'claimed' ? 'native:'+award.scoreId : 'appeal-proposal';
-	const candidate = award.kind === 'unclaimed' ? { id,sourceRef:'appeal:'+activityId,sourceRevision:String(proof.eventRevision),
+	const candidate = award.kind === 'unclaimed' ? { id,sourceRef:'appeal:'+activityId,sourceRevision:proof.revision,
 		ruleKey:proof.proof.ruleKey,activityId,achievementRef:proof.proof.achievementRef,context:proof.context } : undefined;
 	const resolution = await readTrainingPolicyEntitlements(db,bound,studentId,{ kind:'read',semesterId },[],undefined,{ candidate,activityId });
 	if (resolution.kind !== 'resolved') return { official,source:'unavailable',version,rule };
 	const outcome = resolution.outcomes.find(item => item.id === id);
-	const publishedZero = semesterBase && effect?.state === 'effective' && effect.points === 0 && effect.recordId === proof.recordId &&
+	const publishedZero = 'recordId' in proof && semesterBase && effect?.state === 'effective' && effect.points === 0 && effect.recordId === proof.recordId &&
 		effect.eventRevision === proof.eventRevision && resolution.outcomes.some(item =>
 			(item.id === id || item.id === 'semester-base:'+proof.recordId) && item.state === 'effective' && item.points === 0);
 	if (publishedZero) return { official,source:'recorded',version,rule,fence };
@@ -119,7 +119,7 @@ export async function readDeclarativeActivityAppeal(db:PoolClient, subject:{ act
 			WHERE t.score_id=$1 AND t.participation_id=$2 AND t.points_awarded=$3::numeric AND isfinite(t.awarded_at)
 		`,[award.scoreId,participation.id,outcome.points]);
 		if (!score || (award.origin === 'participation' || semesterBase && score.officialVersion !== String(version) ? effect?.state !== 'effective' || effect.points !== outcome.points ||
-			effect.recordId !== proof.recordId || effect.eventRevision !== proof.eventRevision :
+			!matchesBaseLineage(effect,proof.lineage) :
 			!score.baseProof || !score.policyProof || canonicalPolicyJson(score.baseProof) !== canonicalPolicyJson(baseProof) ||
 			canonicalPolicyJson(score.policyProof) !== canonicalPolicyJson(proof.proof))) return { official,source:'incompatible',version,rule };
 		result = { ref:'activity-base:'+award.scoreId,awardedAt:score.awardedAt,effectivePoints:score.effectivePoints };

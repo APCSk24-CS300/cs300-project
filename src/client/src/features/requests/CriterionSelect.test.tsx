@@ -51,3 +51,29 @@ it("does not invent a translation or show a raw technical key when metadata is m
  expect(criterionText("vi",undefined,"3.1.first-prize","3.1.first-prize")).toBe("Chưa có tên cấu hình");
  expect(criterionText("vi",undefined,"Legacy achievement","rule-key")).toContain("chưa có bản dịch");
 });
+
+it("keeps multiple choices open, toggles and restores expanded paths",()=>{
+ function Filters(){
+  const [selected,setSelected]=useState<string[]>([]);
+  return <CriterionSelect aria-label="Base" value={selected} placeholder="All" options={choices("en").slice(1)}
+   onValueChange={id=>setSelected(list=>list.includes(id)?list.filter(item=>item!==id):[...list,id])}/>;
+ }
+ const view=render(<Filters/>);
+ const trigger=screen.getByRole("button",{name:"Base"});
+ fireEvent.click(trigger);
+ const branches=()=>Array.from(view.container.querySelectorAll('[data-criterion-branch]'));
+ const leaves=()=>Array.from(view.container.querySelectorAll('[data-criterion-value]'));
+ fireEvent.click(branches()[0]!);
+ fireEvent.click(leaves()[0]!);
+ fireEvent.click(branches()[1]!);
+ fireEvent.click(branches()[2]!);
+ fireEvent.click(leaves()[1]!);
+ expect(view.container.querySelectorAll('[aria-pressed=true]')).toHaveLength(2);
+ fireEvent.keyDown(trigger,{key:"Escape"});
+ fireEvent.click(trigger);
+ expect(view.container.querySelectorAll('[aria-pressed=true]')).toHaveLength(2);
+ fireEvent.click(leaves()[0]!);
+ fireEvent.click(leaves()[1]!);
+ expect(trigger).toHaveTextContent("All");
+ view.unmount();
+});

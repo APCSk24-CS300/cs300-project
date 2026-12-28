@@ -507,3 +507,44 @@ test('program eligibility (specs/011) joins the faculty and year rules for detai
 	assert.equal((await service.register('student', 'TT_ONLY', {})).kind, 'ok');
 	assert.equal((await service.getActivity('ANY_PROGRAM', 'student2'))?.eligible, true, 'empty means every program');
 });
+
+test('R25 uses the earliest valid session independently of selections and student deadlines', async () => {
+	const session = (id:string, start:number) => ({ id, startsAt:at(start), endsAt:at(start+1), location:null, capacity:null });
+	const later = session('2',24);
+	for (const [sessions,allowed] of [
+		[[later,session('1',1)],true], [[later,session('1',0)],false], [[later,session('1',-1)],false],
+		[[],false], [[later,session('1',NaN)],false], [[{...later,endsAt:later.startsAt}],false],
+	] as const) {
+		const {store,service}=setup([fakeActivity({id:'A',sessions:[...sessions],cancellationDeadline:at(48)})]);
+		const confirmed=store.seed({activityId:'A',userId:'student',status:'confirmed',sessionIds:['2']});
+		assert.equal((await service.cancelByManager('manager',confirmed.id,'fixture')).kind,allowed?'ok':'cancellation_closed');
+		assert.equal(store.audit.length,Number(allowed));
+		const other=store.seed({activityId:'A',userId:'student2',status:'confirmed',sessionIds:['2']});
+		assert.equal((await service.cancelMine('student2',other.id)).kind,allowed?'ok':'cancellation_closed');
+	}
+});
+
+test('R25 manager scope is checked again inside the serialized write', async () => {
+	const {store,service} = setup([fakeActivity({ id:'A' })]);
+	const row = store.seed({activityId:'A',userId:'student',status:'confirmed'});
+	let permitted = true;
+	store.isManager = async () => {
+		const granted = permitted;
+		permitted = false;
+		return granted;
+	};
+	assert.deepEqual(await service.cancelByManager('manager',row.id,'withdrawn scope'),{kind:'forbidden'});
+	assert.equal(store.registrations[0]?.status,'confirmed');
+	assert.deepEqual(store.audit,[]);
+});
+
+test('R25 keeps removal open after start while confirmed seats on an ongoing activity are protected',async () => {
+	const {store,service} = setup([fakeActivity({ id:'A',status:'ongoing',sessions:[
+		{id:'x',startsAt:at(-1),endsAt:at(3),location:null,capacity:1},
+	] })]);
+	const confirmed=store.seed({activityId:'A',userId:'student',status:'confirmed'});
+	const queued=store.seed({activityId:'A',userId:'student2',status:'waitlisted'});
+	assert.equal((await service.cancelByManager('manager',confirmed.id,'after first start')).kind,'cancellation_closed');
+	assert.equal((await service.cancelByManager('manager',queued.id,'leave queue')).kind,'ok');
+	assert.deepEqual(store.audit.map(item=>item.action),['registration.waitlist_remove']);
+});

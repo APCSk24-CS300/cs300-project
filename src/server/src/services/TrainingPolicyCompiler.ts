@@ -1,3 +1,4 @@
+import { officialBaseKey, officialBaseDigest } from './OfficialBase.ts';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import type { ErrorObject, ValidateFunction } from 'ajv/dist/2020.js';
@@ -124,6 +125,9 @@ export function compileTrainingPolicy(bytes: Uint8Array, expectedSchemaVersion: 
 		return invalid([{ code: 'INVALID_DOCUMENT', path: '', message: 'Canonical package exceeds 1 MiB.' }]);
 	}
 	const digest = createHash('sha256').update(canonicalBytes).digest('hex');
+	if (definition.id === officialBaseKey && digest !== officialBaseDigest) {
+		return invalid([{ code:'INVALID_DOCUMENT', path:'/definition/id', message:'B1 requires the exact official participation package.' }]);
+	}
 	const interpretation: DeclarativePolicyInterpretation = {
 		policyKey: definition.id,
 		revision: definition.evaluator,

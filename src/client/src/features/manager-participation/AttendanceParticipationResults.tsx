@@ -110,8 +110,8 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
   ];
   if (proposal?.ruleBoundScoring && proposal.scoringMode === "required_numeric_base") {
     columns.push({ key:"score",header:proof.points,cell:row=><div className="space-y-1"><div>{!row.score ? m.unavailable : row.score.state === "effective" ? row.score.points :
-      row.score.state === "held" ? proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proof.deniedFacts}</div>
-      {row.score?.state==="held"&&<Button type="button" variant="secondary" className="!rounded-md" onClick={()=>{setProofStudent(row.student.studentNumber);setShowProof(true);}}>{locale==="vi"?"Xác minh":"Verify"}</Button>}</div> });
+      row.score.state === "held" ? proposal.officialBaseConfirmation ? (locale==="vi" ? "Chưa thể tính điểm" : "Score pending") : proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proposal.officialBaseConfirmation ? (locale==="vi" ? "Không cộng điểm" : "No points") : proof.deniedFacts}</div>
+      {row.score?.state==="held"&&!proposal.officialBaseConfirmation&&<Button type="button" variant="secondary" className="!rounded-md" onClick={()=>{setProofStudent(row.student.studentNumber);setShowProof(true);}}>{locale==="vi"?"Xác minh":"Verify"}</Button>}</div> });
   }
 
   return <section aria-label={m.results}><SurfaceCard className="space-y-5 !rounded-xl border border-divider p-5 sm:p-6">
@@ -142,11 +142,11 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
         <Button type="button" className="!rounded-md" variant="primary" disabled={!canConfirm || submitting} onClick={() => {
           setIntent(resource.data); setProblem(""); setUncertain(false);
         }}>{verb}</Button>
-        {proposal.ruleBoundScoring && proposal.scoringMode === "required_numeric_base" && <>
+        {proposal.ruleBoundScoring && !proposal.officialBaseConfirmation && proposal.scoringMode === "required_numeric_base" && <>
           <Button type="button" className="!rounded-md" variant="outline" aria-expanded={showProof} onClick={()=>{setProofStudent(undefined);setShowProof(!showProof);}}>{locale === "vi" ? "Xác minh điều kiện điểm tham gia" : "Verify participation score conditions"}</Button>
         </>}
         </div>
-        {showProof && proposal.ruleBoundScoring && proposal.scoringMode === "required_numeric_base" &&
+        {showProof && proposal.ruleBoundScoring && !proposal.officialBaseConfirmation && proposal.scoringMode === "required_numeric_base" &&
           <NonActivityTrainingScoresView key={proofStudent??"all"} activityId={activityId} baseActivity baseStudentNumber={proofStudent} language={locale} onRecorded={resource.retry}/>}
       </>}
     </AttendanceResource>

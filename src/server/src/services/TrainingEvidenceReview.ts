@@ -1,3 +1,4 @@
+import { usesOfficialBase } from './OfficialBase.ts';
 import { compiledDisplay } from './PolicySelectorDisplay.ts';
 import { bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import { presentSemesterReferences, type SemesterReferenceRow } from './StudentScoreSemesterService.ts';
@@ -503,6 +504,9 @@ export class TrainingEvidenceReviewService {
 			const bound = await readDeclarativeWorkflowPolicy(db,scope.semesterId);
 			if (bound?.kind === 'resolved') {
 				const policy = bound.compiled.interpretation;
+				if (lane === 'base_activity' && usesOfficialBase(policy)) {
+					throw new Function7Error(409,'INVALID_STATE','Base is determined by official participation');
+				}
 				const baseRule = scope.kind === 'activity' && lane === 'base_activity' ? (await db.query<{ rule:string|null }>(
 					`SELECT base_rule_key AS rule FROM "ActivityTrainingPolicy" WHERE activity_id=$1 AND policy_key=$2`,[scope.activityId,policy.policyKey])).rows[0]?.rule : null;
 				const groups = Object.values(policy.groups).flatMap(group => {

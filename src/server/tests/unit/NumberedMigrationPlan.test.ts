@@ -122,8 +122,8 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 		['059_activity_lifecycle_evidence'],
 		['057_room_floor'],
 	];
-	assert.equal(manifests.length, 31);
-	assert.equal(plan.length, 89);
+	assert.equal(manifests.length, 32);
+	assert.equal(plan.length, 90);
 	assertOrder(['035_scoped_private_scoring', '036_uc21_snapshot_session_eligibility',
 		'037_handbook_training_policy', '038_handbook_policy_localization', '039_private_scoring_rls_reconciliation',
 		'043_backend_rbac_authority', '044_scoring_policy_activation', '045_shared_publisher_runtime',
@@ -191,7 +191,7 @@ test('050 preserves deferred Request lineage on both tracks and admits v23 recei
 	assert.match(numbered,/Declarative Non-Activity Appeal requires exact UC-22 evidence lineage/);
 	assert.match(numbered,/s\.group_key<>'2\.2'/);
 	assert.match(await readFile(new URL('migrate.sh',db),'utf8'),/migration-plan-v23\.tsv/);
-	assert.match(await readFile(new URL('migration-plan-preflight.sql',db),'utf8'),/2\[0-9\]\|3\[01\]/);
+	assert.match(await readFile(new URL('migration-plan-preflight.sql',db),'utf8'),/2\[0-9\]\|3\[012\]/);
 	assert.match(await readFile(new URL('migration-plan-extension.sql',db),'utf8'),/d3\.2-v23/);
 });
 

@@ -87,7 +87,7 @@ assert_replay() {
 }
 
 assert_extensions() {
-    sql -c "SELECT origin,ai_enabled,(SELECT count(*) FROM schema_migrations) FROM numbered_migration_plans WHERE version='d3.2-v31'"
+    sql -c "SELECT origin,ai_enabled,(SELECT count(*) FROM schema_migrations) FROM numbered_migration_plans WHERE version='d3.2-v32'"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v1[4-9]$' AND completed_at IS NOT NULL) = 6"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v20' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v21' AND completed_at IS NOT NULL) = 1"
@@ -101,6 +101,7 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v29' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v30' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v31' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v32' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
@@ -108,7 +109,7 @@ assert_extensions() {
       '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory',
       '047_trusted_training_policy_publication','048_rule_bound_training_evidence','049_f7_declarative_scoring_effects',
       '050_c4_request_scoring_effects','052_training_score_lifecycle','053_complete_training_score_lifecycle',
-      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references','058_official_base_lineage','059_activity_lifecycle_evidence','057_room_floor')) = 23"
+      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier','057_student_semester_references','058_official_base_lineage','059_activity_lifecycle_evidence','057_room_floor','060_school_wide_official_base')) = 24"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
     # D3.2-v15: admin reference data (specs/020-admin-reference-data).
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
@@ -207,9 +208,9 @@ sql -c "DELETE FROM schema_migrations WHERE name='058_official_base_lineage'"
 reject_floor 'numbered release receipt'
 sql -c "INSERT INTO schema_migrations SELECT * FROM saved_floor_history WHERE name='058_official_base_lineage';
   DROP TABLE saved_floor_history"
-sql -c "UPDATE numbered_migration_plans SET version='d3.2-v32' WHERE version='d3.2-v31'"
+sql -c "UPDATE numbered_migration_plans SET version='d3.2-v33' WHERE version='d3.2-v32'"
 reject_floor 'Unsupported numbered migration plan history'
-sql -c "UPDATE numbered_migration_plans SET version='d3.2-v31' WHERE version='d3.2-v32'"
+sql -c "UPDATE numbered_migration_plans SET version='d3.2-v32' WHERE version='d3.2-v33'"
 plan verify
 rm -f "$failure_log"
 

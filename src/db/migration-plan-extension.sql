@@ -1070,5 +1070,32 @@ BEGIN
  END IF;
 END $room_floor_receipt$;
 
+DO $successor_record$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.schema_migrations WHERE name='060_school_wide_official_base' AND applied_at <= statement_timestamp()) THEN
+   RAISE EXCEPTION 'Missing or invalid school-wide Base ledger entry';
+ END IF;
+ IF NOT EXISTS (SELECT FROM pg_proc WHERE oid='public.check_declarative_native_award()'::regprocedure
+       AND strpos(prosrc,'handbook-b1-school-wide')>0)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid='public.check_declarative_request_effect()'::regprocedure
+       AND strpos(prosrc,'handbook-b1-school-wide')>0) THEN
+   RAISE EXCEPTION 'School-wide Base lineage protection is missing';
+ END IF;
+END $successor_record$;
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v32',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v31' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $successor_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v31'
+  WHERE current_plan.version='d3.2-v32' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'School-wide Base release receipt is missing or incompatible';
+ END IF;
+END $successor_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v31';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v32';

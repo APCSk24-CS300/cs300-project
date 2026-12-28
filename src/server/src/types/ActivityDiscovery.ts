@@ -25,10 +25,20 @@ export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
  announcements:{id:string;title:string;body:string;publishedAt:string}[];
 }
 export interface ActivityDiscoveryStore {
- publishedScoreCriteria?():Promise<{value:string;label:string}[]>;
+ publishedScoreCriteria?():Promise<PublishedCriterion[]>;
  list(userId:string,filters:DiscoveryFilters,activityId?:string,paging?:{offset:number;limit:number}):Promise<ActivityDiscoverySummary[]>;
  get(userId:string,activityId:string,locale?:NameLocale):Promise<ActivityDiscoveryDetail|null>;
  listFollowed(userId:string):Promise<ActivityDiscoverySummary[]>;
  setFollow(userId:string,activityId:string,followed:boolean):Promise<boolean>;
  followerIds(activityId:string):Promise<string[]>;
+}
+
+export interface PublishedCriterion {
+ value:string; label:string;
+ sectionCode?:string|null;
+ categoryCode?:string|null;
+ sectionVi?:string|null;
+ sectionEn?:string|null;
+ categoryVi?:string|null;
+ categoryEn?:string|null;
 }

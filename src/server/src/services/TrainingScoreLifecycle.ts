@@ -175,8 +175,8 @@ export function startTrainingScoreLifecycle(pool: Pick<Pool,'connect'>, interval
 			running = false;
 		}
 	};
-	void run();
+	const firstSweep = run();
 	const timer = setInterval(() => void run(),intervalMs);
 	timer.unref();
-	return () => { stopped = true; clearInterval(timer); };
+	return Object.assign(() => { stopped = true; clearInterval(timer); }, { firstSweep });
 }

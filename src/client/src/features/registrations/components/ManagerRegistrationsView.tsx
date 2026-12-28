@@ -188,7 +188,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
       key: "actions",
       header: t("actions"),
       cell: (r) =>
-        r.status === "confirmed" || r.status === "waitlisted" ? (
+        (r.status === "confirmed" && activity?.status === "published" && activity.startsAt && Date.now() < activity.startsAt.getTime()) || r.status === "waitlisted" ? (
           <Button variant="dangerOutline" size="sm" onClick={() => setTarget(r)}>
             {r.status === "waitlisted" ? t("remove") : t("cancel")}
             <span className="sr-only">{" "}{r.status === "waitlisted" ? t("removeName", { name: r.student.fullName }) : t("cancelName", { name: r.student.fullName })}</span>

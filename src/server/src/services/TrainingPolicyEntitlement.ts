@@ -161,6 +161,12 @@ export function resolveTrainingPolicyEntitlements(policy: DeclarativePolicyInter
 		row.value.context.semesterId,row.group,row.group === '5.2' && row.value.achievementRef ? row.value.achievementRef : occurrence(row.value),
 	])).values()) {
 		const eligible = variants.filter(effective).sort(byAmount);
+		// B1 feedback is one positive semester entitlement, with no measured zero band.
+		if (eligible.length > 1 && eligible.every(row => row.group === '2.2' && row.value.context.officialBase)) {
+			const existing = eligible.find(row => row.value.id.startsWith('native:')) ?? eligible[0];
+			for (const row of eligible) if (row !== existing) set(row,'duplicate','SEMESTER_ALREADY_CONFIRMED');
+			continue;
+		}
 		const winner = eligible[0];
 		if (!winner) continue;
 		const single = policy.groups[winner.group]?.outcome === 'single';

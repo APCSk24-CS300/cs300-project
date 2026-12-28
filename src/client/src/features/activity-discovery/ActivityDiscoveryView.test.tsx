@@ -32,7 +32,10 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'120');
   await userEvent.type(within(form).getByRole('textbox',{name:'Location'}),'Linh Trung');
   await userEvent.click(within(within(form).getByRole('group',{name:'Topic'})).getByRole('checkbox',{name:'A'}));
-  await userEvent.click(within(within(form).getByRole('group',{name:'Score criterion'})).getByRole('checkbox',{name:'Community Service'}));
+  const criterion=within(form).getByRole('button',{name:'Score criterion'});
+  await userEvent.click(criterion);
+  await userEvent.click(within(form).getByRole('button',{name:'Community Service'}));
+  expect(criterion).toHaveTextContent('Community Service');
   await userEvent.click(within(within(form).getByRole('group',{name:'Registration status'})).getByRole('checkbox',{name:'Open'}));
   await userEvent.type(within(form).getByLabelText('Session date'),activity.sessions[0]!.startsAt.slice(0,10));
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
@@ -44,7 +47,9 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'No such activity');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
   expect(await screen.findByText('No activities match your filters')).toBeInTheDocument();
+  expect(criterion).toHaveTextContent('Community Service');
   await userEvent.click(within(form).getByRole('button',{name:'Clear'}));
+  expect(criterion).not.toHaveTextContent('Community Service');
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
   await expectNoA11yViolations(container);
  });

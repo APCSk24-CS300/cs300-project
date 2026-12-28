@@ -1,3 +1,7 @@
+import { canonicalPolicyJson } from './TrainingPolicyJson.ts';
+import { usesOfficialBase, officialBaseContext, officialBaseIdentity, matchesOfficialBase, type OfficialBase } from './OfficialBase.ts';
+import { scopedFactValue } from './TrainingPolicyFacts.ts';
+import { readActivityBinding } from '../repositories/ActivityTrainingPolicyRepository.ts';
 import { bindF7ActivityScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import type { PoolClient } from 'pg';
 import { hasActivityPolicyAccess, readApprovedActivityBaseConfiguration, readDeclarativeActivityConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
@@ -26,12 +30,51 @@ export function activityAwardEligible(rule: Rule, studentId: string, official: O
 		official.sessions.every(session => participant.attendedSessionIds.includes(session.sessionId));
 }
 
+function validOfficialDecision(snapshot:VersionSnapshot, proof:OfficialBase, binding:NonNullable<Awaited<ReturnType<typeof readActivityBinding>>>) {
+	if (!snapshot.evidence?.policy?.activityBinding ||
+		canonicalPolicyJson(snapshot.evidence.policy.activityBinding) !== canonicalPolicyJson(binding)) return false;
+	const rows = snapshot.confirmation?.baseScores?.filter(item => item.studentId === proof.studentId);
+	return binding.activityId === proof.activityId && binding.semesterId === proof.semesterId &&
+		binding.baseRuleKey === proof.ruleKey && binding.mode === 'required_numeric_base' &&
+		rows?.length === 1 && rows[0].ruleKey === proof.ruleKey && !('recordId' in rows[0]) && !('eventRevision' in rows[0]) &&
+		matchesOfficialBase(rows[0].officialBase,proof);
+}
+
+export function matchesBaseLineage(lineage:{ officialBase?:OfficialBase; recordId?:string; eventRevision?:number } | undefined,
+	source:{ officialBase:OfficialBase } | { recordId:string; eventRevision:number }) {
+	if (!lineage) return false;
+	return 'officialBase' in source ? !('recordId' in lineage) && !('eventRevision' in lineage) && matchesOfficialBase(lineage.officialBase,source.officialBase) :
+		!('officialBase' in lineage) && lineage.recordId === source.recordId && lineage.eventRevision === source.eventRevision;
+}
+
 /** Authorized official readers and the native writer use this projection with their existing Activity scope. */
 export async function readActivityBasePolicyProof(db: PoolClient, activityId: string, studentId: string,
 	semesterId: string, policy: string | BoundEvidencePolicy, ruleKey: string, proposed?: OfficialAwardEvidence,
-	historic?: { recordId:string; eventRevision:number }) {
+	historic?: { recordId?:string; eventRevision?:number; officialBase?:OfficialBase }) {
 	const bound = typeof policy === 'string' ? await readBoundDeclarativeTrainingPolicy(db, semesterId, policy) : policy;
 	if (bound.kind !== 'resolved') return { kind: 'unavailable' } as const;
+	const policyModel = bound.compiled.interpretation;
+	if (usesOfficialBase(policyModel)) {
+		const unavailable = { kind:'unavailable' } as const;
+		const binding = await readActivityBinding(db,{ activityId,scoringSemesterId:semesterId });
+		if (!binding || binding.policyKey !== policyModel.policyKey || binding.baseRuleKey !== ruleKey ||
+			binding.mode !== 'required_numeric_base' || binding.interpretationRevision !== bound.binding.interpretationRevision ||
+			bound.binding.semesterId !== semesterId || historic?.recordId) return unavailable;
+		const version = proposed ? null : await readParticipationListVersion(db,activityId);
+		const snapshot = proposed ?? version?.snapshot;
+		if (!snapshot) return unavailable;
+		const proof = officialBaseIdentity(policyModel,activityId,semesterId,studentId,ruleKey,snapshot);
+		if (!proof) return unavailable;
+		const official = version ? await readOfficialPolicyFacts(db,activityId,studentId,semesterId) : null;
+		if (version && (version.scoringSemesterId !== semesterId || !version.auditId || !version.confirmedByUserId ||
+			version.version !== official?.source?.revision || version.evidenceKey !== official.source.evidenceKey ||
+			scopedFactValue(official.facts,'participation.officialEligible') !== true ||
+			!validOfficialDecision(version.snapshot,proof,binding))) return unavailable;
+		if (historic && (!matchesBaseLineage(historic,{ officialBase:proof }) || !('confirmation' in snapshot) || !validOfficialDecision(snapshot as VersionSnapshot,proof,binding))) return unavailable;
+		return { kind:'verified', proof, official:official?.source ?? null, lineage:{ officialBase:proof },
+			revision:version ? String(version.version) : proof.registrationId, context:officialBaseContext(proof), policy:policyModel } as const;
+	}
+	if (historic && (!historic.recordId || !historic.eventRevision || historic.officialBase)) return { kind:'unavailable' } as const;
 	const { rows } = await db.query<{ proof: unknown; reviewId: string; revision: number; reviewer: string; recordId: string; eventRevision: number }>(`
 		SELECT e.entry->'policyProof' AS proof,r.review_id AS "reviewId",r.revision,e.actor_user_id AS reviewer,
 			s.record_id AS "recordId",e.revision AS "eventRevision"
@@ -61,6 +104,7 @@ export async function readActivityBasePolicyProof(db: PoolClient, activityId: st
 		await readOfficialPolicyFacts(db, activityId, studentId, semesterId);
 	if (!proposed && !official.source) return { kind: 'unavailable' } as const;
 	return { kind: 'verified', proof, official: official.source, recordId:row.recordId, eventRevision:row.eventRevision,
+		lineage:{ recordId:row.recordId,eventRevision:row.eventRevision }, revision:String(row.eventRevision),
 		context: policyProofContext(proof, official.facts), policy: bound.compiled.interpretation } as const;
 }
 

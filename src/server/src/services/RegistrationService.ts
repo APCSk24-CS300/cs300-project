@@ -62,6 +62,13 @@ function iso(date: Date | null): string | null {
 	return date ? date.toISOString() : null;
 }
 
+function firstStart(activity: ActivityRecord): Date | null {
+	if (!activity.sessions.length || activity.sessions.some(session =>
+		!Number.isFinite(session.startsAt.getTime()) || !Number.isFinite(session.endsAt.getTime()) ||
+		session.startsAt >= session.endsAt)) return null;
+	return new Date(Math.min(...activity.sessions.map(session => session.startsAt.getTime())));
+}
+
 function selectedSession(s: SessionRecord): SelectedSessionView {
 	return { id: s.id, startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), location: s.location };
 }
@@ -83,12 +90,12 @@ export class RegistrationService {
 
 	// ---------- rules shared by reads and writes ----------
 
-	/** BR-REG-19: configured deadline, else 72 h before the first session, else the registration close time. */
-	cancellationDeadline(activity: ActivityRecord): Date {
-		if (activity.cancellationDeadline) return activity.cancellationDeadline;
-		const first = activity.sessions[0];
-		if (first) return new Date(first.startsAt.getTime() - DEFAULT_CANCELLATION_HOURS * HOUR_MS);
-		return activity.registrationClosesAt;
+	/** BR-REG-19: configured deadline, else 72 h before the first session, clamped to a valid first start. */
+	cancellationDeadline(activity: ActivityRecord): Date | null {
+		const first = firstStart(activity);
+		if (!first) return null;
+		const deadline = activity.cancellationDeadline ?? new Date(first.getTime() - DEFAULT_CANCELLATION_HOURS * HOUR_MS);
+		return Number.isFinite(deadline.getTime()) ? new Date(Math.min(deadline.getTime(), first.getTime())) : null;
 	}
 
 	/** Seats still free are owned by the selected sessions; activity-level capacity is legacy and ignored. */
@@ -168,7 +175,7 @@ export class RegistrationService {
 			ineligibleReason: student && missingTerm !== null ? 'TERM_NOT_IN_PROGRAM' : null,
 			sessions: activity.sessions.map((s) => ({ ...selectedSession(s), capacity: s.capacity, confirmedCount: s.confirmedCount })),
 			minSessionsRequired: activity.minSessionsRequired,
-			cancellationDeadline: this.cancellationDeadline(activity).toISOString(),
+			cancellationDeadline: iso(this.cancellationDeadline(activity)),
 			waitlistAvailable: state === 'full' && this.offersWaitlist(activity) && eligible && !mine
 		};
 	}
@@ -202,7 +209,7 @@ export class RegistrationService {
 			id: activity.id,
 			title: activity.title,
 			status: activity.status,
-			startsAt: iso(activity.sessions[0]?.startsAt ?? null),
+			startsAt: iso(firstStart(activity)),
 			capacity: activity.capacity,
 			confirmedCount: activity.confirmedCount,
 			waitlistedCount: activity.waitlistedCount,
@@ -382,16 +389,16 @@ export class RegistrationService {
 		if (found.userId !== studentId) return { kind: 'forbidden' };
 
 		return this.store.transaction(found.activityId, async (tx): Promise<CancelOutcome> => {
-			const at = this.now();
 			const current = await tx.registration(registrationId);
 			const activity = await tx.activity();
+			const at = this.now();
 			if (!current || !activity) return { kind: 'not_found' };
 			if (current.status !== 'confirmed') return { kind: 'invalid_state', registration: this.myView(current, activity, at) };
 			if (activity.status !== 'published' && activity.status !== 'ongoing') {
 				return { kind: 'invalid_state', registration: this.myView(current, activity, at) };
 			}
 			const deadline = this.cancellationDeadline(activity);
-			if (at >= deadline) return { kind: 'cancellation_closed', deadline: deadline.toISOString() };
+			if (!deadline || at >= deadline || !Number.isFinite(at.getTime())) return { kind: 'cancellation_closed', deadline: iso(deadline) };
 
 			const cancelled = await tx.cancel(registrationId, at, null);
 			await this.promote(tx, at);
@@ -475,7 +482,7 @@ export class RegistrationService {
 
 	/**
 	 * UC-14 A10: an assigned manager cancels a Confirmed registration (or removes a waiting entry) with a reason.
-	 * Allowed until the activity's last session ends. Audited with before/after values, the student is notified,
+	 * Confirmed seats close at first start. Waiting entries close at last end. Audited with before/after values, the student is notified,
 	 * and a released seat goes to the waiting list (BR-REG-25).
 	 */
 	async cancelByManager(managerId: string, registrationId: string, reason: string): Promise<ManagerCancelOutcome> {
@@ -484,12 +491,13 @@ export class RegistrationService {
 		if (!(await this.store.isManager(managerId, found.activityId))) return { kind: 'forbidden' };
 
 		return this.store.transaction(found.activityId, async (tx): Promise<ManagerCancelOutcome> => {
-			const at = this.now();
 			const current = await tx.registration(registrationId);
 			const activity = await tx.activity();
 			if (!current || !activity) return { kind: 'not_found' };
+			if (!await tx.isManager(managerId)) return { kind: 'forbidden' };
+			const at = this.now();
 			const end = activity.sessions.reduce<Date | null>((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null);
-			if (end && at >= end) return { kind: 'cancellation_closed', deadline: end.toISOString() };
+			if (current.status === 'waitlisted' && end && at >= end) return { kind: 'cancellation_closed', deadline: end.toISOString() };
 
 			if (current.status === 'waitlisted') {
 				await tx.remove(registrationId);
@@ -500,6 +508,10 @@ export class RegistrationService {
 			}
 			if (current.status !== 'confirmed') return { kind: 'invalid_state' };
 
+			const first = firstStart(activity);
+			if (activity.status !== 'published' || !first || !(at < first)) {
+				return { kind: 'cancellation_closed', deadline: first?.toISOString() ?? null };
+			}
 			const cancelled = await tx.cancel(registrationId, at, managerId);
 			await tx.audit({ actorUserId: managerId, registrationId, action: 'registration.cancel', reason, before: current, after: cancelled });
 			await tx.notify(current.userId, 'registration.cancelled_by_manager',

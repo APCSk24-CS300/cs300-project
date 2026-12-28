@@ -7,8 +7,18 @@ import { canonicalPolicyJson } from './TrainingPolicyJson.ts';
 export const officialBaseKey = 'hcmus-1028-2020-handbook-b1';
 export const officialBaseDigest = 'c76dd068fa317c38808f6579eca2096884304abaddcb66d32333cf76f9180ae1';
 
+export const schoolWideBaseKey = 'hcmus-1028-2020-handbook-b1-school-wide';
+export const schoolWideBaseDigest = '8a5b38f8356ca9e8b29e4bfd7b4e44dc9138741fc674b7aa8c2320708c3e91e0';
+
+export function requiredOfficialBaseDigest(key: string) {
+	if (key === officialBaseKey) return officialBaseDigest;
+	if (key === schoolWideBaseKey) return schoolWideBaseDigest;
+	return undefined;
+}
+
 export function usesOfficialBase(policy:DeclarativePolicyInterpretation) {
-	return policy.packageDigest === officialBaseDigest && policy.policyKey === officialBaseKey;
+	const digest = requiredOfficialBaseDigest(policy.policyKey);
+	return digest !== undefined && policy.packageDigest === digest;
 }
 
 export interface OfficialBase {

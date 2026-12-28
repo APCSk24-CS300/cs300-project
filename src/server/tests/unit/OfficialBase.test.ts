@@ -13,6 +13,7 @@ function load(profile:string) {
 	return compiled.interpretation;
 }
 const policy = load('b1');
+const successor = load('b1-school-wide');
 const legacy = load('d4');
 const snapshot = { participants:[{ student:{ studentNumber:'S', registrationId:'R', studentName:'Test' },
 	attendedSessionIds:['1'],attendedCount:1 }] };
@@ -70,6 +71,17 @@ const expected = [
 
 test('B1 pins the complete internal Base set and changes neither D4 package', () => {
 	assert.equal(usesOfficialBase(policy),true);
+	assert.equal(usesOfficialBase(successor),true);
+	assert.equal(usesOfficialBase({ ...successor,policyKey:successor.policyKey+'-copy' }),false);
+	assert.deepEqual(successor.rules,policy.rules);
+	assert.equal(usesOfficialBase({...policy,packageDigest:successor.packageDigest}),false);
+	assert.equal(usesOfficialBase({...successor,packageDigest:policy.packageDigest}),false);
+	const original = JSON.parse(readFileSync(new URL('../../../db/datasets/handbook-policy-b1.json',import.meta.url),'utf8'));
+	const updated = JSON.parse(readFileSync(new URL('../../../db/datasets/handbook-policy-b1-school-wide.json',import.meta.url),'utf8'));
+	assert.equal(updated.definition.populationRef,'school-wide');
+	assert.deepEqual(updated,{...original,definition:{...original.definition,id:successor.policyKey,populationRef:'school-wide'}});
+	updated.definition.populationRef='standard-full-time';
+	assert.equal(compileTrainingPolicy(Buffer.from(JSON.stringify(updated))).status,'invalid');
 	const mutated=JSON.parse(readFileSync(new URL('../../../db/datasets/handbook-policy-b1.json',import.meta.url),'utf8'));
 	mutated.definition.source.note='changed';
 	assert.equal(compileTrainingPolicy(Buffer.from(JSON.stringify(mutated))).status,'invalid');

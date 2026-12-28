@@ -121,7 +121,14 @@ test('owned HTTP endpoints share the sealed read and expose only verified scorin
 			if (query.startsWith('SELECT 1 FROM "UserRole"')) return first === 'manager' ? rows() : rows({});
 			if (query.startsWith('SELECT user_id FROM "Student"')) return enrolments.has(first) ? rows({ user_id:first }) : rows();
 			if (query.startsWith('SELECT semester_id FROM "Semester"')) return first === term ? rows({ semester_id:term }) : rows();
-			if (query.includes('ORDER BY s.semester_id LIMIT 2')) return currentTerm ? rows({ id:currentTerm,code:'Q12627' }) : rows();
+			if (query.includes('public.student_semester_references')) return rows({
+				program_id:'7', faculty_id:'faculty-a', term_id:17, semester_id:currentTerm || null, pinned:false,
+			});
+			if (query.includes('FROM "AcademicYear"')) return rows({ code:'2026-2027', start_date:'2000-01-01', end_date:'2099-12-31' });
+			if (query.includes('FROM "TermCalendar"')) return rows({ id:'2',year:'2026-2027',active:true });
+			if (query.includes('FROM "Term" t')) return rows({ termId:'17', calendarId:'2',code:'HK1',order:1,type:'regular',
+				startDate:'2000-01-01',endDate:'2099-12-31',conductEvaluated:true,endDateConfirmed:true });
+			if (query.includes('FROM "ProgramCalendar"')) return rows({ program_id:'7',year:'2026-2027',faculty_id:null,calendar_id:'2' });
 			if (query.includes('AS enabled')) return rows({ enabled:true });
 			if (query.includes('read_training_policy_binding_seal_v1')) return first === term ? rows(active) : rows();
 			if (query.includes('has_function_privilege')) return rows({ available:true });
@@ -284,6 +291,20 @@ test('owned HTTP endpoints share the sealed read and expose only verified scorin
 		assessment = { ...approvedContext,expelled:true };
 		assert.deepEqual([(await get(current)).status,(await get(summary)).total],['not_assessed',null]);
 		assessment = approvedContext;
+	});
+
+	await t.test('B1 successor uses the certified semester roster, leaving unproven membership unavailable', async () => {
+		active = sealed(readFileSync(new URL('../../../db/datasets/handbook-policy-b1-school-wide.json', import.meta.url)));
+		ledgerMode = 'empty';
+		assessment = approvedContext;
+		certifyPopulation = null;
+		const own = await get(current);
+		assert.deepEqual(own,await get(summary));
+		assert.deepEqual([own.status,own.total,own.confirmedZero],['no_records',null,false]);
+		assert.deepEqual((await get(detail)).items,[]);
+		const missingRoster = await get(summary,200,'lea');
+		assert.deepEqual([missingRoster.status,missingRoster.total,missingRoster.reasonCodes],
+			['unavailable',null,['policy_applicability_unavailable']]);
 	});
 
 	await t.test('the old profile still requires the separately supplied standard population',async () => {

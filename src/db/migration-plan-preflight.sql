@@ -63,7 +63,7 @@ DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
     OR EXISTS (SELECT FROM public.numbered_migration_plans
-      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-9]|3[01])$'
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-9]|3[012])$'
         AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
@@ -88,7 +88,7 @@ BEGIN
       (24,'052_training_score_lifecycle'), (25,'053_complete_training_score_lifecycle'),
       (26,'054_verification_notice_runtime'), (27,'055_evidence_cleanup_writer_barrier'),
       (28,'057_student_semester_references'), (29,'058_official_base_lineage'), (30,'059_activity_lifecycle_evidence'),
-      (31,'057_room_floor')
+      (31,'057_room_floor'), (32,'060_school_wide_official_base')
     ) AS release(version,name)
     JOIN public.numbered_migration_plans receipt ON receipt.version = 'd3.2-v' || release.version
     LEFT JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v' || (release.version - 1)
@@ -98,7 +98,7 @@ BEGIN
       OR (receipt.origin,receipt.ai_enabled,receipt.dispositions)
         IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions)
   ) THEN
-    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v31 history';
+    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v32 history';
   END IF;
 END
 $release_lineage$;
@@ -119,7 +119,7 @@ BEGIN
     LEFT JOIN public.numbered_migration_plans prior ON prior.version =
       CASE current_plan.version WHEN 'd3.2-v2' THEN 'd3.1-v1'
         ELSE 'd3.2-v' || (substring(current_plan.version FROM '[0-9]+$')::int - 1) END
-    WHERE current_plan.version ~ '^d3[.]2-v([2-9]|1[0-9]|2[0-9]|3[01])$' AND (prior.completed_at IS NULL
+    WHERE current_plan.version ~ '^d3[.]2-v([2-9]|1[0-9]|2[0-9]|3[012])$' AND (prior.completed_at IS NULL
       OR current_plan.completed_at IS NULL OR current_plan.completed_at < prior.completed_at
       OR (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)
          IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions))
@@ -136,7 +136,7 @@ BEGIN
   END IF;
   -- The runner writes the receipt suffix after extension SQL.
   IF EXISTS (SELECT FROM public.numbered_migration_plans
-    WHERE version IN ('d3.2-v27','d3.2-v28','d3.2-v29','d3.2-v30','d3.2-v31')
+    WHERE version IN ('d3.2-v27','d3.2-v28','d3.2-v29','d3.2-v30','d3.2-v31','d3.2-v32')
       AND (NOT isfinite(completed_at) OR completed_at > statement_timestamp()
         OR completed_at = floor_time)) THEN
     RAISE EXCEPTION 'Invalid room floor receipt timestamp';

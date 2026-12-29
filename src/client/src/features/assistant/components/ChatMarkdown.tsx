@@ -23,12 +23,12 @@ const COMPONENTS: Components = {
     </ol>
   ),
   li: ({ children }) => <li className="pl-0.5">{children}</li>,
-  code: ({ children }) => <code className="rounded bg-surface px-1 py-0.5 font-mono text-[13px]">{children}</code>,
+  code: ({ children }) => <code className="rounded bg-surface px-1 py-0.5 font-mono text-[0.8125rem]">{children}</code>,
   pre: ({ children }) => <pre className="overflow-x-auto whitespace-pre-wrap">{children}</pre>,
   blockquote: ({ children }) => <blockquote className="border-l-2 border-border pl-3 text-text-muted">{children}</blockquote>,
   table: ({ children }) => (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left text-[14px]">{children}</table>
+      <table className="w-full border-collapse text-left text-[0.875rem]">{children}</table>
     </div>
   ),
   th: ({ children }) => <th className="border-b border-border px-2 py-1 font-semibold">{children}</th>,

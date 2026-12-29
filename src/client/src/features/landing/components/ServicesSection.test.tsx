@@ -6,7 +6,7 @@ import { SERVICES, SERVICES_CONTENT } from "@/features/landing/config/services";
 import type { AuthContextValue } from "@/features/auth/context/AuthContext";
 import type { HubService } from "@/features/services/services/hub.service";
 import type { UniversityService } from "@/features/services/types/service";
-import { expectNoA11yViolations, renderWithAuth, renderWithProviders } from "../../../../tests/test-utils";
+import { expectNoA11yViolations, renderWithAuth } from "../../../../tests/test-utils";
 
 function serviceGrid(container: HTMLElement) {
   return container.querySelector<HTMLElement>("#services .grid");
@@ -16,6 +16,15 @@ const make = (i: number): UniversityService => ({
   id: String(i), name: `Service ${i}`, description: null, href: `https://s${i}.hcmus.edu.vn/`,
   icon: { src: "/images/services/default.svg", alt: "" }, displayOrder: i, isActive: true, version: 1,
 });
+
+const signedOut = {
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+  login: vi.fn(),
+  logout: vi.fn(),
+  refreshUser: vi.fn(),
+} as unknown as AuthContextValue;
 
 const signedIn = {
   user: { userId: 1, email: "a@b.c", fullName: "A", role: "student", studentNumber: "1", facultyId: 1, avatarUrl: null, permissions: [] },
@@ -28,7 +37,7 @@ const signedIn = {
 
 describe("ServicesSection for guests", () => {
   it("renders six display-only cards behind the login overlay", () => {
-    const { container } = renderWithProviders(<ServicesSection />);
+    const { container } = renderWithAuth(<ServicesSection />, signedOut);
     const grid = serviceGrid(container);
 
     expect(SERVICES).toHaveLength(6);
@@ -43,7 +52,7 @@ describe("ServicesSection for guests", () => {
   });
 
   it("shows a translucent blurred overlay that leads to login", () => {
-    renderWithProviders(<ServicesSection />);
+    renderWithAuth(<ServicesSection />, signedOut);
     expect(screen.getByTestId("services-lock-overlay")).toHaveClass("pointer-events-none", "backdrop-blur-[2px]");
     expect(screen.getByRole("link", { name: SERVICES_CONTENT.loginMoreLabel })).toHaveAttribute(
       "href",
@@ -53,7 +62,7 @@ describe("ServicesSection for guests", () => {
 
   it("does not load hub data for guests", () => {
     const service: HubService = { listServices: vi.fn(async () => []) };
-    renderWithProviders(<ServicesSection service={service} />);
+    renderWithAuth(<ServicesSection service={service} />, signedOut);
     expect(service.listServices).not.toHaveBeenCalled();
   });
 });

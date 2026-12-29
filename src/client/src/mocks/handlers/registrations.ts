@@ -103,9 +103,9 @@ const isEligible = (a: MockActivity, student: Student | null) =>
 const windowOpen = (a: MockActivity, now: number) =>
   a.status === "published" && time(a.registrationOpensAt) <= now && now < time(a.registrationClosesAt);
 
-/** Seats still free; no seat limit counts as unlimited (UC-18 A12), still capped by a single session's own limit. */
+/** Seats still free are controlled by session capacity; activity capacity is legacy. */
 function freeSeats(rdb: MockRegistrationDb, a: MockActivity): number {
-  let free = a.capacity === null ? Number.POSITIVE_INFINITY : a.capacity - confirmedOf(rdb, a.id).length;
+  let free = Number.POSITIVE_INFINITY;
   if (a.sessions.length === 1 && a.sessions[0]!.capacity !== null) {
     free = Math.min(free, a.sessions[0]!.capacity - sessionConfirmed(rdb, a, a.sessions[0]!));
   }

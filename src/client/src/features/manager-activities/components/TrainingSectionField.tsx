@@ -8,6 +8,8 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { useWatch, type Control, type UseFormSetValue } from "react-hook-form";
 import { NavItemIcon } from "@/components/icons/NavIcons";
 import { Badge } from "@/components/ui/Badge";
+import { IndeterminateBar } from "@/components/ui/IndeterminateBar";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { FormField } from "@/components/ui/FormField";
 import { inputClasses } from "@/components/ui/TextInput";
 import { isApiError } from "@/libs/api-client";
@@ -24,6 +26,8 @@ import type {
 export const MIN_SUGGEST_CHARS = 20;
 const MAX_SUGGEST_CHARS = 5000;
 const DEFAULT_RETRY_SECONDS = 30;
+/** After this long the waiting line adds a "still working" note, so a slow answer does not look stuck. */
+const SLOW_AFTER_MS = 6000;
 /** Saved as the reason when the manager picks a section from the list rather than from an AI suggestion (the server needs one). */
 export const MANUAL_SECTION_REASON = "Chosen by the manager from the training policy section list.";
 
@@ -59,12 +63,14 @@ function retryAfterOf(error: unknown): number {
   return Math.max(1, Math.ceil(seconds));
 }
 
+/** Plain wording for every failure: the server's own text is technical and English only, so it is never shown here. */
 function suggestErrorText(error: unknown): string {
-  if (!isApiError(error)) return toUserMessage(error, "load");
+  if (!isApiError(error)) return msg("managerActivities.trainingSection.failed");
+  if (error.status === 0) return msg("managerActivities.trainingSection.network");
   if (error.status === 503) return msg("managerActivities.trainingSection.unavailable");
   if (error.status === 403) return msg("managerActivities.trainingSection.forbidden");
-  if (error.status === 400) return error.details[0]?.message ?? error.message;
-  return error.message || toUserMessage(error, "load");
+  if (error.status === 400) return msg("managerActivities.trainingSection.tooShort", { count: MIN_SUGGEST_CHARS });
+  return msg("managerActivities.trainingSection.failed");
 }
 
 const ITEM = "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm text-text hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60";
@@ -136,6 +142,15 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   }, [busyUntil]);
   const secondsLeft = busyUntil === null ? 0 : Math.max(0, Math.ceil((busyUntil - now) / 1000));
 
+  // a slow answer gets a "still working" note after a few seconds
+  const [slow, setSlow] = useState(false);
+  const loading = suggest.kind === "loading";
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
   // a click outside closes the list
   useEffect(() => {
     if (!open) return;
@@ -168,6 +183,7 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
 
   async function askAi() {
     if (description.length < MIN_SUGGEST_CHARS || suggest.kind === "loading" || suggest.kind === "busy") return;
+    setSlow(false);
     setSuggest({ kind: "loading" });
     try {
       const trimmedTitle = title.trim().slice(0, 200);
@@ -207,6 +223,11 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   const tooShort = description.length < MIN_SUGGEST_CHARS;
   const hint = policyDisplay(locale,chosen?.display ?? (savedMatches ? saved.display : undefined),"description",chosen?.summary ?? t("hint"));
   const showAiButton = suggest.kind !== "done";
+  // What the field says under itself while the list is closed, so an answer that arrives after the list was closed is not missed.
+  const closedStatus = open ? null
+    : suggest.kind === "loading" ? t("closedLoading")
+      : suggest.kind === "done" ? (suggest.result.suggestions.length > 0 ? t("closedDone") : t("closedEmpty"))
+        : suggest.kind === "error" ? t("closedError") : null;
 
   return (
     <div ref={root} className={cn("relative", className)} onKeyDown={onKeyDown}>
@@ -230,6 +251,15 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
           <span aria-hidden="true" className="text-xs text-text-muted">▾</span>
         </button>
       </FormField>
+      {closedStatus ? (
+        <div role="status" className={cn("mt-1.5 flex flex-col gap-1 text-xs", suggest.kind === "error" ? "text-danger" : "text-text-muted")}>
+          <span className="flex items-center gap-1.5">
+            <NavItemIcon id="assistant" className={cn("size-3.5 shrink-0 text-primary", suggest.kind === "loading" && "motion-safe:animate-pulse")} />
+            {closedStatus}
+          </span>
+          {suggest.kind === "loading" ? <IndeterminateBar label={t("closedLoading")} className="h-1" /> : null}
+        </div>
+      ) : null}
 
       {open ? (
         <div
@@ -248,18 +278,20 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
                 onClick={() => void askAi()}
                 disabled={tooShort || suggest.kind === "loading" || suggest.kind === "busy"}
               >
-                <NavItemIcon id="assistant" className="size-4 shrink-0" />
+                <NavItemIcon id="assistant" className={cn("size-4 shrink-0", suggest.kind === "loading" && "motion-safe:animate-pulse")} />
                 <span className="flex-1">
                   {suggest.kind === "loading" ? t("finding") : suggest.kind === "busy" ? t("busyButton", { seconds: secondsLeft }) : t("suggest")}
                 </span>
               </button>
+              {suggest.kind === "loading" ? <Thinking slow={slow} /> : null}
               {tooShort ? <p className="px-3 pb-1 text-xs text-text-muted">{t("tooShort", { count: MIN_SUGGEST_CHARS })}</p> : null}
               {suggest.kind === "busy" ? <p role="status" className="px-3 pb-1 text-xs text-warning">{t("busy", { seconds: secondsLeft })}</p> : null}
               {suggest.kind === "error" ? <p role="alert" className="px-3 pb-1 text-xs text-danger">{tm(suggest.text)}</p> : null}
             </>
           ) : (
             <Suggestions result={suggest.result} chosen={chosen} sections={items}
-              onChoose={(s) => choose(s.sectionKey, s.policyKey, s.reason)} />
+              onChoose={(s) => choose(s.sectionKey, s.policyKey, s.reason)}
+              onAskAgain={tooShort ? undefined : () => void askAi()} />
           )}
 
           <hr className="my-1.5 border-divider" />
@@ -296,27 +328,60 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   );
 }
 
-function Suggestions({ result, chosen, sections, onChoose }: {
+/** The waiting state: a pulsing line and three shimmering placeholder rows where the suggestions will appear. */
+function Thinking({ slow }: { slow: boolean }) {
+  const t = useTranslations("managerActivities.trainingSection");
+  return (
+    <div role="status" aria-live="polite" className="flex flex-col gap-2 px-3 pb-2 pt-1">
+      <p className="text-xs text-text-muted">{t("thinking")}</p>
+      <IndeterminateBar label={t("finding")} className="h-1" />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex flex-col gap-1.5 py-1">
+          <Skeleton className="h-3.5 w-3/5" />
+          <Skeleton className="h-3 w-11/12" />
+        </div>
+      ))}
+      {slow ? <p className="text-xs text-text-muted">{t("slow")}</p> : null}
+    </div>
+  );
+}
+
+function AskAgain({ onClick }: { onClick?: () => void }) {
+  const t = useTranslations("managerActivities.trainingSection");
+  if (!onClick) return null;
+  return (
+    <button type="button" className={cn(ITEM, "items-center text-xs font-semibold text-primary")} onClick={onClick}>
+      <NavItemIcon id="assistant" className="size-3.5 shrink-0" />
+      <span className="flex-1">{t("askAgain")}</span>
+    </button>
+  );
+}
+
+function Suggestions({ result, chosen, sections, onChoose, onAskAgain }: {
   result: TrainingSectionSuggestionResult;
   chosen?: TrainingSectionList["items"][number];
   sections: TrainingSectionList["items"];
   onChoose: (s: TrainingSectionSuggestion) => void;
+  onAskAgain?: () => void;
 }) {
   const t = useTranslations("managerActivities.trainingSection");
   const locale = useLocale();
   if (result.status === "index_not_ready") {
-    return <p className="px-3 py-2 text-sm text-text-muted">{t("indexNotReady")}</p>;
+    return <><p role="status" className="px-3 py-2 text-sm text-text-muted">{t("indexNotReady")}</p><AskAgain onClick={onAskAgain} /></>;
   }
   if (result.suggestions.length === 0) {
-    return <p className="px-3 py-2 text-sm text-text-muted">{t("noMatch")}</p>;
+    return <><p role="status" className="px-3 py-2 text-sm text-text-muted">{t("noMatch")}</p><AskAgain onClick={onAskAgain} /></>;
   }
   return (
-    <div role="group" aria-label={t("suggested")}>
+    <div role="group" aria-label={t("suggested")} className="animate-fade-in">
       <p className="flex items-center gap-1.5 px-3 pt-1 text-xs font-semibold uppercase tracking-wide text-primary">
         <NavItemIcon id="assistant" className="size-3.5 shrink-0" />
         {t("byAi")}
       </p>
-      {result.status === "no_match" ? <p className="px-3 pt-1 text-xs text-warning">{t("closest")}</p> : null}
+      {result.status === "no_match"
+        ? <p role="status" className="px-3 pt-1 text-xs text-warning">{t("closest")}</p>
+        : <p role="status" className="px-3 pt-1 text-xs text-success">{t("found", { count: result.suggestions.length })}</p>}
+      {!result.grounded ? <p className="px-3 pt-1 text-xs text-text-muted">{t("fallback")}</p> : null}
       {result.suggestions.map((s) => {
         const tone = CONFIDENCE[s.confidence];
         const section = sections.find(item => item.policyKey === s.policyKey && item.sectionKey === s.sectionKey);
@@ -334,7 +399,8 @@ function Suggestions({ result, chosen, sections, onChoose }: {
           </button>
         );
       })}
-      {result.notice ? <p className="px-3 pt-1 text-xs text-text-muted">{result.notice}</p> : null}
+      <p className="px-3 pt-1 text-xs text-text-muted">{t("notice")}</p>
+      <AskAgain onClick={onAskAgain} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMessage } from "@/i18n/useMessage";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useController, useWatch, type Control } from "react-hook-form";
 import { RenderBoundary } from "@/components/ui/RenderBoundary";
@@ -44,8 +44,7 @@ function DescriptionPreview({ control, loadImage, missingImageLabel }: ViewProps
 function PagePreview({ control, lookups, files, loadImage, missingImageLabel }: ViewProps & Pick<Props, "control" | "lookups" | "files">) {
   const values = useWatch({ control }) as ActivityFormValues;
   const tm = useMessage();
-  const locale = useLocale();
-  return <ActivityDetailLayout activity={translatePreview(toPreviewModel(values, lookups, files, locale), tm)} loadImage={loadImage} missingImageLabel={missingImageLabel} />;
+  return <ActivityDetailLayout activity={translatePreview(toPreviewModel(values, lookups, files), tm)} loadImage={loadImage} missingImageLabel={missingImageLabel} />;
 }
 
 function SourceView({ control }: Pick<Props, "control">) {

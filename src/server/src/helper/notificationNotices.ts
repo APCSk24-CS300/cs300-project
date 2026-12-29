@@ -14,6 +14,9 @@ export const NOTICE_TYPES = {
 
 export type NotificationNoticeType = typeof NOTICE_TYPES[keyof typeof NOTICE_TYPES];
 
+export const isVerificationDeadlineNotice = (type: string) =>
+	type === NOTICE_TYPES.verificationReminder || type === NOTICE_TYPES.verificationOverdue;
+
 export function notificationEventKey(source: string, targetId: string, recipientUserId: string): string {
 	return `${source}:${targetId}:${recipientUserId}`;
 }

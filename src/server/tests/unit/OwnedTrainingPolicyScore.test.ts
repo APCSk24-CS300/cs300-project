@@ -59,6 +59,23 @@ function snapshot(overrides:Partial<OwnedTrainingPolicySnapshot>={}):OwnedTraini
 		evidence:[],links:new Map(),awards:[award],context,approved:{ effects:[approval],orientation:'not_applicable' },unavailable:[],...overrides };
 }
 
+test('R6B proof-only ledger events are invisible to numeric contribution readers', () => {
+	const baseline = evaluateOwnedTrainingPolicy('S','1',snapshot());
+	const proof = {
+		version:1 as const, ruleKey:'fixture.base', packageDigest:'a'.repeat(64), lane:'base_activity' as const,
+		studentId:'S', semesterId:'1', populationRef:'standard-full-time', activityId:'event',
+		unit:{ kind:'occurrence' as const,occurrenceKind:'activity' as const,occurrenceRef:'event' },
+		source:{ kind:'manager_review' as const, evidenceId:'fixture-source',revision:'1' }, facts:{}, eligible:true,
+		review:{ id:'proof-review',revision:1,reviewer:'fixture-manager',authority:'manager_review' as const },
+	};
+	const evidence: OwnedTrainingPolicySnapshot['evidence'] = [{
+		recordId:'fact',studentId:'S',semesterId:'1',activityId:'event',recordedOn:'2026-01-01',
+		group:'base',occurrenceRef:'event',policyKey,interpretationRevision:revision,revision:1,status:'confirmed',
+		ruleKey:null,points:null,evidenceId:null,entry:{kind:'fact_attestation',policyProof:proof,outcome:'unavailable'},
+	}];
+	assert.deepEqual(evaluateOwnedTrainingPolicy('S','1',snapshot({ evidence })),baseline);
+});
+
 test('U03/U04/U08 only verified materialized adjustments contribute, exactly once',()=>{
 	const confirmed=evaluateOwnedTrainingPolicy('S','1',snapshot());
 	assert.equal(confirmed.summary.total,6);
@@ -75,6 +92,15 @@ test('U03/U04/U08 only verified materialized adjustments contribute, exactly onc
 	const unmapped=evaluateOwnedTrainingPolicy('S','1',snapshot({ awards:[{ ...award,adjustments:[],changeCount:0 }],approved:{ effects:[] } }));
 	assert.equal(unmapped.summary.status,'unavailable');
 	assert.equal(unmapped.summary.total,null);
+});
+
+test('historical evidence retains its verified subtotal when a required assessment is missing',()=>{
+	const base = snapshot();
+	const { summary, items } = evaluateOwnedTrainingPolicy('S','1', {
+		...base, approved:{ ...base.approved,requiredGroups:['gpa'] },
+	});
+	assert.deepEqual([summary.status,summary.total,summary.provisionalTotal,summary.classification],['incomplete',null,6,null]);
+	assert.deepEqual(items.map(item => [item.rawPoints,item.adjustmentPoints]),[['5','1']]);
 });
 
 test('U05 mapped evidence aliases do not become a second contribution',()=>{

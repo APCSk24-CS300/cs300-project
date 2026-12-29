@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GridIcon, ListIcon } from "../activity-discovery/components/Icons";
+import { cn } from "@/libs/cn";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -19,7 +21,7 @@ import { AttendanceParticipationResults } from "./AttendanceParticipationResults
 import { attendanceApi, type AttendanceFilters } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
 import { attendanceHref, readAttendanceQuery, type AttendanceNavigation } from "./attendance-navigation";
-import { AttendanceFacts, AttendanceLanguage, AttendanceResource, AttendanceStatus, attendanceLink } from "./AttendanceScreen";
+import { AttendanceFacts, AttendanceResource, AttendanceStatus, attendanceLink } from "./AttendanceScreen";
 import { ParticipationPager } from "./ParticipationPager";
 
 const resultStates = ["incomplete_attendance", "pending_verification", "verified", "pending_reconfirmation"] as const;
@@ -36,8 +38,8 @@ function ActivityFilters({ navigation, onApply }: { navigation: AttendanceNaviga
         <FormField label={m.search} hideRequirementBadge><TextInput value={draft.q ?? ""} maxLength={150}
           onChange={event => set("q", event.currentTarget.value)} /></FormField>
       </div>
-      <Button type="submit" variant="activity">{m.apply}</Button>
-      <Button type="button" variant="ghost" onClick={() => { setDraft({}); onApply({ page: 1 }); }}>{m.clear}</Button>
+      <Button type="submit" variant="activity" className="!rounded-md">{m.apply}</Button>
+      <Button type="button" variant="ghost" className="!rounded-md" onClick={() => { setDraft({}); onApply({ page: 1 }); }}>{m.clear}</Button>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
       <FormField label={m.category} hideRequirementBadge><TextInput value={draft.categoryId ?? ""} maxLength={64}
@@ -61,15 +63,20 @@ export function AttendanceResultView({ navigation = readAttendanceQuery({}) }: {
   const queue = resource.data;
   return <main lang={locale} className="space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold text-heading">{m.title}</h1>
-      <AttendanceLanguage navigation={navigation} /></div>
+</div>
     <ActivityFilters key={JSON.stringify(filters)} navigation={navigation} onApply={next => move({ ...navigation, filters: next })} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold text-heading">{m.completedActivities}</h2>
-      <div role="group" aria-label={m.view} className="flex flex-wrap gap-2">
-        <Button variant={view === "grid" ? "activitySelected" : "activity"} size="sm" aria-pressed={view === "grid"}
-          onClick={() => move({ ...navigation, view: "grid" })}>{m.grid}</Button>
-        <Button variant={view === "list" ? "activitySelected" : "activity"} size="sm" aria-pressed={view === "list"}
-          onClick={() => move({ ...navigation, view: "list" })}>{m.list}</Button>
+      <div role="group" aria-label={m.view} className="flex gap-0.5 rounded-[14px] border border-divider bg-surface p-1">
+        {(["grid", "list"] as const).map(mode => {
+          const ViewIcon = mode === "grid" ? GridIcon : ListIcon;
+          const label = mode === "grid" ? m.grid : m.list;
+          return <button key={mode} type="button" aria-pressed={view === mode} aria-label={label} title={label}
+            onClick={() => move({ ...navigation, view: mode })}
+            className={cn("inline-flex size-10 items-center justify-center rounded-[10px] focus-visible:outline-2 focus-visible:outline-focus-ring", view === mode ? "bg-primary text-on-primary" : "text-text-muted hover:bg-surface-muted")}>
+            <ViewIcon className="size-4.5" />
+          </button>;
+        })}
       </div>
     </div>
     <AttendanceResource resource={resource} copy={m}>
@@ -102,9 +109,11 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
   const resource = useAsyncResource(() => attendanceApi.activity(activityId), [activityId]);
   const [confirmation, setConfirmation] = useState<{ activityId: string; version: number } | null>(null);
   const detail = resource.data;
+  const [tab, setTab] = useState<"attendance" | "additional">("attendance");
+  const tabLabels = locale === "vi" ? ["Điểm danh", "Điểm cộng thêm"] : ["Attendance", "Additional points"];
   return <main lang={locale} className="space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap justify-between gap-3"><Link className={attendanceLink} href={attendanceHref(navigation)}>{m.queueBack}</Link>
-      <AttendanceLanguage navigation={navigation} /></div>
+</div>
     <h1 className="text-2xl font-semibold text-heading">{detail?.activity.title ?? m.title}</h1>
     {confirmation?.activityId === activityId && <Alert variant="success">{m.confirmedVersion} {confirmation.version}</Alert>}
     <AttendanceResource resource={resource} copy={m}>
@@ -116,11 +125,19 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
           {detail.blockers.includes("COMPLETION_UNAVAILABLE") && <p className="text-sm text-text-muted">{m.completionEvidence}</p>}
           {detail.blockers.includes("DATA_INTEGRITY_VIOLATION") && <p className="text-sm text-text-muted">{m.integrity}</p>}
         </SurfaceCard>
-        <section aria-label={m.sessions} className="space-y-4">
-          <h2 className="text-xl font-semibold text-heading">{m.sessions}</h2>
+        <div role="group" aria-label={m.results} className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-divider bg-surface p-1 shadow-sm">
+          {(["attendance", "additional"] as const).map((key, index) => <button key={key} type="button" aria-pressed={tab === key}
+            className={`min-h-11 rounded-md px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring ${tab === key ? "bg-primary text-on-primary shadow-sm" : "text-text-muted hover:bg-surface-muted hover:text-primary"}`}
+            onClick={() => setTab(key)}>{tabLabels[index]}</button>)}
+        </div>
+        <div hidden={tab !== "attendance"} className="space-y-8">
+        <section aria-label={m.sessions} className="space-y-4 rounded-xl border border-divider bg-surface p-5 sm:p-6">
+          <div className="border-b border-divider pb-4">
+            <h2 className="text-xl font-semibold text-heading">{locale === "vi" ? "Điểm danh theo buổi" : "Session attendance"}</h2>
+          </div>
           {detail.sessions.length === 0 ? <EmptyState title={m.noSessions} /> :
             <ul className="space-y-4">{detail.sessions.map(session => <li key={session.sessionId}>
-              <SurfaceCard className="space-y-4 p-5">
+              <SurfaceCard className="space-y-4 !rounded-lg border border-divider bg-surface-muted/30 p-4 shadow-none">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-lg font-semibold text-heading">{m.session} {session.sessionId}</h3>
                   <Badge tone={session.listState === "missing" ? "neutral" : "success"}>{m[session.listState]}</Badge>
@@ -133,18 +150,22 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
                   {session.attendedCount !== null && <div><dt className="text-text-muted">{m.attendees}</dt><dd>{session.attendedCount}</dd></div>}
                 </dl>
                 {!session.registrationEvidenceAvailable && <p className="text-sm text-text-muted">{m.registrationEvidence}</p>}
-                <Link className={attendanceLink} href={attendanceHref(navigation, activityId, session.sessionId)}
+                <Link className="inline-flex min-h-10 items-center rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus-ring" href={attendanceHref(navigation, activityId, session.sessionId)}
                   aria-label={`${session.listState === "missing" ? m.create : m.manage} · ${m.session} ${session.sessionId}`}>
                   {session.listState === "missing" ? m.create : m.manage}
                 </Link>
               </SurfaceCard>
             </li>)}</ul>}
+          <AttendanceHistory key={`history:${activityId}`} activityId={activityId} locale={locale} />
         </section>
-        <AttendanceHistory key={`history:${activityId}`} activityId={activityId} locale={locale} />
         <AttendanceParticipationResults key={`proposal:${activityId}`} activityId={activityId} locale={locale}
           latestVersion={detail.activity.latestVersion}
           onConfirmed={receipt => { setConfirmation({ activityId, version: receipt.summary.version }); resource.retry(); }} />
-        {detail.activity.latestVersion && <NonActivityTrainingScoresView key={activityId} activityId={activityId} language={locale} />}
+        </div>
+        <div hidden={tab !== "additional"} className="space-y-4">
+          {detail.activity.latestVersion ? <NonActivityTrainingScoresView key={activityId} activityId={activityId} language={locale} /> :
+            <Alert variant="info">{locale === "vi" ? "Xác nhận danh sách tham gia trước khi ghi nhận điểm cộng thêm." : "Confirm the participation list before recording additional points."}</Alert>}
+        </div>
       </>}
     </AttendanceResource>
   </main>;

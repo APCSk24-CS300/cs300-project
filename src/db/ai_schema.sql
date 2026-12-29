@@ -94,6 +94,16 @@ CREATE TABLE IF NOT EXISTS "AiFlag" (
 );
 CREATE INDEX IF NOT EXISTS ai_flag_queue ON "AiFlag" (status, severity, created_at);
 CREATE INDEX IF NOT EXISTS ai_flag_expiry ON "AiFlag" (expires_at);
+-- The redacted turns sent with a flagged question (migration 052): at most 20 { role, text } entries.
+ALTER TABLE "AiFlag" ADD COLUMN IF NOT EXISTS redacted_history JSONB;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = '"AiFlag"'::regclass AND conname = 'ai_flag_history_shape') THEN
+        ALTER TABLE "AiFlag" ADD CONSTRAINT ai_flag_history_shape
+            CHECK (redacted_history IS NULL OR (jsonb_typeof(redacted_history) = 'array'
+                AND jsonb_array_length(redacted_history) <= 20));
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS "AiUserQuota" (
     user_id            TEXT PRIMARY KEY REFERENCES "User"(user_id),
@@ -193,6 +203,9 @@ JOIN "ActivityCategory" c ON c.category_id = a.category_id
 JOIN "ActivitySchedule" s ON s.activity_id = a.activity_id
 WHERE r.status = 'confirmed';
 
+-- When an administrator last lifted a user's pause (migration 053): flags before it no longer count toward a pause.
+ALTER TABLE "AiUserQuota" ADD COLUMN IF NOT EXISTS pause_cleared_at TIMESTAMPTZ;
+
 -- Least-privilege role for the AI module (research R1, data-model.md "Database role").
 -- The password comes from psql -v ai_password=...; it is never stored in this file.
 DO $$
@@ -241,8 +254,8 @@ INSERT INTO "SystemSetting" (setting_key, setting_value) VALUES
     ('ai.enabled',               'true'),
     ('ai.monthly_budget_usd',    '5.00'),
     ('ai.budget_alert_percent',  '80'),
-    ('ai.limit.5h.student',      '40000'),
-    ('ai.limit.week.student',    '200000'),
+    ('ai.limit.5h.student',      '200000'),
+    ('ai.limit.week.student',    '1000000'),
     ('ai.limit.5h.manager',      '80000'),
     ('ai.limit.week.manager',    '400000'),
     ('ai.limit.min_units',       '500'),

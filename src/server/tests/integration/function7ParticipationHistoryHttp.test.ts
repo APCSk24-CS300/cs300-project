@@ -27,6 +27,13 @@ test('UC-23 scopes every read, filters activity semesters, and pages by completi
 		assert.deepEqual(bySemester.body.data.items.map((item: { activity: unknown }) => item.activity), [{
 			activityId: 'F7-PENDING', title: 'PENDING', completedAt: historyFixtureCompletion.toISOString(), scoringSemesterId: '2',
 		}]);
+		await db.pool.query(`UPDATE "Activity" SET title='Sinh hoạt học thuật' WHERE activity_id='F7-PENDING'`);
+		const keyword = await http.call('GET', `${history}?q=sinh%20hoat&semesterIds=1,2`, 200, student);
+		assert.equal(keyword.body.data.items.length, 1);
+		assert.equal(keyword.body.data.items[0].activity.activityId, 'F7-PENDING');
+		assert.ok(keyword.body.data.items[0].scheduleTimes.length > 0);
+		await http.call('GET', `${history}?q=FOREIGN`, 200, student).then(result => assert.equal(result.body.data.items.length,0));
+		await http.call('GET', `${history}?semesterId=1&semesterIds=2`,400,student);
 		const first = (await http.call('GET', `${history}?limit=2`, 200, student)).body.data;
 		const second = (await http.call('GET', `${history}?limit=2&page=2`, 200, student)).body.data;
 		assert.deepEqual(first.items.map((row: { registrationId: string }) => row.registrationId), [ids['F7-VERIFIED'], ids['F7-UNSUPPORTED']]);

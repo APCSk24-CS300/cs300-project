@@ -2,11 +2,11 @@ export type ApiMode = "mock" | "real";
 export type DataSource = "mock" | "api";
 
 /**
- * The single mock/real selection point (constitution C-IV v1.1.0).
- * `NEXT_PUBLIC_API_MODE=mock|real`; the legacy `NEXT_PUBLIC_DATA_SOURCE=mock|api` is
- * still honored as a fallback. Defaults to `mock`.
+ * Production always uses the backend. Local development can select a source
+ * with `NEXT_PUBLIC_API_MODE` or the legacy `NEXT_PUBLIC_DATA_SOURCE`.
  */
 export function getApiMode(): ApiMode {
+  if (process.env.NODE_ENV === "production") return "real";
   const mode = process.env.NEXT_PUBLIC_API_MODE;
   if (mode === "real" || mode === "mock") {
     return mode;

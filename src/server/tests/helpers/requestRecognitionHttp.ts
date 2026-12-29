@@ -101,7 +101,7 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 	const appeals = new AppealFilingService(pool,windows,authority,randomUUID(),(db,head) => assignment.routeInitial(db,head));
 	const edit = new RequestEditContext(windows,randomUUID());
 	const reads = new StudentRequestReadService(pool,evidence,options.lifecycle ? {
-		edit,reviewScope,subjectOption:(db,actor,term,ref) => appeals.subjectOption(db,actor,term,ref),
+		edit,reviewScope,subjectOption:(db,actor,term,ref,ownerRead) => appeals.subjectOption(db,actor,term,ref,ownerRead),
 	} : undefined);
 	const activityApproval = options.activityApproval ? new ActivityAppealApproval(async (db,actor,scope) => {
 		if (!scoringAuthority) return 'unavailable';

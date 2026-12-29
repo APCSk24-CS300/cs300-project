@@ -6,6 +6,7 @@ import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
 import { issueToken } from "@/mocks/utils/token";
 import { ok } from "@/mocks/utils/envelope";
+import { pickCriterion } from "../participation-shared/criterion-test-utils";
 import { NonActivityTrainingScoresView } from "./NonActivityTrainingScoresView";
 import { nonActivityScoreApi as api } from "./non-activity-score-api";
 import { evidenceMessages } from "./messages";
@@ -21,9 +22,10 @@ function open(language="en") {
   token();
   render(<NonActivityTrainingScoresView language={language}/>);
 }
-async function choose(label:string,value:string,container=screen) {
+async function choose(label:string,value:string,container:Pick<typeof screen,"findByRole">=screen) {
   fireEvent.change(await container.findByRole("combobox",{name:label}),{ target:{value} });
 }
+const pickEvidence=(label:string,group:string,choice:string,container:Pick<typeof screen,"findByLabelText">=screen)=>pickCriterion(container,label,JSON.stringify([group,choice]));
 async function selectScope(language:"en"|"vi"="en",semester="20261") {
   const m=evidenceMessages[language];
   await choose(m.faculty,"120");
@@ -35,6 +37,39 @@ function type(label:string,value:string,container:Pick<typeof screen,"getByLabel
 function click(label:string,container:Pick<typeof screen,"getByRole">=screen) {
   fireEvent.click(container.getByRole("button",{ name:label }));
 }
+
+it("confirms the reviewed revision and the exact no-award subjects from the Activity scoring screen",async()=>{
+  token();
+  const endpoint = url+"/training-score-evidence/activities/p1/finalization";
+  let command: unknown;
+  server.use(
+    http.get(url+"/training-score-evidence/options",()=>ok({
+      policyKey:"fixture",interpretationRevision:"1",semesterId:"20261",groups:[],activityFinalizationAvailable:true,
+    })),
+    http.get(url+"/training-score-evidence/records",()=>ok({
+      items:[],pagination:{ page:1,limit:20,total:0,totalPages:0 },
+    })),
+    http.get(endpoint,()=>ok({
+      status:"ready",officialVersion:3,semesterId:20261,reviewToken:"reviewed-revision",
+      subjects:[{ studentId:"award",status:"reviewed_award",feedbackUntil:null },
+        { studentId:"no-award",status:"requires_no_award_confirmation",feedbackUntil:null }],
+    })),
+    http.post(endpoint,async({ request })=>{
+      command = [request.headers.get("If-Match"),await request.json()];
+      return ok({ status:"closed",officialVersion:3,semesterId:20261,closedAt:"2026-12-22T00:00:00Z" });
+    }),
+  );
+  render(<NonActivityTrainingScoresView activityId="p1" language="en"/>);
+  fireEvent.click(await screen.findByRole("button",{ name:"Finalize activity scores" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(await dialog.findByText(/no-award · No award to confirm/)).toBeVisible();
+  expect(dialog.getByText(/irreversible/)).toBeVisible();
+  expect(dialog.getByRole("button",{ name:"Finalize activity scores" })).toBeDisabled();
+  fireEvent.click(dialog.getByRole("checkbox"));
+  click("Finalize activity scores",dialog);
+  expect(await screen.findByText("Activity scores are finalized.")).toBeVisible();
+  expect(command).toEqual(['"reviewed-revision"',{ confirmed:true,noAwardStudents:["no-award"] }]);
+});
 
 it("shows Vietnamese unavailable authority and historical policy states",async()=>{
   let failed=false;
@@ -53,9 +88,8 @@ it("shows Vietnamese unavailable authority and historical policy states",async()
 it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction",async()=>{
   open();
   await selectScope();
-  await choose(en.group,"gpa");
-  type(en.student,"23127004");
-  await choose(en.choice,"points");
+  await pickEvidence(en.group,"gpa","points");
+  type(en.student,"23127004",within(screen.getByRole("region",{name:en.manual})));
   type(en.points,"0");
   click(en.review);
   expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
@@ -72,7 +106,7 @@ it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction
   expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveValue(code);
   expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveAttribute("readonly");
   type(en.reason,"Checked semester assessment",dialog);
-  fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"points"} });
+  await pickEvidence(en.group,"gpa","points",dialog);
   type(en.points,"10",dialog);
   click(en.save,dialog);
   expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
@@ -100,10 +134,9 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
   click(en.repair,within(invalid));
   const dialog=within(await screen.findByRole("dialog"));
   type(en.student,"23127001",dialog);
-  fireEvent.change(dialog.getByRole("combobox",{ name:en.group }),{ target:{value:"4.1.blood"} });
+  await pickEvidence(en.group,"4.1.blood","rule:4.1.blood",dialog);
   type(en.sourceReference,"Blood Bank / "+ref+"-repair",dialog);
   type(en.sourceVerification,"Verified the issuer receipt",dialog);
-  fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"rule:4.1.blood"} });
   click(en.save,dialog);
   await screen.findByRole("checkbox",{ name:en.select+" 3" });
   const third=screen.getByRole("checkbox",{ name:en.select+" 3" }).closest("tr")!;
@@ -118,9 +151,8 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
 it("collects the verified source for a repeatable manual entry and displays its generated code",async()=>{
   open();
   await selectScope();
-  await choose(en.group,"4.1.blood");
-  type(en.student,"23127001");
-  await choose(en.choice,"rule:4.1.blood");
+  await pickEvidence(en.group,"4.1.blood","rule:4.1.blood");
+  type(en.student,"23127001",within(screen.getByRole("region",{name:en.manual})));
   expect(screen.queryByRole("textbox",{ name:en.occurrence })).toBeNull();
   expect(screen.getByRole("button",{ name:en.review })).toBeDisabled();
   type(en.sourceReference,"Blood Bank / UI-"+crypto.randomUUID());
@@ -128,6 +160,70 @@ it("collects the verified source for a repeatable manual entry and displays its 
   click(en.review);
   const preview=within(await screen.findByRole("table",{ name:en.preview }));
   expect(preview.getByText(/^NONACT-20261-4-1-BLOOD-/)).toBeVisible();
+});
+
+it("previews Activity-backed semester Base with typed counts and reports a held score",async()=>{
+  let posted:unknown;
+  server.use(
+    http.get(url+"/training-score-evidence/options",({ request })=>{
+      const base=new URL(request.url).searchParams.get("kind")==="base_activity";
+      return ok({ policyKey:"fixture",interpretationRevision:"fixture",semesterId:"20261",
+        proof:{ lane:base ? "base_activity" : "non_activity",packageDigest:"a".repeat(64),populationRef:"fixture" },
+        groups:base ? [{ groupKey:"2.2",sectionKey:"2.2",category:2,identity:"semester_assessment",requiresVerificationBasis:true,
+          awardEffect:"contribution",allowedPoints:[],allowedStatuses:[],rules:[{ ruleKey:"2.2.course-feedback",label:"Course feedback",fixedPoints:5,
+            proofFacts:[{ id:"academic.registeredCourses",type:"integer" },{ id:"academic.completedCourseFeedback",type:"integer" },
+              { id:"academic.finalYear",type:"boolean" },{ id:"academic.programFeedbackCompleted",type:"boolean" }] }] }] : [],
+      });
+    }),
+    http.get(url+"/training-score-evidence/records",()=>ok({ items:[],pagination:{ page:1,totalPages:1 } })),
+    http.post(url+"/training-score-evidence/previews",async({ request })=>{
+      posted=await request.json();
+      return HttpResponse.json({ data:{ previewId:"fixture",revision:1,status:"open",items:[{
+        rowId:"1",inputRows:[1],disposition:"ready",proposedPoints:null,deltaPoints:null,input:{ action:"record",studentNumber:"S",groupKey:"2.2" },
+        issues:[{ code:"POLICY_PROOF_UNAVAILABLE",message:"unavailable" }],
+      }] } },{ status:201,headers:{ ETag:'"fixture:1"' } });
+    }),
+  );
+  token();
+  render(<NonActivityTrainingScoresView language="en" activityId="survey" baseActivity />);
+  await pickEvidence(en.group,"2.2","rule:2.2.course-feedback");
+  type(en.student,"S");
+  type(en.sourceReference,"Faculty feedback register");
+  type(en.sourceRevision,"7");
+  type(en.factLabels.academic_registeredCourses,"6");
+  type(en.factLabels.academic_completedCourseFeedback,"4");
+  await choose(en.factLabels.academic_finalYear,"true");
+  await choose(en.verification,"true");
+  type(en.attestation,"Checked the term register");
+  click(en.review);
+  expect(await screen.findByText(en.held)).toBeVisible();
+  expect(posted).toMatchObject({ scope:{ kind:"base_activity",activityId:"survey" },rows:[{ policyProof:{ lane:"base_activity",unit:{ kind:"semester" },facts:{
+    "academic.registeredCourses":{ status:"verified",value:6 },"academic.completedCourseFeedback":{ status:"verified",value:4 },
+    "academic.finalYear":{ status:"verified",value:true },"academic.programFeedbackCompleted":{ status:"unknown" },
+  } } }] });
+});
+
+it("publishes verified assessment facts with the current revision",async()=>{
+  let posted:unknown;
+  server.use(
+    http.get(url+"/training-score-evidence/assessment-context",()=>ok({ discipline:"none",disability:false,suspended:false,expelled:false,
+      handbookStatus:null,verifiedAt:"2026-12-20T12:00:00.000001Z",editable:true })),
+    http.post(url+"/training-score-evidence/assessment-context",async({request})=>{
+      posted=await request.json();
+      return ok({ discipline:"warning",disability:false,suspended:false,expelled:false,handbookStatus:null,verifiedAt:"2026-12-20T12:00:01.000001Z" });
+    }),
+  );
+  open();await selectScope();
+  const panel=(await screen.findByText("Scoring assessment context")).closest("details")!;
+  fireEvent.click(within(panel).getByText("Scoring assessment context"));
+  type(en.student,"S",within(panel));
+  click("Load assessment context",within(panel));
+  await within(panel).findByLabelText("Discipline");
+  await choose("Discipline","warning",within(panel));
+  type(en.reason,"Verified assessment facts",within(panel));
+  click(en.confirm,within(panel));
+  expect(await within(panel).findByText(en.receipt)).toBeVisible();
+  expect(posted).toMatchObject({studentNumber:"S",expectedVerifiedAt:"2026-12-20T12:00:00.000001Z",facts:{discipline:"warning"}});
 });
 
 it("L11 MSW returns the original receipt on exact replay with conditional headers",async()=>{
@@ -160,6 +256,7 @@ it("L05 revokes an existing occurrence with a reason and explicit acknowledgemen
   click(en.selectAll);
   click(en.confirm);
   dialog=within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("button",{name:en.confirm})).toBeDisabled();
   fireEvent.click(dialog.getByRole("checkbox",{name:en.acknowledge}));
   click(en.confirm,dialog);
   expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.revoked)).toBeVisible();
@@ -187,9 +284,8 @@ it("H08/H10 reviews and confirms a bilingual activity award through the shared M
   render(<NonActivityTrainingScoresView activityId="UC21-B3-VERIFIED" language="vi"/>);
   expect(await screen.findByRole("heading",{name:"Điểm thưởng bổ sung"})).toBeVisible();
   expect(screen.queryByRole("combobox",{name:vi.faculty})).toBeNull();
-  await choose(vi.group,"1.3.2.organizing-role");
+  await pickEvidence(vi.group,"1.3.2.organizing-role","rule:1.3.2.organizer");
   type(vi.student,"23127999");
-  await choose(vi.choice,"rule:1.3.2.organizer");
   expect(screen.getByRole("button",{name:vi.review})).toBeDisabled();
   type(vi.attestation,"Đã xác minh vai trò tổ chức");
   click(vi.review);
@@ -218,15 +314,14 @@ it.each([false,true])("localizes both evidence scopes without resetting group, r
   const props=activity?{activityId:"UC21-B3-VERIFIED"}:{};
   const view=render(<NonActivityTrainingScoresView {...props} language="en"/>);
   if(!activity) await selectScope();
-  expect(await screen.findByRole("option",{name:"Academic activities"})).toBeVisible();
-  await choose(en.group,"1.9");
-  await choose(en.choice,"rule:1.9.seminar");
-  type(en.student,"23127999");
+  await pickEvidence(en.group,"1.9","rule:1.9.seminar");
+  expect(screen.getByLabelText(en.group)).toHaveTextContent("1.9 – Seminar");
+  type(en.student,"23127999",within(screen.getByRole("region",{name:en.manual})));
   view.rerender(<NonActivityTrainingScoresView {...props} language="vi"/>);
-  expect(screen.getByRole("option",{name:"Hoạt động học thuật"})).toBeVisible();
-  expect(screen.getByRole("option",{name:"Hội thảo (1.9.seminar)"})).toBeVisible();
-  expect(screen.getByRole("combobox",{name:vi.group})).toHaveValue("1.9");
-  expect(screen.getByRole("combobox",{name:vi.choice})).toHaveValue("rule:1.9.seminar");
-  expect(screen.getByLabelText(vi.student)).toHaveValue("23127999");
+  expect(screen.getByLabelText(vi.group)).toHaveTextContent("1.9 – Hội thảo");
+  fireEvent.click(screen.getByLabelText(vi.group));
+  expect(screen.getByRole("button",{name:"1.9 – Hội thảo"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.keyDown(screen.getByLabelText(vi.group),{key:"Escape"});
+  expect(within(screen.getByRole("region",{name:vi.manual})).getByLabelText(vi.student)).toHaveValue("23127999");
   expect(scopes).toEqual([activity?"additional_award":"non_activity"]);
 });

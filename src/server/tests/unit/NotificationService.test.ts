@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NotificationService } from '../../src/services/NotificationService.ts';
-import { NotificationFakeStore } from '../helpers/notificationFakes.ts';
+import { NotificationFakeStore, NotificationPreferenceFakeStore } from '../helpers/notificationFakes.ts';
+import { RegisteredReminderEmailClient } from '../../src/clients/RegisteredReminderEmailClient.ts';
 
 test('notification list is owner scoped and mark-read is idempotent', async () => {
 	const store = new NotificationFakeStore();
@@ -187,4 +188,31 @@ test('three-day reminder event keys deduplicate repeated sweeps', async () => {
 	assert.equal(await service.queueDueActivityReminders(now), 1);
 	assert.equal(await service.queueDueActivityReminders(now), 0);
 	assert.equal(store.items.length, 1);
+});
+
+test('the worker sends a registration confirmation through Resend and honors a later email opt-out', async t => {
+	t.mock.method(RegisteredReminderEmailClient.prototype, 'available', () => true);
+	const client = new RegisteredReminderEmailClient();
+	const confirmedEmail = t.mock.method(client, 'sendConfirmation', async () => ({ sent: true }));
+	class RegistrationStore extends NotificationFakeStore {
+		async getRegistrationConfirmationRecipient(_notificationId: string, recipientUserId: string) {
+			return { email: `${recipientUserId}@example.test`, title: 'Campus volunteering', queuedAt: new Date() };
+		}
+	}
+	const store = new RegistrationStore();
+	const preferences = new NotificationPreferenceFakeStore();
+	const service = new NotificationService(store, undefined, preferences, undefined, client);
+	for (const userId of ['STUDENT-1', 'STUDENT-2']) {
+		await store.queue({
+			recipientUserId: userId, eventKey: `registration_confirmed:ACT-1:${userId}`,
+			type: 'registration_confirmed', message: 'Your activity registration is confirmed.'
+		});
+	}
+	await service.updatePreferences('STUDENT-2', { matrix: { registration_result: { email: false } } });
+
+	assert.equal(await service.processPendingEmailDeliveries(), 2);
+	assert.equal(confirmedEmail.mock.callCount(), 1);
+	assert.equal(confirmedEmail.mock.calls[0]?.arguments[1]?.email, 'STUDENT-1@example.test');
+	assert.equal(store.items[0]?.delivery?.status, 'sent');
+	assert.equal(store.items[1]?.delivery?.lastError, 'Registration or confirmation preference no longer eligible');
 });

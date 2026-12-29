@@ -29,6 +29,15 @@ const user = (role: RoleCode) => ({
 });
 
 describe("RoleDashboard (UC-32, FR-025)", () => {
+  it("uses the same authorized scoring shortcut as the sidebar, without the stale upcoming card", async () => {
+    vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+    vi.spyOn(trainingScoresApi, "currentPolicySummary").mockResolvedValue(score("available", 0));
+    render(<RoleDashboard user={{...user("student"), permissions:["score.read_own"]}} />);
+    const shortcuts = within(screen.getByRole("region", { name: "Shortcuts" }));
+    expect(shortcuts.getByRole("link", { name: "My Training Scores" })).toHaveAttribute("href", "/student/training-scores");
+    expect(shortcuts.queryByText("DRS Management")).not.toBeInTheDocument();
+    await screen.findByText("0 / 100");
+  });
   it("localizes the overview and student summary on a global language change", async () => {
     vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
     render(<RoleDashboard user={user("student")} />);
@@ -103,6 +112,7 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     if (role === "student") {
       await within(overview).findByText("Registered activities this semester");
       expect(await within(overview).findByText("0 / 100")).toBeInTheDocument();
+      expect(within(overview).getByText("Live semester score")).toBeInTheDocument();
       expect(within(overview).getByText("Confirmed zero")).toBeInTheDocument();
       expect(within(overview).getByRole("link",{ name:"View training scores" })).toHaveAttribute("href","/student/training-scores");
     }
@@ -118,6 +128,18 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     render(<RoleDashboard user={user("student")} />);
     expect(await screen.findByText(label)).toBeInTheDocument();
     expect(screen.queryByText("0 / 100")).not.toBeInTheDocument();
+  });
+
+  it("labels a provisional subtotal with the bound score maximum",async () => {
+    vi.spyOn(registrationService,"listMyRegistrations").mockResolvedValue([]);
+    vi.spyOn(trainingScoresApi,"currentPolicySummary").mockResolvedValue({
+      ...score("incomplete",null),maximum:60,provisionalTotal:0,
+    });
+    render(<RoleDashboard user={user("student")} />);
+    expect(await screen.findByText("0 / 60")).toBeInTheDocument();
+    expect(screen.getByText("Verified provisional subtotal")).toBeInTheDocument();
+    expect(screen.queryByText("Live semester score")).not.toBeInTheDocument();
+    expect(screen.queryByText("Confirmed zero")).not.toBeInTheDocument();
   });
 
   it("renders translated Vietnamese shell, account details, and shortcut labels when locale is vi", () => {
@@ -152,6 +174,7 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
 });
 
 function score(status: PolicySummary["status"],total: number | null): PolicySummary {
-  return { semesterId:"20261",policyKey:null,interpretationRevision:null,status,total,
+  return { semesterId:"20261",policyKey:null,interpretationRevision:null,resultStage:"live",status,total,
+    minimum:0,maximum:100,provisionalTotal:null,confirmedZero:total === 0,
     semesterCapExcess:null,classificationStatus:"incomplete",classification:null,categories:[],reasonCodes:[] };
 }

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/libs/cn';
 import { categoryTheme } from '../config/categoryTheme';
 import { deriveActivityStatus, getRelativeTime, placesLeft } from '../lib/card-model';
+import { useCategoryLabel } from '../lib/category-label';
 import { ActivityCover } from './ActivityCover';
 import { ActivityCta } from './ActivityCta';
 import { CapacityMeter } from './CapacityMeter';
@@ -16,6 +17,7 @@ import { StatusPill } from './StatusPill';
 export function FeaturedActivityCard(props: CardProps) {
 	const { model, now, href } = props;
 	const t = useTranslations('discovery.card');
+	const categoryLabel = useCategoryLabel();
 	const dates = useDateParts();
 	const status = deriveActivityStatus(model, now);
 	const relative = getRelativeTime(model, now);
@@ -33,10 +35,11 @@ export function FeaturedActivityCard(props: CardProps) {
 			</ActivityCover>
 			<div className="flex min-w-0 flex-1 flex-col gap-3 p-6 md:px-8 md:py-7">
 				<div className="flex flex-wrap gap-2">
+					{model.hasMandatorySessions ? <span className="inline-flex min-h-7 items-center rounded-pill border border-danger/30 bg-danger-surface px-3 text-xs font-bold text-danger">{t('required')}</span> : null}
 					<StatusPill status={status} left={placesLeft(model)} className="border border-divider" />
 					{relative && relative.key !== 'ended' ? <span className="inline-flex min-h-7 items-center rounded-pill bg-info-surface px-3 text-xs font-bold text-primary">{t(`starts.${relative.key}`, { days: relative.days })}</span> : null}
 				</div>
-				<span className={cn('text-xs font-bold tracking-wider uppercase', categoryTheme(model.category).ink)}>{model.category || t('otherCategory')}</span>
+				<span className={cn('text-xs font-bold tracking-wider uppercase', categoryTheme(model.category).ink)}>{model.category ? categoryLabel(model.category) : t('otherCategory')}</span>
 				<TitleLink model={model} href={href} className="text-3xl" />
 				<p className="text-sm text-text-muted">{organizerLine(model)}</p>
 				<div className="w-fit max-w-full"><WhenRow model={model} now={now} withYear /></div>

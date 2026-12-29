@@ -78,6 +78,23 @@ describe("UserListView (US5)", () => {
     expect(renderUpdates).toEqual([]);
   });
 
+  it("searches by student number and by name", async () => {
+    await setup();
+    await screen.findByText("Đặng Thu Mai");
+    const search = screen.getByRole("searchbox", { name: /search/i });
+    await userEvent.type(search, "23127001");
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+    expect(screen.getByText("Nguyễn Văn An")).toBeInTheDocument();
+    expect(screen.queryByText("Trần Thị Bích")).not.toBeInTheDocument();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenLastCalledWith("/admin/users?search=23127001", expect.anything()));
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "Trần Thị Bích");
+    await waitFor(() => expect(screen.getByText("Trần Thị Bích")).toBeInTheDocument());
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.queryByText("Nguyễn Văn An")).not.toBeInTheDocument();
+  });
+
   it("filters by role", async () => {
     await setup();
     await screen.findByText("Đặng Thu Mai");

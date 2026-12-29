@@ -3,7 +3,7 @@
 import { msg } from "@/i18n/message";
 import { useMessage } from "@/i18n/useMessage";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { AnnouncementsTab } from "@/features/manager-activities/components/AnnouncementsTab";
 import { AttachmentsPanel } from "@/features/manager-activities/components/AttachmentsPanel";
 import { HistoryTab } from "@/features/manager-activities/components/HistoryTab";
@@ -15,6 +15,7 @@ import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { useActivity } from "@/features/manager-activities/hooks/useManagerActivities";
 import { ActivityForm } from "@/features/manager-activities/components/ActivityForm";
+import { PublishDraft, type PublicationAction } from "./PublishDraft";
 import { LifecycleControls } from "@/features/manager-activities/components/LifecycleControls";
 import type { ActivityAttachment, VersionedActivity } from "@/features/manager-activities/types/manager-activities";
 
@@ -27,6 +28,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<"details" | "files" | "announcements" | "history">("details");
   const [files, setFiles] = useState<ActivityAttachment[]>();
+  const [prepared, setPrepared] = useState<PublicationAction | null>(null);
+  const [blockedForm, setBlockedForm] = useState<{ key: string; blocked: boolean }>();
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
+  const onFormBlocked = useCallback((key: string, blocked: boolean) => setBlockedForm({ key, blocked }), []);
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
   if (resource.status === "loading") return <LoadingState variant="page" label={t("loading")} />;
@@ -41,6 +46,8 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const loaded = resource.data;
   const current = override && override.source === loaded ? override.next : loaded;
   const { activity, version } = current;
+  const canPrepare = activity.canManage && activity.status === "draft" && activity.allowedTransitions.includes("published");
+  const publicationAction = canPrepare && prepared?.id === activityId && prepared.version === version && blockedForm?.key === `${activityId}:${version}` && !blockedForm.blocked ? prepared.execute : undefined;
   const closed = activity.status === "completed" || activity.status === "cancelled";
   const apply = (next: VersionedActivity) => setOverride({ source: loaded, next });
 
@@ -50,6 +57,8 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
         activity={activity}
         version={version}
         canManage={activity.canManage}
+        publicationAction={publicationAction}
+        onBusyChange={setLifecycleBusy}
         onChanged={(next) => {
           apply(next);
           setNotice(null);
@@ -82,6 +91,9 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           key={`${activity.activityId}-${version}`}
           activity={current}
           files={files}
+          onFormBlocked={onFormBlocked}
+          lifecycleBusy={lifecycleBusy}
+          scoringField={canPrepare ? context => <PublishDraft key={`${activityId}:${version}`} id={activityId} version={version} disabled={lifecycleBusy} onPrepared={setPrepared} {...context} /> : undefined}
           readOnly={!activity.canManage || closed}
           onSaved={(saved) => {
             apply(saved);

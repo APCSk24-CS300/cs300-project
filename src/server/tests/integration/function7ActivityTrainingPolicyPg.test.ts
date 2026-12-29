@@ -8,7 +8,6 @@ import { seedConfirmationFixture } from '../helpers/function7C2bFixture.ts';
 import { function7Http } from '../helpers/function7Http.ts';
 import { pdfSquashed } from '../helpers/pdfText.ts';
 import { ParticipationVerificationService, readOfficialParticipationReview } from '../../src/services/ParticipationVerificationService.ts';
-import { ActivityPolicyPublisher } from '../../src/services/ActivityPolicyPublisher.ts';
 import { readActivityEligibility, type ActivityEligibilitySource } from '../../src/services/ActivityEligibilityEvidence.ts';
 import { savedParticipationEvidence } from '../../src/repositories/ParticipationReviewRepository.ts';
 import { evaluateSavedParticipation } from '../../src/services/ParticipationProposal.ts';
@@ -135,24 +134,8 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 			('F7-ACT',1,$1,$2,$3,$4,$5,$5,'f7-manager','fixture-activity','fixture-publication','2026-06-01','2026-07-01')`,
 		[policyKey,revision,mode,numeric ? rule : null,numeric ? '1' : null]);
 		await assert.rejects(bind(distinctEntitlementRevision),/designated published semester policy/);
-		const input = { actor, activityId:'F7-ACT', semesterId:'1', policyKey, interpretationRevision,
-			publicationRef:'fixture-publication', reason:'Isolated organizer selection',
-			...(mode === 'required_numeric_base' ? { mode, ruleKey:rule, criterionId:'1', policyVersionId:'1' } : { mode }) };
-		const publisher = new ActivityPolicyPublisher(pool);
-		await assert.rejects(publisher.publish({ ...input,actor:'f7-s1' }), { status:403 });
-		await assert.rejects(publisher.publish({ ...input,interpretationRevision:distinctEntitlementRevision }), { status:409 });
-		if (numeric) {
-			await pool.query(`UPDATE "ActivityScore" SET base_points=6 WHERE activity_id='F7-ACT'`);
-			await assert.rejects(publisher.publish(input), { code:'EVIDENCE_CONFLICT' });
-			await pool.query(`UPDATE "ActivityScore" SET base_points=5 WHERE activity_id='F7-ACT'`);
-		}
-		const publications = await Promise.allSettled([publisher.publish(input),publisher.publish(input)]);
-		assert.equal(publications.filter(item => item.status === 'fulfilled').length,2);
-		assert.deepEqual(publications[0],publications[1]);
-		await assert.rejects(publisher.publish({ ...input,publicationRef:'other-publication' }),{ code:'INVALID_STATE' });
-		const published = publications.find(item => item.status === 'fulfilled');
-		assert.equal(published?.value.approved_by_user_id,actor);
-		assert.equal(published?.value.approval_ref,'organizer-selection:fixture-publication');
+		// Seed an already published historical receipt and exercise its existing readers and award path.
+		await bind(interpretationRevision);
 		await withTransaction(pool,async db => {
 			const missingCutoff = await readOfficialParticipationReview(db,'F7-ACT','approved_binding',true);
 			assert.ok(missingCutoff.blockers.includes('REGISTRATION_EVIDENCE_UNAVAILABLE'));

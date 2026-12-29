@@ -77,6 +77,14 @@ describe("toActivityDetailModel", () => {
     expect(m.hasSelectableSessions).toBe(false);
   });
 
+  it("UI-009: marks a program without semester 3 only when the server says so and the student is ineligible", () => {
+    const blocked = model({ eligible: false, ineligibleReason: "TERM_NOT_IN_PROGRAM" });
+    expect(blocked.termNotInProgram).toBe(true);
+    expect(decideRegistration(blocked, NOW, student).kind).toBe("ineligible");
+    expect(model({ eligible: false }).termNotInProgram).toBe(false);
+    expect(model({ eligible: true, ineligibleReason: "TERM_NOT_IN_PROGRAM" }).termNotInProgram).toBe(false);
+  });
+
   it("treats eligible null as unknown and isFollowed null as a non-student (no Follow)", () => {
     const m = model({ eligible: null, isFollowed: null });
     expect(m.eligible).toBeNull();

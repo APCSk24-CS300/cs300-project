@@ -28,7 +28,8 @@ test('bilingual export embeds Unicode, wraps names, and repeats headers for the 
 		const runs = pdfTextRuns(file.bytes);
 		assert.ok(runs.includes(title));
 		assert.ok(runs.filter(text => text === header).length > 2);
-		assert.ok(runs.includes('001270000') && runs.includes('001270129'));
+		const expectedStudents = Array.from({ length: 130 }, (_, index) => `00127${String(index).padStart(4, '0')}`);
+		assert.deepEqual(runs.filter(text => /^00127[0-9]{4}$/.test(text)), expectedStudents);
 		const content = pdfSquashed(file.bytes);
 		for (const text of [longName, 'Tình nguyện mùa hè', 'Trần Thị Hồng', '04/12/2026 14:35', '15, 18']) {
 			assert.ok(content.includes(text.replace(/\s+/g, '')), text);

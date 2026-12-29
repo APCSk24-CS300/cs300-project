@@ -23,7 +23,7 @@ export const ROLE_ALLOWED: Record<RoleCode, readonly string[]> = {
   ],
   administrator: [
     "users.manage", "roles.manage", "audit.read", "criteria.manage", "reports.view", "hub.services.read", "hub.services.manage",
-    "ai.usage.read", "ai.flags.review", "ai.settings.manage", "ai.knowledge.manage", ADMINISTRATORS_MANAGE,
+    "ai.usage.read", "ai.flags.review", "ai.settings.manage", "ai.knowledge.manage", "reference.manage", ADMINISTRATORS_MANAGE,
   ],
 };
 
@@ -35,13 +35,14 @@ const NEW_PERMISSIONS: MockPermission[] = [
   { id: "perm-ai-flags-review", code: "ai.flags.review", description: "Review flagged AI answers" },
   { id: "perm-ai-settings-manage", code: "ai.settings.manage", description: "Change AI settings" },
   { id: "perm-ai-knowledge-manage", code: "ai.knowledge.manage", description: "Manage the AI knowledge base" },
+  { id: "perm-reference-manage", code: "reference.manage", description: "Manage programs, academic calendars, locations and organizations" },
   { id: "perm-administrators-manage", code: ADMINISTRATORS_MANAGE, description: "Create administrators and change what administrators may do" },
 ];
 
 const ADDED_DEFAULTS: Record<string, string[]> = {
   "role-student": ["activity.discovery.read"],
   "role-manager": ["activity.reports.view", "ai.chat.manager_tools", "score.adjust", "activity.discovery.read"],
-  "role-administrator": ["ai.usage.read", "ai.flags.review", "ai.settings.manage", "ai.knowledge.manage"],
+  "role-administrator": ["ai.usage.read", "ai.flags.review", "ai.settings.manage", "ai.knowledge.manage", "reference.manage"],
 };
 
 /** Adds the account permission model to a store written before it. Runs once; users, sessions and edits are kept. */

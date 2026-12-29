@@ -1,3 +1,4 @@
+import { localeOf } from '../helper/localizedName.ts';
 import type { Request, Response } from 'express';
 import type { RegistrationService, RegisterOutcome, ScheduleConflict } from '../services/RegistrationService.ts';
 import type { ServiceResponse } from '../types/ServiceResponse.ts';
@@ -90,7 +91,7 @@ export class RegistrationController {
 		if (!activity) return send(res, generate404Response(ACTIVITY_NOT_FOUND));
 		const actorId = (res.locals.user as { sub?: unknown } | undefined)?.sub;
 		const content = this.activityContent && actorId ? await this.activityContent.visible(id!, String(actorId)) : null;
-		const metadata = this.discovery ? await this.discovery.get(userId(res), id!) : null;
+		const metadata = this.discovery ? await this.discovery.get(userId(res), id!, localeOf(req)) : null;
 		const data = metadata ? {
 			...activity,
 			...(content ? { descriptionDoc: content.descriptionDoc, files: content.files } : {}),
@@ -99,6 +100,9 @@ export class RegistrationController {
 			semester: metadata.semester,
 			semesters: metadata.semesters,
 			scoringSemester: metadata.scoringSemester,
+			scoringTerm: metadata.scoringTerm ?? null,
+			scoringTermReason: metadata.scoringTermReason ?? null,
+			eligiblePrograms: metadata.eligiblePrograms ?? [],
 			topic: metadata.topic,
 			eligibleEnrollmentYears: metadata.eligibleEnrollmentYears,
 			minAttendedSessions: metadata.minAttendedSessions,
@@ -107,7 +111,7 @@ export class RegistrationController {
 			isFollowed: metadata.isFollowed,
 			sessions: activity.sessions.map((session) => {
 				const details = metadata.sessions.find((item) => item.id === session.id);
-				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null };
+				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null, roomId: details?.roomId ?? null, room: details?.room ?? null };
 			})
 		} : { ...activity, ...(content ? { descriptionDoc: content.descriptionDoc, files: content.files } : {}) };
 		send(res, generate200Response(data));
@@ -148,6 +152,8 @@ export class RegistrationController {
 				return conflict('Registration for this activity is closed', 'REGISTRATION_CLOSED');
 			case 'not_eligible':
 				return conflict('You do not meet the participation requirements of this activity', 'NOT_ELIGIBLE');
+			case 'term_not_offered':
+				return conflict(`Your program has no ${outcome.termCode} (semester 3), so you cannot join an activity held in that semester`, 'NOT_ELIGIBLE');
 			case 'already_registered':
 				return conflict(outcome.registration.status === 'waitlisted'
 					? 'You are already on the waiting list of this activity'
@@ -248,7 +254,7 @@ export class RegistrationController {
 			case 'not_found': return send(res, generate404Response(REGISTRATION_NOT_FOUND));
 			case 'forbidden': return send(res, generate403Response(NOT_ASSIGNED));
 			case 'cancellation_closed':
-				return send(res, conflict('This activity has ended; its registrations can no longer be cancelled', 'CANCELLATION_CLOSED', 'registration'));
+				return send(res, conflict('The cancellation window is closed for this registration', 'CANCELLATION_CLOSED', 'registration'));
 			case 'invalid_state':
 				return send(res, conflict('Only confirmed or waiting registrations can be cancelled', 'INVALID_STATE', 'registration'));
 		}

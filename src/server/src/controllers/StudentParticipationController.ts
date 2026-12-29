@@ -29,11 +29,15 @@ export class StudentParticipationController {
 
 	list = function7Handler(async (req, res, actor) => {
 		const subject = await function7StudentIdentity(this.pool, actor, [historyPermission]);
-		onlyQuery(req, ['activityId', 'semesterId', 'page', 'limit']);
-		const { activityId, semesterId } = req.query;
+		onlyQuery(req, ['activityId', 'semesterId', 'semesterIds', 'q', 'page', 'limit']);
+		const { activityId, semesterId, semesterIds, q } = req.query;
+		if (q !== undefined && (typeof q !== 'string' || !q.trim() || q.length > 120 || /[\u0000-\u001f\u007f]/.test(q))) return invalid();
+		if (semesterIds !== undefined && (semesterId !== undefined || typeof semesterIds !== 'string' || semesterIds.length > 1099 ||
+			!semesterIds.split(',').every(id => validNumericId(id) && Number(id) <= 2147483647))) return invalid();
 		if (semesterId !== undefined && (!validNumericId(semesterId) || Number(semesterId) > 2147483647)) return invalid();
 		ok(res, await this.history.list(subject, {
 			semesterId, activityId: activityId === undefined ? undefined : activityParam(activityId),
+			semesterIds: typeof semesterIds === "string" ? [...new Set(semesterIds.split(","))] : undefined, q: typeof q === "string" ? q.trim().normalize("NFC") : undefined,
 		}, pagination(req)));
 	});
 

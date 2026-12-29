@@ -47,7 +47,7 @@ describe("role permissions (UC-29)", () => {
     expect(res.body.message).toContain("users.manage");
   });
 
-  it("is for administrators only", async () => {
+  it("permission endpoints are for administrators only", async () => {
     expect((await call("GET", "/admin/permissions", undefined, {}, "manager1@example.invalid")).status).toBe(403);
   });
 });
@@ -74,7 +74,7 @@ describe("GET /admin/audit-logs (UC-29, UC-30)", () => {
     expect((await call("GET", "/admin/audit-logs?from=2026-12-02&to=2026-12-01")).status).toBe(400);
   });
 
-  it("is for administrators only", async () => {
+  it("the audit log is for administrators only", async () => {
     expect((await call("GET", "/admin/audit-logs", undefined, {}, "student1@example.invalid")).status).toBe(403);
   });
 });

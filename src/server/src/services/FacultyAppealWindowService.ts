@@ -4,6 +4,8 @@ import { readRequestActor, requestUnavailable, requireRequestActor, requireScope
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { lockRequestReplay, requestFingerprint, saveRequestReplay } from '../repositories/RequestWorkflowRepository.ts';
 import { invalidRequest, requestBody, requestSemester, requestText, type RequestSchemas } from './RequestInputs.ts';
+import { bindPrivateScoringScope } from '../repositories/PrivateScoringScope.ts';
+import { hasScoringRoutine } from '../repositories/ScoringInventory.ts';
 
 type Window = RequestSchemas['Window'];
 type WindowOptions = RequestSchemas['WindowOptions'];
@@ -17,15 +19,20 @@ export type WindowAuthority = {
 export class FacultyAppealWindowService {
 	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly authority: WindowAuthority) {}
 
-	private async read(db: PoolClient, facultyId: string, semesterId: string, lock = false): Promise<Window> {
-		const { rows: [row] } = await db.query<{ version: number; opens_at: Date; closes_at: Date }>(
-			`SELECT version, opens_at, closes_at FROM "FacultyAppealWindow"
-			 WHERE faculty_id=$1 AND scoring_semester_id=$2 ${lock ? 'FOR SHARE' : ''}`, [facultyId, semesterId]);
-		return { facultyId, semesterId, version: row?.version ?? 0,
+	private async read(db: PoolClient, facultyId: string, semesterId: string, lock = false) {
+		// The context token and availability must describe the same window version.
+		const { rows: [row] } = await db.query<{ version: number; opens_at: Date; closes_at: Date; open: boolean }>(
+			`SELECT w.version, w.opens_at, w.closes_at, w.opens_at <= tick.now AND tick.now < w.closes_at AS open
+			 FROM "FacultyAppealWindow" w CROSS JOIN (SELECT clock_timestamp() AS now) tick
+			 WHERE w.faculty_id=$1 AND w.scoring_semester_id=$2 ${lock ? 'FOR SHARE OF w' : ''}`, [facultyId, semesterId]);
+		const window: Window = { facultyId, semesterId, version: row?.version ?? 0,
 			opensAt: row?.opens_at.toISOString() ?? null, closesAt: row?.closes_at.toISOString() ?? null };
+		const state = !row ? 'unconfigured' as const : row.open ? 'ready' as const : 'closed' as const;
+		return { window, state };
 	}
 
-	async student(db: PoolClient, actor: string, semesterId: string, scope: 'current' | 'scoring_semester', lock = false) {
+	async student(db: PoolClient, actor: string, semesterId: string, scope: 'current' | 'scoring_semester', lock = false,
+		activityId?: string) {
 		const faculty = (scope === 'current' ? await this.authority.currentFaculty(db, actor)
 			: await this.authority.semesterFaculty(db, actor, semesterId)) ?? requestUnavailable();
 		if (lock) {
@@ -33,12 +40,34 @@ export class FacultyAppealWindowService {
 				'SELECT pg_try_advisory_xact_lock_shared(hashtextextended($1, 102026)) AS held', [JSON.stringify([faculty, semesterId])]);
 			if (!fence.held) requestUnavailable();
 		}
-		const window = await this.read(db, faculty, semesterId, lock);
-		const { rows: [current] } = await db.query<{ open: boolean }>(
-			`SELECT opens_at <= tick.now AND tick.now < closes_at AS open FROM "FacultyAppealWindow"
-			 CROSS JOIN (SELECT clock_timestamp() AS now) tick WHERE faculty_id=$1 AND scoring_semester_id=$2`, [faculty,semesterId]);
-		const state = !window.version || !current ? 'unconfigured' as const : current.open ? 'ready' as const : 'closed' as const;
-		return { window, state };
+		if (!await hasScoringRoutine(db,'public.d2b_feedback(text,integer,text)')) return this.read(db,faculty,semesterId,lock);
+		if (!await bindPrivateScoringScope(db,{ operation:'student_subject',actor,student:actor,semester:semesterId })) {
+			return requestUnavailable();
+		}
+		const { rows: [row] } = await db.query<{
+			version: number | null; manual_start: Date | null; manual_end: Date | null; manual_open: boolean;
+			auto_start: Date | null; auto_end: Date | null; auto_open: boolean; finalized: boolean;
+		}>(`WITH tick AS MATERIALIZED (SELECT clock_timestamp() AS now)
+			SELECT w.version,w.opens_at AS manual_start,w.closes_at AS manual_end,
+				w.opens_at<=tick.now AND tick.now<w.closes_at AS manual_open,
+				a.opens_at AS auto_start,a.closes_at AS auto_end,
+				a.opens_at<=tick.now AND tick.now<a.closes_at AS auto_open,coalesce(a.finalized,false) AS finalized
+			FROM tick LEFT JOIN LATERAL (
+				SELECT w.version,w.opens_at,w.closes_at FROM "FacultyAppealWindow" w
+				WHERE w.faculty_id=$1 AND w.scoring_semester_id=$2 ${lock ? 'FOR SHARE OF w' : ''}
+			) w ON true LEFT JOIN public.d2b_feedback($3,$2,$4) a ON true`,[faculty,semesterId,actor,activityId ?? null]);
+		const useAutomatic = !row.manual_open && (row.auto_open || row.version === null);
+		const overlap = row.manual_start && row.manual_end && row.auto_start && row.auto_end &&
+			row.manual_start <= row.auto_end && row.auto_start <= row.manual_end;
+		const start = overlap ? new Date(Math.min(+row.manual_start!,+row.auto_start!))
+			: useAutomatic ? row.auto_start : row.manual_start;
+		const end = overlap ? new Date(Math.max(+row.manual_end!,+row.auto_end!))
+			: useAutomatic ? row.auto_end : row.manual_end;
+		const window: Window = { facultyId:faculty,semesterId,version:row.version ?? 0,
+			opensAt:start?.toISOString() ?? null,closesAt:end?.toISOString() ?? null };
+		const state = row.finalized ? 'closed' as const : row.manual_open || row.auto_open ? 'ready' as const
+			: start ? 'closed' as const : 'unconfigured' as const;
+		return { window,state };
 	}
 
 	requireOpen(state: Awaited<ReturnType<FacultyAppealWindowService['student']>>['state']) {
@@ -56,7 +85,7 @@ export class FacultyAppealWindowService {
 	async get(actor: string, faculty: string, term: string) {
 		return withTransaction(this.pool, async db => {
 			await this.requireManager(db, actor, faculty, term);
-			return this.read(db, faculty, term);
+			return (await this.read(db, faculty, term)).window;
 		});
 	}
 
@@ -80,16 +109,16 @@ export class FacultyAppealWindowService {
 			const replay = { actorId: actor, operation: 'save_appeal_window', target, key,
 				fingerprint: requestFingerprint({ expectedVersion, opensAt, closesAt }) };
 			const original = await lockRequestReplay<Window>(db, replay);
-			if (original) return { original, current: await this.read(db, faculty, term), replayed: true };
+			if (original) return { original, current: (await this.read(db, faculty, term)).window, replayed: true };
 			await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 102026))', [target]);
-			const before = await this.read(db, faculty, term);
+			const { window: before } = await this.read(db, faculty, term);
 			if (before.version !== expectedVersion) throw new RequestError(412, 'PRECONDITION_FAILED', 'Reload the faculty window');
 			await db.query(`INSERT INTO "FacultyAppealWindow"
 				(faculty_id,scoring_semester_id,opens_at,closes_at,updated_by_user_id) VALUES ($1,$2,$3,$4,$5)
 				ON CONFLICT (faculty_id,scoring_semester_id) DO UPDATE SET opens_at=excluded.opens_at,
 				 closes_at=excluded.closes_at, version="FacultyAppealWindow".version+1,
 				 updated_by_user_id=excluded.updated_by_user_id, updated_at=clock_timestamp()`, [faculty, term, opensAt, closesAt, actor]);
-			const current = await this.read(db, faculty, term);
+			const { window: current } = await this.read(db, faculty, term);
 			await writeAudit(db, { actorUserId: actor, entityType: 'FacultyAppealWindow', entityId: target,
 				action: 'request.window.save', before, after: current });
 			await saveRequestReplay(db, replay, current);

@@ -1,13 +1,229 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { trainingPolicySeed } from '../helpers/trainingPolicySeed.ts';
-import { interpretationRevision, loadTrainingPolicy, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { compileTrainingPolicy, interpretationRevision, loadTrainingPolicy, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { resolveTrainingPolicyEntitlements, type PolicyEntitlementCandidate } from '../../src/services/TrainingPolicyEntitlement.ts';
+import { officialPolicyFacts, policyProofContext, type PolicyProof } from '../../src/services/TrainingEvidenceProof.ts';
+import { parseEvidenceUpload } from '../../src/services/TrainingEvidenceReview.ts';
+import { courseFeedbackFacts } from '../../src/services/TrainingPolicyFacts.ts';
+import { selectBand, validateDeclarativePolicyEntry } from '../../src/services/TrainingPolicyDeclarativeEvaluation.ts';
+import { declarativeRecognitionRules } from '../../src/services/RecognitionApproval.ts';
+import { nonActivityRules } from '../../src/services/NonActivityAppealApproval.ts';
+import type { PolicyUnit, ScopedPolicyFacts } from '../../src/services/TrainingPolicyEvaluator.ts';
 import { boundPolicyCategories, classifyTrainingPolicyScore, evaluateTrainingPolicy, validateTrainingPolicyEntry,
 	type ClassificationContext, type EffectivePolicyInput, type PolicyEvaluationInput } from '../../src/services/TrainingPolicyEvaluator.ts';
 
 const metadata = trainingPolicySeed();
 const policy = loadTrainingPolicy(policyKey, interpretationRevision, metadata)!;
 const ordinary = { discipline: 'none', disability: false, suspended: false, expelled: false } as const;
+
+const handbook = compileTrainingPolicy(readFileSync(new URL('../fixtures/handbook-v3-a1.json', import.meta.url)));
+const evidenceSubject = { studentId:'S', semesterId:'5101', inventoryComplete:true };
+const verified = <T>(value:T) => ({ status:'verified' as const,value });
+
+function scopedProof(ruleKey:string,lane:PolicyProof['lane'],unit:PolicyUnit,facts:ScopedPolicyFacts):PolicyProof {
+	assert.equal(handbook.status,'valid');
+	return { version:1,ruleKey,packageDigest:handbook.digest,populationRef:handbook.scope.populationRef,lane,unit,facts,eligible:true,
+		studentId:'S',semesterId:'5101',activityId:unit.kind === 'semester' ? null : 'ACT',
+		source:{ kind:'manager_review',evidenceId:'verified-fixture',revision:'7' },
+		review:{ id:'review',revision:1,reviewer:'manager',authority:'manager_review' } };
+}
+
+test('C1 separates official participation and proof outcomes for an exact donation', () => {
+	assert.equal(handbook.status,'valid');
+	const proof = scopedProof('4.2.blood-donation','base_activity',{ kind:'occurrence',occurrenceKind:'donation',occurrenceRef:'donation-1' },{
+		'donation.successful':verified(true),'donation.certificateVerified':verified(true),
+	});
+	const participants = [{ student:{ registrationId:'21',studentNumber:'S',studentName:'Student' },attendedSessionIds:['1'],attendedCount:1 }];
+	const official = officialPolicyFacts({ participants,sessions:[{ sessionId:'1' }] },'S');
+	const evaluate = (facts:ScopedPolicyFacts,active = true) => validateDeclarativePolicyEntry(handbook.interpretation,
+		{ kind:'rule',ruleKey:proof.ruleKey },policyProofContext({ ...proof,facts },active ? official :
+			officialPolicyFacts({ participants,sessions:[{ sessionId:'1' }] },'S',false))).status;
+	assert.equal(evaluate(proof.facts),'eligible');
+	assert.equal(evaluate({ 'donation.successful':verified(true) }),'unavailable');
+	assert.equal(evaluate({ ...proof.facts,'donation.certificateVerified':verified(false) }),'ineligible');
+	assert.equal(evaluate(proof.facts,false),'ineligible');
+});
+
+test('C2 verifies counts, strict half, zero, unknown and final-year feedback before resolving an independent survey', () => {
+	assert.equal(handbook.status,'valid');
+	const policy = handbook.interpretation;
+	const assessment = (facts:ScopedPolicyFacts) => {
+		const band = selectBand(policy,'2.2',courseFeedbackFacts(facts));
+		const ruleKey = 'capability' in band ? band.capability.rule.ruleKey : '2.2.course-feedback';
+		const proof = scopedProof(ruleKey,'base_activity',{ kind:'semester' },facts);
+		return { id:'course',sourceRef:'ledger:course',sourceRevision:'1',ruleKey,activityId:null,context:policyProofContext(proof) };
+	};
+	const counts = (completed:number,registered = 6) => ({ 'academic.registeredCourses':verified(registered),
+		'academic.completedCourseFeedback':verified(completed),'academic.finalYear':verified(false) });
+	const survey = scopedProof('2.3.social-survey','reviewed_activity',{ kind:'occurrence',occurrenceKind:'survey',occurrenceRef:'survey-1' },{
+		'survey.qualifyingType':verified<'social'>('social'),'survey.completed':verified(true),
+	});
+	const surveyCandidate = { id:'survey',sourceRef:'ledger:survey',sourceRevision:'1',ruleKey:survey.ruleKey,activityId:'ACT',
+		context:policyProofContext(survey,{ 'participation.officialEligible':verified(true) }) };
+	const outcomes = (...items:PolicyEntitlementCandidate[]) => resolveTrainingPolicyEntitlements(policy,evidenceSubject,items).outcomes;
+	assert.deepEqual(outcomes(assessment(counts(3)),surveyCandidate).map(row=>row.points),[0,5]);
+	assert.deepEqual(outcomes(assessment(counts(4)),surveyCandidate).map(row=>row.points),[5,5]);
+	assert.equal(outcomes(assessment(counts(0)))[0].points,0);
+	assert.equal(outcomes(assessment(counts(0,0)))[0].state,'not_applicable');
+	assert.equal(outcomes(assessment({ ...counts(4),'academic.registeredCourses':{ status:'unknown' } }))[0].state,'held');
+	const final = { ...counts(4),'academic.finalYear':verified(true) };
+	assert.equal(outcomes(assessment(final))[0].state,'held');
+	assert.equal(outcomes(assessment({ ...final,'academic.programFeedbackCompleted':verified(false) }))[0].state,'ineligible');
+	assert.equal(outcomes(assessment({ ...final,'academic.programFeedbackCompleted':verified(true) }))[0].points,5);
+	assert.equal(outcomes(assessment(counts(5000000,9999999)))[0].points,5);
+	const first = assessment(counts(3));
+	const corrected = assessment(counts(4));
+	assert.equal(resolveTrainingPolicyEntitlements(policy,evidenceSubject,[first,surveyCandidate],{
+		currentId:first.id,expectedRevision:'1',replacement:corrected,
+	}).outcomes.find(row=>row.id==='course')?.points,5);
+});
+
+test('C3 CSV and XLSX preserve the same structured proof as JSON', async () => {
+	const proof = { ruleKey:'3.2.health-title',lane:'reviewed_activity',packageDigest:'a'.repeat(64),populationRef:'fixture',
+		unit:{ kind:'occurrence',occurrenceKind:'health_title',occurrenceRef:'title-1' },
+		source:{ kind:'manager_review',evidenceId:'issuer',revision:'7' },facts:{ 'health.titleVerified':verified(true) },eligible:true };
+	const csv = 'studentNumber,groupKey,reason,policyProof\nS,3.2,Verified title,"' + JSON.stringify(proof).replaceAll('"','""') + '"\n';
+	const workbook = readFileSync(new URL('../fixtures/r6c-structured-review.xlsx',import.meta.url));
+	const [csvRow] = await parseEvidenceUpload('proof.csv',Buffer.from(csv));
+	const [workbookRow] = await parseEvidenceUpload('proof.xlsx',workbook);
+	assert.deepEqual(csvRow,workbookRow);
+	assert.deepEqual(csvRow.policyProof,proof);
+});
+function contender(group: string, id = group, ruleIndex = 0): PolicyEntitlementCandidate {
+	assert.equal(handbook.status, 'valid');
+	const capability = handbook.interpretation.rulesByGroup[group]![ruleIndex];
+	const { rule } = capability;
+	const lane = rule.metadata.scoring.allowedLanes[0];
+	const unit: PolicyUnit = capability.group.scope === 'semester' ? { kind:'semester' } :
+		{ kind:'occurrence', occurrenceKind:capability.group.occurrenceKind!, occurrenceRef:'edition-1' };
+	const facts = Object.fromEntries((rule.metadata.scoring.allOf ?? []).map(fact =>
+		[fact.fact,{ status:'verified', value:Array.isArray(fact.value) ? fact.value[0] : fact.value }])) as ScopedPolicyFacts;
+	return { id, sourceRef:'ledger:'+id, sourceRevision:'1', ruleKey:rule.ruleKey, activityId:'activity-1', achievementRef:'achievement-1',
+		context:{ subjectRef:'S', semesterId:'5101', lane, unit,
+			facts:{ ...facts, ...(lane === 'base_activity' && { 'participation.officialEligible':{ status:'verified', value:true } }) },
+			attestation:{ ruleKey:rule.ruleKey, packageDigest:handbook.digest, subjectRef:'S', semesterId:'5101', lane, unit, eligible:true } } };
+}
+
+test('C4 admits only an explicit Recognition lane and arbitrates verified competition proof with native Base', () => {
+	assert.equal(handbook.status,'valid');
+	assert.deepEqual(declarativeRecognitionRules(handbook),[]);
+	const input = JSON.parse(JSON.stringify(handbook.canonicalPackage)) as typeof handbook.canonicalPackage;
+	const ruleKey = '3.1.university-or-higher';
+	const rule = input.rules.find(rule => rule.ruleKey === ruleKey)!;
+	(rule.metadata.scoring.allowedLanes as string[]).push('recognition');
+	const compiled = compileTrainingPolicy(Buffer.from(JSON.stringify(input)));
+	assert.equal(compiled.status,'valid');
+	assert.deepEqual(declarativeRecognitionRules(compiled).map(choice => choice.rule.ruleKey),[ruleKey]);
+	const unit = { kind:'occurrence',occurrenceKind:'competition',occurrenceRef:'verified-contest' } as const;
+	const facts = { 'competition.qualifyingType':verified(true),'event.organizingLevel':verified('university' as const) };
+	const base = { ...scopedProof(ruleKey,'base_activity',unit,facts),packageDigest:compiled.digest };
+	const manual = { ...base,lane:'recognition' as const,activityId:null };
+	const candidate = (id:string,proof:PolicyProof) => ({ id,sourceRef:id,sourceRevision:'1',ruleKey,activityId:proof.activityId,
+		context:policyProofContext(proof,proof.lane === 'base_activity' ? { 'participation.officialEligible':verified(true) } : {}) });
+	const resolve = (...items:PolicyEntitlementCandidate[]) => resolveTrainingPolicyEntitlements(compiled.interpretation,evidenceSubject,items).outcomes;
+	assert.equal(resolve(candidate('manual',manual))[0].state,'held');
+	const completed = { ...facts,'competition.firstRoundCompleted':verified(true) };
+	const recognition = candidate('manual',{ ...manual,facts:completed });
+	const native = candidate('native',{ ...base,facts:completed });
+	assert.equal(resolve(recognition)[0].points,10);
+	assert.deepEqual(resolve(recognition,native).map(row => row.state),['held','held']);
+	assert.deepEqual(resolve(native,recognition),resolve(recognition,native));
+	const different = candidate('manual',{ ...manual,facts:completed,unit:{ ...unit,occurrenceRef:'independent-contest' } });
+	assert.deepEqual(resolve(native,different).map(row => row.points),[10,10]);
+});
+
+test('R6C follow-up admits measured correction bands and reserves Activity-owned groups', () => {
+	assert.equal(handbook.status,'valid');
+	const choices = (group:string) => nonActivityRules({ compiled:handbook },group).map(item => item.rule.ruleKey);
+	assert.deepEqual(choices('1.1'),['1.1.compliance']);
+	assert.ok(choices('5.1').includes('5.1.national-medal'));
+	assert.ok(choices('5.1').includes('5.1.international-medal'));
+	assert.ok(choices('1.2').includes('1.2.gpa-8'));
+	const band = selectBand(handbook.interpretation,'1.2',{ 'academic.gpa':verified('8.5') });
+	assert.ok('capability' in band && band.capability.rule.metadata.points === 10);
+	assert.deepEqual(choices('2.2'),[]);
+	assert.deepEqual(choices('3.1'),[]);
+});
+
+test('R6C follow-up 2.2 uses verified official participation and exact semester bands', () => {
+	assert.equal(handbook.status,'valid');
+	const evaluate = (completed:number,active:boolean,program?:boolean) => {
+		const ruleKey = completed > 3 ? '2.2.course-feedback' : '2.2.confirmed-zero';
+		const proof = { ...scopedProof(ruleKey,'base_activity',{ kind:'semester' },{
+			'academic.registeredCourses':verified(6),'academic.completedCourseFeedback':verified(completed),
+			'academic.finalYear':verified(completed > 3),...(program !== undefined && { 'academic.programFeedbackCompleted':verified(program) }),
+		}),activityId:'survey' };
+		return validateDeclarativePolicyEntry(handbook.interpretation,{ kind:'rule',ruleKey },
+			policyProofContext(proof,{ 'participation.officialEligible':verified(active) }));
+	};
+	assert.equal(evaluate(3,true).status,'confirmed_zero');
+	assert.equal(evaluate(4,true,true).status,'eligible');
+	assert.equal(evaluate(4,true).status,'unavailable');
+	assert.equal(evaluate(4,true,false).status,'ineligible');
+	assert.equal(evaluate(4,false,true).status,'ineligible');
+});
+
+test('R6B resolves all v3 compatibility edges in both input orders', () => {
+	assert.equal(handbook.status, 'valid');
+	assert.equal(handbook.canonicalPackage.definition.relationships.length, 17);
+	for (const edge of handbook.canonicalPackage.definition.relationships) {
+		const from = contender(edge.sourceGroup, 'from');
+		const to = contender(edge.targetGroup, 'to');
+		const expected = edge.op === 'allow' ? ['effective','effective'] :
+			edge.op === 'priority' ? ['effective','suppressed'] : ['held','held'];
+		const resolved = resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,[from,to]);
+		assert.deepEqual(resolved.outcomes.map(row => row.state), expected, JSON.stringify(edge));
+		assert.deepEqual(resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,[to,from]),resolved);
+	}
+});
+
+test('R6B allowances are pairwise and unresolved identities hold material overlap', () => {
+	assert.equal(handbook.status, 'valid');
+	const first = contender('1.6'), middle = contender('5.2'), last = contender('3.6');
+	const resolve = (...rows: PolicyEntitlementCandidate[]) =>
+		resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,rows);
+	assert.deepEqual(resolve(first,middle,last).outcomes.map(row => row.state), ['held','held','effective']);
+	const priority = contender('5.1');
+	assert.equal(resolve({ ...priority, achievementRef:undefined },middle).outcomes[1].state,'held');
+	const unrelated = { ...middle, achievementRef:'other-achievement', context:{
+		...middle.context, unit:{ kind:'occurrence' as const,occurrenceKind:'prize' as const,occurrenceRef:'other-edition' },
+	} };
+	unrelated.context.attestation = { ...middle.context.attestation!, unit: unrelated.context.unit };
+	assert.deepEqual(resolve(priority,unrelated).outcomes.map(row => row.state), ['effective','effective']);
+	const discipline = contender('6.5');
+	const repeated = contender('6.5','later');
+	const unit = { kind:'occurrence' as const, occurrenceKind:'disciplinary_decision' as const, occurrenceRef:'other-decision' };
+	repeated.context = { ...repeated.context, unit, attestation: { ...repeated.context.attestation!, unit } };
+	assert.deepEqual(resolve(discipline,repeated).outcomes.map(row => row.state), ['held','held']);
+});
+
+test('R6B separates highest variants, alias replay, cross-term duplicates and correction authority', () => {
+	assert.equal(handbook.status, 'valid');
+	const high = contender('5.2','high'), low = contender('5.2','low',1);
+	const resolve = (...rows: PolicyEntitlementCandidate[]) =>
+		resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,rows);
+	assert.deepEqual(resolve(low,high).outcomes.map(row => row.state), ['effective','suppressed']);
+	const amendedPrize = { ...high,context:{ ...high.context,unit:{ kind:'occurrence' as const,occurrenceKind:'prize' as const,occurrenceRef:'amended-prize' } } };
+	amendedPrize.context.attestation = { ...high.context.attestation!,unit:amendedPrize.context.unit };
+	assert.deepEqual(resolve(low,amendedPrize).outcomes.map(row => row.state), ['effective','suppressed']);
+	assert.deepEqual(resolve(high,{ ...high, id:'replay' }).outcomes.map(row => row.state), ['effective','duplicate']);
+	const wrongTerm = { ...high, id:'other-term',sourceRef:'ledger:other-term', context:{ ...high.context,
+		semesterId:'5102', attestation:{ ...high.context.attestation!, semesterId:'5102' } } };
+	assert.deepEqual(resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,[high],undefined,[
+		{ value:wrongTerm, policy:handbook.interpretation },
+	]).outcomes.map(row => row.reason), ['CROSS_TERM_DUPLICATE']);
+	assert.equal(resolveTrainingPolicyEntitlements(handbook.interpretation,{ ...evidenceSubject, inventoryComplete:false },[high]).kind,'unavailable');
+	assert.equal(resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,[low], {
+		currentId:low.id, expectedRevision:'stale', replacement:high,
+	}).kind,'conflict');
+	assert.equal(resolveTrainingPolicyEntitlements(handbook.interpretation,evidenceSubject,[low], {
+		currentId:low.id, expectedRevision:'1', replacement:high,
+	}).outcomes[0].id,'high');
+	const unknown = { ...high,context:{ ...high.context, facts:{} } };
+	assert.deepEqual(resolve(unknown,low).outcomes.map(row => row.state), ['held','held']);
+});
 const ruleCases: [string, string, Record<string, number>][] = [
 	['R01','1.1',{ compliance:5, violation:-10 }],
 	['R02','1.2',{ 'gpa-pass':5, 'gpa-good':7, 'gpa-excellent':10 }],

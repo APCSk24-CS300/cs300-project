@@ -125,7 +125,7 @@ CREATE TABLE "User" (
 CREATE TABLE "UserRole" (
     user_id TEXT NOT NULL REFERENCES "User"(user_id),
     role_id INT NOT NULL REFERENCES "Role"(role_id),
-    granted_by_user_id TEXT NOT NULL REFERENCES "User"(user_id),
+    granted_by_user_id TEXT REFERENCES "User"(user_id) ON DELETE SET NULL,
     granted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, role_id)
 );

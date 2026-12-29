@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within, configure } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -13,6 +13,11 @@ import { AttendanceActivityView } from "./AttendanceResultView";
 import { attendanceApi } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
 import { readAttendanceQuery } from "./attendance-navigation";
+
+
+// These files render large pages and type through many fields; inside the full parallel suite they need more time.
+vi.setConfig({ testTimeout: 60_000 });
+configure({ asyncUtilTimeout: 15_000 });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 

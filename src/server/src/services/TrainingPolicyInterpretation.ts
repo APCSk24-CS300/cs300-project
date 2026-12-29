@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
 
+export { compileTrainingPolicy } from './TrainingPolicyCompiler.ts';
+export type { DeclarativePolicyInterpretation, PolicyCompilation, PolicyValidationIssue } from './TrainingPolicyDeclarativeModel.ts';
+
 export const policyKey = 'hcmus-1028-2020-v1';
 export const interpretationRevision = 'function7-v2.1';
 export const distinctEntitlementRevision = 'function7-v2.2';

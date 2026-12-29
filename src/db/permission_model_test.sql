@@ -43,7 +43,7 @@ END $$;
 -- Seeded catalogue (data-model.md).
 SELECT pg_temp.expect(pg_temp.role_codes('student', 'ceiling') = 'activity.discovery.read,ai.chat,appeal.submit,hub.services.read,registration.create', 'student ceiling');
 SELECT pg_temp.expect(pg_temp.role_codes('manager', 'ceiling') = 'activity.discovery.read,activity.manage,activity.reports.view,ai.chat,ai.chat.manager_tools,appeal.review,attendance.record,hub.services.read,registration.review,score.adjust,score.submit', 'manager ceiling');
-SELECT pg_temp.expect(pg_temp.role_codes('administrator', 'ceiling') = 'administrators.manage,ai.flags.review,ai.knowledge.manage,ai.settings.manage,ai.usage.read,audit.read,criteria.manage,hub.services.manage,hub.services.read,reports.view,roles.manage,users.manage', 'administrator ceiling');
+SELECT pg_temp.expect(pg_temp.role_codes('administrator', 'ceiling') = 'administrators.manage,ai.flags.review,ai.knowledge.manage,ai.settings.manage,ai.usage.read,audit.read,criteria.manage,hub.services.manage,hub.services.read,reference.manage,reports.view,roles.manage,users.manage', 'administrator ceiling');
 SELECT pg_temp.expect(pg_temp.role_codes('student', 'default') = pg_temp.role_codes('student', 'ceiling'), 'student default');
 SELECT pg_temp.expect(pg_temp.role_codes('manager', 'default') = pg_temp.role_codes('manager', 'ceiling'), 'manager default');
 SELECT pg_temp.expect(pg_temp.role_codes('administrator', 'default') = replace(pg_temp.role_codes('administrator', 'ceiling'), 'administrators.manage,', ''), 'administrator default is the ceiling without administrators.manage');

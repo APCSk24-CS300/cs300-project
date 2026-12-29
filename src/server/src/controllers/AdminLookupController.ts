@@ -1,3 +1,4 @@
+import { localeOf } from '../helper/localizedName.ts';
 import type { Request, Response } from 'express';
 import type { AdminLookupService } from '../services/AdminLookupService.ts';
 import { fail, ok, paged } from '../helper/adminResponses.ts';
@@ -21,7 +22,7 @@ export class AdminLookupController {
 	organizations = (req: Request, res: Response): Promise<void> => guarded(res, 'organization_list', async () => {
 		const parsed = this.service.parseOrganizationQuery(req.query as Record<string, unknown>);
 		if (parsed.kind === 'invalid') return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', parsed.errors);
-		const { items, totalItems } = await this.service.organizations(parsed.query);
+		const { items, totalItems } = await this.service.organizations({ ...parsed.query, locale: localeOf(req) });
 		ok(res, paged(items, parsed.query.page, parsed.query.limit, totalItems));
 	});
 }

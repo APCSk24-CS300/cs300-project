@@ -171,6 +171,13 @@ test('G owned policy summary and detail use real PostgreSQL and canonical respon
 		assert.equal(page.items[0].rawPoints,'5');
 		assert.equal(page.items[0].effectivePoints,null);
 		assert(page.items[0].reasonCodes.includes('rule_limit'));
+		const filter=detail+'?semesterId=1&sectionKey=1.3.4&ruleKey=1.3.4.seminar';
+		const unpaged=await get(filter+'&limit=10');
+		const pages=[await get(filter+'&page=1&limit=1'),page,await get(filter+'&page=3&limit=1')];
+		assert(pages.every(result=>result.pagination.totalItems===3 && result.pagination.totalPages===3 && result.items.length===1));
+		const ids=pages.flatMap(result=>result.items.map(item=>item.contributionId));
+		assert.equal(new Set(ids).size,3);
+		assert.deepEqual(ids,unpaged.items.map(item=>item.contributionId));
 		await pool.query(`UPDATE "TrainingAssessmentContext" SET suspended=true WHERE student_user_id='student'`);
 		assert.equal((await get(summary+'?semesterId=1')).status,'not_assessed');
 	});

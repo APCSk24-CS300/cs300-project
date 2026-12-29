@@ -9,6 +9,7 @@ import { ApiError, isApiError } from "@/libs/api-client";
 import { requestsApi, type RequestDetail, type RequestReceipt } from "./requests-api";
 import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
 import { workflowCopy } from "./workflow-copy";
+import { EvidenceFileInput } from "./EvidenceFileInput";
 import { useRequestCommand } from "./useRequestCommand";
 
 type Mode = "edit"|"reply"|"withdraw";
@@ -77,15 +78,23 @@ export function StudentRequestActions({detail,locale,reload}:{detail:RequestDeta
           <FormField label={mode==="reply" ? d.reply : m.description} required hideRequirementBadge>
             <textarea rows={4} className="w-full rounded-lg border border-border p-3" value={text} onChange={e=>setText(e.target.value)} />
           </FormField>
-          {evidence.filter(item=>item.availability==="available").map(item=><label key={item.evidenceId} className="flex gap-2 text-sm">
-            <input type="checkbox" checked={keep.includes(item.evidenceId)} onChange={event=>setKeep(previous=>event.target.checked ?
-              [...previous,item.evidenceId] : previous.filter(id=>id!==item.evidenceId))} />
-            {d.keep} {item.file.fileName}
-          </label>)}
           <FormField label={d.evidence} hint={m.fileHint} hideRequirementBadge>
-            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={event=>setUploaded(
-              Array.from(event.target.files ?? []).map(file=>({file,key:crypto.randomUUID()})))} />
+            <EvidenceFileInput locale={locale} aria-label={d.evidence} multiple accept=".pdf,.jpg,.jpeg,.png" onChange={event=>{
+              const files=Array.from(event.currentTarget.files ?? []).map(file=>({file,key:crypto.randomUUID()}));
+              setUploaded(old=>[...old,...files].slice(0,Math.max(0,100-keep.length)));
+              event.currentTarget.value="";
+            }} />
           </FormField>
+          <ul className="divide-y divide-divider text-sm">
+            {evidence.filter(item=>item.availability==="available" && keep.includes(item.evidenceId)).map(item=><li key={item.evidenceId} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 break-all">{item.file.fileName}</span>
+              <Button size="sm" variant="ghost" aria-label={`${m.remove} ${item.file.fileName}`} onClick={()=>setKeep(old=>old.filter(id=>id!==item.evidenceId))}>{m.remove}</Button>
+            </li>)}
+            {uploaded.map(item=><li key={item.key} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 break-all">{item.file.name}</span>
+              <Button size="sm" variant="ghost" aria-label={`${m.remove} ${item.file.name}`} onClick={()=>setUploaded(old=>old.filter(file=>file.key!==item.key))}>{m.remove}</Button>
+            </li>)}
+          </ul>
         </fieldset>}
         {!!command.error && <Alert variant="error">{command.retryable ? m.uncertain : isApiError(command.error) &&
           command.error.status===412 ? m.contextChanged : isApiError(command.error) &&

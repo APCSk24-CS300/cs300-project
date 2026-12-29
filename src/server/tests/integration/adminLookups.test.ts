@@ -93,9 +93,10 @@ test('access: 401, 403, 405, and either permission of the pair opens the lookup 
 		assert.equal((await get(path, null)).status, 401, path);
 		assert.equal((await get(path, 'student1')).body.code, 'FORBIDDEN', path);
 		assert.equal((await get(path, 'manager1')).status, 403, path);
-		const post = await fetch(base + path, { method: 'POST', headers: auth('admin') });
-		assert.equal(post.status, 405, path);
-		assert.equal(post.headers.get('allow'), 'GET');
+		// Organizations also accept POST since 1.14.0 (specs/011: create), so an unsupported method is PUT there.
+		const unsupported = await fetch(base + path, { method: path === '/admin/organizations' ? 'PUT' : 'POST', headers: auth('admin') });
+		assert.equal(unsupported.status, 405, path);
+		assert.equal(unsupported.headers.get('allow'), path === '/admin/organizations' ? 'GET,POST' : 'GET');
 	}
 	setManager('reports.view', true);
 	assert.equal((await get('/admin/semesters', 'manager1')).status, 200);

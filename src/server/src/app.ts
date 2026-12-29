@@ -85,7 +85,7 @@ import {
 	createActivityRegistrationRoute, createMyRegistrationsRoute, createManagerRegistrationRoute
 } from './routes/RegistrationRoute.ts';
 
-// System Administration (specs/006-system-admin)
+// System Administration (specs/010-system-admin)
 import { createRequireAdminAccess } from './middleware/RequireAdminAccess.ts';
 import { AdminAccessRepository } from './repositories/AdminAccessRepository.ts';
 import type { AdminAccessStore } from './repositories/AdminAccessRepository.ts';
@@ -111,6 +111,11 @@ import type { AdminConfigStore } from './types/AdminConfig.ts';
 import { AdminConfigService } from './services/AdminConfigService.ts';
 import { AdminConfigController } from './controllers/AdminConfigController.ts';
 import { createAdminCategoriesRoute, createAdminCriteriaRoute } from './routes/AdminConfigRoute.ts';
+import { ReferenceDataRepository } from './repositories/ReferenceDataRepository.ts';
+import { ReferenceDataService } from './services/ReferenceDataService.ts';
+import { ReferenceDataController } from './controllers/ReferenceDataController.ts';
+import { createAdminOrganizationWritesRoute, createAdminReferenceDataRoute, createLookupsRoute } from './routes/ReferenceDataRoute.ts';
+import type { ReferenceDataStore } from './types/ReferenceData.ts';
 import type { AdminImportStore } from './types/AdminImport.ts';
 import { AdminImportService } from './services/AdminImportService.ts';
 import { AdminImportController } from './controllers/AdminImportController.ts';
@@ -147,6 +152,7 @@ import { AttendanceListService } from './services/AttendanceListService.ts';
 import { AttendanceListController } from './controllers/AttendanceListController.ts';
 import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
+import { ActivityScoringClosure } from './services/ActivityScoringClosure.ts';
 import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
 import { TrainingPolicyTextRepository } from './repositories/TrainingPolicyTextRepository.ts';
 import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
@@ -213,8 +219,39 @@ import { ParticipationVerificationService } from './services/ParticipationVerifi
 import { ActivityPolicyPublisher } from './services/ActivityPolicyPublisher.ts';
 import { normalActivityEligibility } from './services/ActivityEligibilityEvidence.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
+import { RegisteredReminderEmailClient } from './clients/RegisteredReminderEmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
+import { randomBytes } from 'node:crypto';
+import { promptCanary } from './ai/prompt/systemPrompt.ts';
+import { ProjectLimiter } from './ai/limits/ProjectLimiter.ts';
+import { RepeatCache } from './ai/limits/RepeatCache.ts';
+import { InFlightGuard } from './ai/limits/InFlightGuard.ts';
+import { createIpRateLimit } from './middleware/IpRateLimit.ts';
+import { FlagService } from './ai/flags/FlagService.ts';
+import type { AILimitStores } from './ai/AIGateway.ts';
+import { AiFlagRepository } from './repositories/AiFlagRepository.ts';
+import type { FlagStore } from './repositories/AiFlagRepository.ts';
+import { AiUserQuotaRepository } from './repositories/AiUserQuotaRepository.ts';
+import { AiUsageWindowRepository } from './repositories/AiUsageWindowRepository.ts';
+import { AiFlagReviewerRepository } from './repositories/AiFlagReviewerRepository.ts';
+import type { FlagReviewerStore } from './repositories/AiFlagReviewerRepository.ts';
+import { AiFlagNotifier } from './services/AiFlagNotifier.ts';
+import { AdminAiFlagRepository } from './repositories/AdminAiFlagRepository.ts';
+import type { AdminAiFlagStore } from './repositories/AdminAiFlagRepository.ts';
+import { AdminAiFlagService } from './services/AdminAiFlagService.ts';
+import { AdminAiFlagController } from './controllers/AdminAiFlagController.ts';
+import { AI_FLAGS_REVIEW, createAdminAiFlagsRoute } from './routes/AdminAiFlagsRoute.ts';
+import { AdminAiRepository } from './repositories/AdminAiRepository.ts';
+import type { AdminAiStore } from './repositories/AdminAiRepository.ts';
+import { AdminAIService } from './services/AdminAIService.ts';
+import { AdminAIController } from './controllers/AdminAIController.ts';
+import { createAdminAIRoute } from './routes/AdminAIRoute.ts';
+import { BudgetGuard } from './ai/limits/BudgetGuard.ts';
+import { AdminAiKnowledgeService } from './services/AdminAiKnowledgeService.ts';
+import { KnowledgeIndexer } from './ai/knowledge/KnowledgeIndexer.ts';
+import { withTransaction, writeAudit } from './repositories/AdminAudit.ts';
+import type { AuditEntry } from './repositories/AdminAudit.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -223,7 +260,7 @@ export interface AppOptions {
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	classifier?: InputClassifier,        // input check before the model; production calls the Gemini Decisions API
-	embeddingClient?: EmbeddingClient,   // RAG (spec 010): tests pass a fake; production uses @google/genai
+	embeddingClient?: EmbeddingClient,   // RAG (spec 019): tests pass a fake; production uses @google/genai
 	knowledgeStore?: KnowledgeStore,     // RAG index; production reads and writes AiKnowledgeChunk as ai_gateway
 	trainingSectionStore?: TrainingSectionStore, // section list of the activity form; production reads PostgreSQL
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
@@ -233,15 +270,17 @@ export interface AppOptions {
 	accountPermissionStore?: AccountPermissionStore,
 	adminImportStore?: AdminImportStore,
 	adminConfigStore?: AdminConfigStore,
+	/** specs/020: admin reference data and lookups. */
+	referenceDataStore?: ReferenceDataStore,
 	adminReportStore?: AdminReportStore,
 	adminLookupStore?: AdminLookupStore,
-	adminOrganizationMemberStore?: AdminOrganizationMemberStore, // UC-29 membership assignment (spec 007)
+	adminOrganizationMemberStore?: AdminOrganizationMemberStore, // UC-29 membership assignment (spec 011)
 	adminRoleStore?: AdminRoleStore,
 	adminAuditStore?: AdminAuditStore,
-	managerActivityStore?: ManagerActivityStore, // Activity Management (specs/007-activity-management)
+	managerActivityStore?: ManagerActivityStore, // Activity Management (specs/011-activity-management)
 	managerLookupStore?: ManagerLookupStore,
 	activityPublicStore?: ActivityPublicStore,
-	activityAttachmentStore?: ActivityAttachmentStore, // attachments of an activity (spec 007)
+	activityAttachmentStore?: ActivityAttachmentStore, // attachments of an activity (spec 011)
 	attachmentFileStorage?: AttachmentFileStorage,
 	managerImportStore?: ManagerImportStore,
 	managerReportStore?: ManagerReportStore,
@@ -251,14 +290,25 @@ export interface AppOptions {
 	notificationStore?: NotificationStore,
 	requestNoticeAccess?: RequestNoticeAccess,
 	ownedTrainingPolicyPool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[0],
+	ownedContributionPopulation?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[3],
 	trainingEvidenceAuthority?: Pick<FacultyAuthority, 'scoreEvidence' | 'listScoringFaculties'>,
 	trainingAdministration?: TrainingAdministration,
+	/** Verified on the shared database pool before normal startup. */
+	verifiedRestrictedRuntime?: boolean,
 	/** Explicit controlled UC-22 connection. Absent in normal startup. */
 	manualTrainingEvidencePool?: ConstructorParameters<typeof TrainingEvidenceReviewService>[0],
 	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
 		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff;
 		ownedScorePool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[2] },
 	notificationPreferenceStore?: NotificationPreferenceStore,
+	aiLimits?: AILimitStores,            // AI pause and usage bars; production reads AiUserQuota, AiUsageWindow and AiRequestLog as ai_gateway
+	aiFlagStore?: FlagStore,             // AI flags; production inserts into AiFlag as ai_gateway
+	aiFlagReviewerStore?: FlagReviewerStore, // who to notify about a new AI flag; production reads PostgreSQL
+	adminAiFlagStore?: AdminAiFlagStore, // AI flag review queue; production reads and reviews AiFlag as app_runtime
+	/** Abuse limits of specs/005 design 7.5 (on in production; tests that pass a fake model turn them on here). */
+	aiAbuseLimits?: { ipLimitPerMinute?: number, inFlight?: boolean, project?: ProjectLimiter, repeatCache?: RepeatCache, budget?: BudgetGuard },
+	adminAiStore?: AdminAiStore,         // AI usage, settings and per-user limits for administrators; production uses app_runtime
+	aiKnowledgeAudit?: (entry: AuditEntry) => Promise<void>, // audit rows of knowledge uploads; production writes AuditLog
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -273,18 +323,19 @@ export function createApp(options: AppOptions = {}) {
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
 	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
-	const verification = config.db.dbUser === 'app_runtime'
+	const verification = options.verifiedRestrictedRuntime
 		? new ParticipationVerificationService(DbConnection.pool,'approved_binding',normalActivityEligibility) : undefined;
 	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool,undefined,undefined,verification));
 	const liveFaculty = options.trainingEvidenceAuthority ?? facultyAuthority;
 	const scoringFaculty = liveFaculty?.scoreEvidence;
-	const manualPool = options.manualTrainingEvidencePool ?? (facultyAuthority && DbConnection.pool);
+	const manualPool = options.manualTrainingEvidencePool ?? ((facultyAuthority || verification) && DbConnection.pool);
 	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(manualPool ?? DbConnection.pool, {
 		faculty: scoringFaculty,
 		listFacultyIds: liveFaculty?.listScoringFaculties,
-		...(manualPool && scoringFaculty && { ...reviewedEvidencePublication(),
-			assessment: new TrainingAssessmentPublisher(manualPool, scoringFaculty) }),
-	}), adminAccess));
+		...(manualPool && reviewedEvidencePublication()),
+		...(manualPool && scoringFaculty && { assessment:new TrainingAssessmentPublisher(manualPool,scoringFaculty) }),
+	}), adminAccess, verification && process.env.TRAINING_SCORE_ACTIVITY_CLOSURE_ENABLED === 'true'
+		? new ActivityScoringClosure(DbConnection.pool) : undefined));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
@@ -292,7 +343,7 @@ export function createApp(options: AppOptions = {}) {
 		verification && new ActivityPolicyPublisher(DbConnection.pool)));
 	const requests = options.requests ?? requestRuntime;
 	const ownedTrainingScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,
-		readRequestScoringContext,requests?.ownedScorePool);
+		readRequestScoringContext,requests?.ownedScorePool,options.ownedContributionPopulation);
 	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownedTrainingScores,adminAccess,
 		new TrainingPolicyTextRepository(DbConnection.pool)));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
@@ -305,14 +356,37 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
 	app.use('/api/v1/admin/training-authority',createAdminTrainingAuthorityRoute(adminAccess,
 		options.trainingAdministration ?? trainingAdministration));
-	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
+	// AI knowledge uploads take up to 200 KB of text, which JSON escaping can grow up to six times (control characters as
+	// \u00XX); parsed here first, so the app-wide parser below leaves the body alone. The service still refuses > 200 KB.
+	app.use('/api/v1/admin/ai/knowledge', bodyParser.json({ limit: '1300kb' }));
+	// 256 KB: a rich document may be up to 100 KB of JSON (spec 011 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
+	const production = !options.llmClient;
+	const abuse = options.aiAbuseLimits ?? {};
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
+	const adminAiStore = options.adminAiStore ?? new AdminAiRepository(DbConnection.pool);
 	const aiSettings = new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool()));
-	const usageLogger = new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()));
-	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
+	const requestLogRepository = options.requestLogStore ? null : new AiRequestLogRepository(getAiPool());
+	const usageLogger = new UsageLogger(options.requestLogStore ?? requestLogRepository!);
+	const notificationService = new NotificationService(
+		options.notificationStore ?? new NotificationRepository(DbConnection.pool),
+		new ExternalEmailClient(),
+		options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
+		options.requestNoticeAccess ?? requestRuntime?.noticeAccess,
+		new RegisteredReminderEmailClient()
+	);
+	// Flags and per-user limits (specs/005 FR-015 to FR-020, FR-032). Like the classifier, tests that pass a fake model
+	// get neither unless they pass the stores too.
+	const aiLimits: AILimitStores | undefined = options.aiLimits ?? (requestLogRepository && !options.llmClient
+		? { quotas: new AiUserQuotaRepository(getAiPool()), usage: new AiUsageWindowRepository(getAiPool()), flagHistory: requestLogRepository }
+		: undefined);
+	const aiFlagStore = options.aiFlagStore ?? (!options.llmClient ? new AiFlagRepository(getAiPool()) : undefined);
+	const aiFlags = aiFlagStore && new FlagService(aiFlagStore, {
+		notifier: new AiFlagNotifier(options.aiFlagReviewerStore ?? new AiFlagReviewerRepository(DbConnection.pool), notificationService)
+	});
+	// Retrieval over the training policy (spec 019): one index and one query-embedding cache for the chat and the activity form.
 	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
 	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
 		apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.embeddingModel
@@ -330,7 +404,18 @@ export function createApp(options: AppOptions = {}) {
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
 				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.classifierModel })
-				: undefined)
+				: undefined),
+		flags: aiFlags,
+		limits: aiLimits,
+		// Per deployment: derived from the history secret (or random per process without one), never the secret itself.
+		canary: promptCanary(config.ai.historySecret || randomBytes(16).toString('hex')),
+		// Whole-project Gemini limits (design 7.5 layer A), re-seeded from AiRequestLog, and the 2-minute repeat cache.
+		// Like the classifier, tests that pass a fake model get neither unless they pass them.
+		project: abuse.project ?? (production ? new ProjectLimiter({ counter: requestLogRepository ?? undefined }) : undefined),
+		repeatCache: abuse.repeatCache ?? (production ? new RepeatCache() : undefined),
+		// Monthly budget stop and alert (FR-027): cost read as ai_gateway, the alert claimed and sent as app_runtime.
+		budget: abuse.budget ?? (production && requestLogRepository ? new BudgetGuard({ costs: requestLogRepository, alerts: adminAiStore,
+			notifications: notificationService, onError: err => console.error('[AI] budget check failed', err instanceof Error ? err.name : 'error') }) : undefined)
 	});
 	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.
 	const historySigner = new HistorySigner(config.ai.historySecret);
@@ -386,7 +471,7 @@ export function createApp(options: AppOptions = {}) {
 	const adminRoleController = new AdminRoleController(new AdminRoleService(options.adminRoleStore ?? new AdminRoleRepository(DbConnection.pool)));
 	const adminAuditController = new AdminAuditController(new AdminAuditService(options.adminAuditStore ?? new AdminAuditRepository(DbConnection.pool)));
 
-	// Activity Management for managers (specs/007-activity-management): same access chain, scope checked in the service
+	// Activity Management for managers (specs/011-activity-management): same access chain, scope checked in the service
 	const managerActivityRepository = options.managerActivityStore ? null : new ManagerActivityRepository(DbConnection.pool);
 	const managerActivityStore = options.managerActivityStore ?? managerActivityRepository!;
 	const managerActivityController = new ManagerActivityController(new ManagerActivityService(managerActivityStore));
@@ -395,14 +480,8 @@ export function createApp(options: AppOptions = {}) {
 	const managerReportController = new ManagerReportController(managerReportService);
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
-	const notificationController = new NotificationController(
-		new NotificationService(
-			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
-			new ExternalEmailClient(),
-			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
-			options.requestNoticeAccess ?? requestRuntime?.noticeAccess
-		)
-	);
+	const notificationController = new NotificationController(notificationService);
+	const adminAiFlagController = new AdminAiFlagController(new AdminAiFlagService(options.adminAiFlagStore ?? new AdminAiFlagRepository(DbConnection.pool)));
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
 		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
@@ -429,8 +508,11 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/auth', createSessionRoute(DbConnection.pool));
 	app.use('/api/auth', AuthRoute);
 	// One router (and one rate limiter) on both paths: /api/v1/ai is the versioned base the web client's
-	// /api/backend forwarder reaches (client specs/007 issue #6); /api/ai stays for existing callers.
+	// /api/backend forwarder reaches (client specs/011 issue #6); /api/ai stays for existing callers.
 	app.use(['/api/v1/ai', '/api/ai'], createAIRoute(aiController, {
+		...(abuse.ipLimitPerMinute ?? (production ? config.ai.ipLimitPerMinute : undefined)
+			? { ipLimit: createIpRateLimit(abuse.ipLimitPerMinute ?? config.ai.ipLimitPerMinute, { proxyHops: config.ai.trustedProxyHops }) } : {}),
+		...(abuse.inFlight ?? production ? { inFlight: new InFlightGuard().middleware() } : {}),
 		rateLimit: createRateLimiter(PROMPT_LIMIT, PROMPT_WINDOW_MS),
 		loadIdentity: createLoadIdentity(identityStore),
 		requirePermission
@@ -440,16 +522,20 @@ export function createApp(options: AppOptions = {}) {
 		new AvatarFileStorage()
 	)));
 	app.use('/api/v1/profile', createProfileRoute(profileController, passwordController));
-	// University Services Hub (specs/004-university-service-hub); versioned paths as in docs/api/openapi.yaml
+	// University Services Hub (specs/007-university-service-hub); versioned paths as in docs/api/openapi.yaml
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
-	// System Administration (specs/006-system-admin): contract envelope, permission checked from the database per request
+	// System Administration (specs/010-system-admin): contract envelope, permission checked from the database per request
 	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess, accountPermissionController));
 	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
-	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
+	const referenceDataController = new ReferenceDataController(new ReferenceDataService(options.referenceDataStore ?? new ReferenceDataRepository(DbConnection.pool)));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess, referenceDataController.create('organization')));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationWritesRoute(referenceDataController, adminAccess));
+	app.use('/api/v1/admin', createAdminReferenceDataRoute(referenceDataController, adminAccess));
+	app.use('/api/v1/lookups', createLookupsRoute(referenceDataController));
 	app.use('/api/v1/admin/training-assessments', createTrainingPolicyRoute(new TrainingPolicyRepository(DbConnection.pool), adminAccess));
 	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
@@ -457,7 +543,12 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
-	// Activity Management (specs/007-activity-management)
+	app.use('/api/v1/admin/ai/flags', createAdminAiFlagsRoute(adminAiFlagController, adminAccess));
+	app.use('/api/v1/admin/ai', createAdminAIRoute(new AdminAIController(new AdminAIService(adminAiStore),
+		userId => adminAccess.has(userId, AI_FLAGS_REVIEW),
+		new AdminAiKnowledgeService(knowledgeStore, new KnowledgeIndexer(knowledgeStore, embeddings),
+			options.aiKnowledgeAudit ?? (entry => withTransaction(DbConnection.pool, client => writeAudit(client, entry))))), adminAccess));
+	// Activity Management (specs/011-activity-management)
 	app.use('/api/v1/manager/activities/:activityId/attachments', createManagerAttachmentsRoute(managerAttachmentController, adminAccess));
 	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));
 	app.use('/api/v1/manager/activities', createManagerActivitiesRoute(managerActivityController, adminAccess));

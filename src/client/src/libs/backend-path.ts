@@ -8,21 +8,27 @@
  * - profile/password                                  first-sign-in password change (003)
  * - admin/users[...] | admin/faculties | admin/roles[...]   account administration (UC-29, 003)
  * - activities/landing                                landing activities
- * - activities/* | registrations/* | manager/*         Activity Registration, UC-10..UC-14 (spec 006, shapes below)
+ * - activities/* | registrations/* | manager/*         Activity Registration, UC-10..UC-14 (spec 009, shapes below)
  * - profile | profile/avatar | profile/avatar/files/{name}   UC-03 (plan 006); `profile/password` above
- * - admin/permissions | admin/audit-logs | admin/imports[...]          UC-29 (spec 006-system-admin)
- * - admin/activity-categories[...] | admin/score-criteria[...]         UC-30 (spec 006-system-admin)
- * - admin/reports/{overview,activities,registrations,training-scores}  UC-31 (spec 006-system-admin)
+ * - admin/permissions | admin/audit-logs | admin/imports[...]          UC-29 (specs/010-system-admin)
+ * - admin/activity-categories[...] | admin/score-criteria[...]         UC-30 (specs/010-system-admin)
+ * - admin/reports/{overview,activities,registrations,training-scores}  UC-31 (specs/010-system-admin)
  * - admin/semesters | admin/organizations (read-only)                  select lookups (D-021)
  * - admin/organizations/{id}/members[/{membershipId}]                 UC-29 membership assignment (007 D-054)
- * - manager/activities[...] | manager/imports[...]                      UC-18 (spec 007-activity-management)
+ * - admin/organizations/{id}                                         organization update and removal (specs/020)
+ * - admin/{programs,academic-years,campuses,buildings,rooms,term-calendars,terms,program-calendars}[/{id}], admin/term-calendars/{id}/next-year-draft   admin reference data (specs/020)
+ * - lookups/{programs,locations,organizations,my-terms}               reference data for any signed-in account (specs/020)
+ * - manager/activities[...] | manager/imports[...]                      UC-18 (specs/011-activity-management)
  * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
  * - calendar | calendar/export                           UC-15 / UC-16 (008)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
- * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
- * - manager/training-sections[/suggestions]           training policy sections and their AI suggestions (spec 010)
+ * - ai/chat | ai/me/quota                             UC-06 AI Student Assistant and its usage bars (BE mounts it at /api/v1/ai too)
+ * - admin/ai/flags[/{flagId}]                         AI flag review (FR-033)
+ * - admin/ai/{usage/summary,usage/series,usage/top-users,requests[/{uuid}],settings,users/{userId}/quota}  AI monitoring (FR-025 to FR-027)
+ * - admin/ai/knowledge[/{sourceType}/{sourceId}]      AI knowledge documents (FR-037, T076)
+ * - manager/training-sections[/suggestions]           training policy sections and their AI suggestions (spec 019)
  * - notifications[/unread-count|/preferences] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
 const EXACT = new Set([
@@ -36,6 +42,10 @@ const EXACT = new Set([
   "admin/permissions",
   "admin/semesters",
   "admin/organizations",
+  "lookups/programs",
+  "lookups/locations",
+  "lookups/organizations",
+  "lookups/my-terms",
   "admin/audit-logs",
   "admin/reports/overview",
   "admin/reports/activities",
@@ -45,6 +55,14 @@ const EXACT = new Set([
   "activities",
   "activities/me/followed",
   "ai/chat",
+  "ai/me/quota",
+  "admin/ai/flags",
+  "admin/ai/usage/summary",
+  "admin/ai/usage/series",
+  "admin/ai/usage/top-users",
+  "admin/ai/requests",
+  "admin/ai/settings",
+  "admin/ai/knowledge",
   "notifications",
   "notifications/unread-count",
   "notifications/preferences",
@@ -87,7 +105,7 @@ const PREFIXES = [
   ["manager", "activities"], ["manager", "imports"],
 ];
 /**
- * Activity Registration, UC-10..UC-14 (src/specs/006-activity-registration): exact shapes, `*` = one id segment.
+ * Activity Registration, UC-10..UC-14 (src/specs/009-activity-registration): exact shapes, `*` = one id segment.
  * activities/open | activities/{id}[/registrations] | registrations/me | registrations/{id}[/cancel]
  * manager/activities | manager/activities/{id}/registrations | manager/registrations/{id}/cancel
  */
@@ -98,6 +116,10 @@ const REGISTRATION_SHAPES = [
   ["manager", "registrations", "activities"],
 ];
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Admin reference data (specs/020): a collection, an item by numeric id, and the next-year draft of a calendar. */
+const REFERENCE_COLLECTION = /^admin\/(?:programs|academic-years|campuses|buildings|rooms|term-calendars|terms|program-calendars)(?:\/[1-9][0-9]{0,8})?$/;
+const REFERENCE_DRAFT = /^admin\/term-calendars\/[1-9][0-9]{0,8}\/next-year-draft$/;
 
 const REQUEST_ID = /^(?:m-)?[1-9][0-9]{0,18}$/;
 const REQUEST_EVIDENCE_ID = /^[1-9][0-9]{0,18}$/;
@@ -114,7 +136,7 @@ export function requestForwardMethods(path: string): readonly string[] {
   if (/^manager\/appeal-windows\/[A-Za-z0-9_-]{1,64}\/[1-9][0-9]{0,9}$/.test(path)) return ["GET","PUT"];
   const staff = /^manager\/appeals\/([^/]+)(?:\/([^/]+))?$/.exec(path);
   if (staff && REQUEST_ID.test(staff[1])) {
-    if (staff[2] === "review-context") return ["GET"];
+    if (staff[2] === "review-context") return ["GET", "POST"];
     if (staff[2] === "open" || staff[2] === "actions") return ["POST"];
     return [];
   }
@@ -136,7 +158,9 @@ export function isAllowedBackendPath(path: string): boolean {
   }
   if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
+  if (REFERENCE_COLLECTION.test(path) || REFERENCE_DRAFT.test(path) || /^admin\/organizations\/[1-9][0-9]{0,8}$/.test(path)) return true;
   if (/^admin\/training-authority\/(?:manager-faculties\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}|semesters\/[1-9][0-9]{0,9}\/(?:policy|roster(?:\/[A-Za-z0-9_-]{1,128})?))$/.test(path)) return true;
+  if (/^manager\/training-score-evidence\/activities\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\/finalization$/.test(path)) return true;
   if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {
@@ -149,6 +173,11 @@ export function isAllowedBackendPath(path: string): boolean {
   if (/^manager\/attendance-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/non-activity-score-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/non-activity-scores\/(?:faculties|semesters|criteria|previews)$/.test(path)) return true;
+  if (/^admin\/ai\/flags\/[1-9][0-9]{0,17}$/.test(path)) return true;
+  if (/^admin\/ai\/requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path)) return true;
+  // Same source types and id rule as the BE (AdminAiKnowledgeService).
+  if (/^admin\/ai\/knowledge\/(?:procedure|faq|hosting_rule|venue_list)\/[a-z0-9][a-z0-9._-]{0,99}$/.test(path)) return true;
+  if (/^admin\/ai\/users\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}\/quota$/.test(path)) return true;
   if (/^participation\/me(?:\/[1-9][0-9]{0,18})?$/.test(path)) return true;
   if (/^training-scores\/me(?:\/semesters|\/criteria\/[1-9][0-9]{0,18}\/contributions)?$/.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-review") {
@@ -188,7 +217,7 @@ export function isAllowedBackendPath(path: string): boolean {
  */
 export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
 
-/** Paths that call Gemini: the assistant and the section suggestions (an embedding plus one generation, spec 010). */
+/** Paths that call Gemini: the assistant and the section suggestions (an embedding plus one generation, spec 019). */
 const AI_PATHS = new Set(["ai/chat", "manager/training-sections/suggestions"]);
 
 /**
@@ -196,6 +225,8 @@ const AI_PATHS = new Set(["ai/chat", "manager/training-sections/suggestions"]);
  * call 20 s (ai-chatbot-design §7.5 layer A), so a 10 s cut would turn slow answers into 502s.
  */
 export function forwardTimeoutMs(path: string): number {
+  // A knowledge upload embeds up to ~120 pieces in batches of 50 (each embedding call may take 15 s).
+  if (path === "admin/ai/knowledge") return 90_000;
   return AI_PATHS.has(path) ? 25_000 : 10_000;
 }
 

@@ -1,5 +1,6 @@
 import { createSeed, migrateAdmin, migrateAi, migrateHub, migrateOwnParticipationPermissions, migrateProfile } from "@/mocks/db/seed";
 import { clearAvatarFiles } from "@/mocks/db/avatar-files";
+import { resetReferenceData } from "@/mocks/db/reference-data";
 import { seedVerificationDemo } from "@/mocks/db/function7-verification";
 import { migratePermissionModel } from "@/mocks/db/permissions";
 import type { MockDb, OperationId } from "@/mocks/db/types";
@@ -75,6 +76,7 @@ export function updateDb<T>(mutate: (db: MockDb) => T): T {
 
 export function resetMockDb(): void {
   memoryFallback = null;
+  resetReferenceData();
   clearAvatarFiles();
   const seed = createSeed();
   seedVerificationDemo(seed);

@@ -183,7 +183,7 @@ async function main() {
 
     const unauthorized = await directLogin("f7-other@example.invalid");
     const scoped = await evalInBrowser(`fetch(${quote(endpoint)}, { headers: ${quote(unauthorized)} }).then(r=>r.status)`);
-    assert.ok([403, 404].includes(scoped), "Out-of-scope response was " + scoped);
+    assert.equal(scoped, 404, "Out-of-scope response was " + scoped);
     assert.deepEqual(await official(), before);
     assert.ok(responses.some(([, status]) => status === 409));
     assert.ok(responses.some(([, status]) => status === 422));

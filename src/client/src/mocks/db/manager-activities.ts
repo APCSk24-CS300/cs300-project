@@ -10,6 +10,8 @@ export interface MockSession {
   endsAt: string;
   accessMode: "online" | "offline" | "hybrid";
   location: string | null;
+  /** specs/011: the room; `location` then holds its composed label. */
+  roomId?: string | null;
   accessLink: string | null;
   capacity: number | null;
 }
@@ -25,7 +27,7 @@ export interface MockActivity {
   semesterId: string | null;
   secondSemesterId: string | null;
   scoringSemesterId: string | null;
-  eligibility: { enrollmentYears: number[]; facultyIds: string[] };
+  eligibility: { enrollmentYears: number[]; facultyIds: string[]; programIds?: string[] };
   registrationOpensAt: string | null;
   registrationClosesAt: string | null;
   cancellationDeadline: string | null;
@@ -167,7 +169,7 @@ const at = (day: number, hour = 9) => `2026-12-${String(day).padStart(2, "0")}T$
 const iso = (s: string) => new Date(s).toISOString();
 
 function session(id: string, day: number): MockSession {
-  return { sessionId: id, startsAt: iso(at(day)), endsAt: iso(at(day, 12)), accessMode: "offline", location: "Hall A", accessLink: null, capacity: null };
+  return { sessionId: id, startsAt: iso(at(day)), endsAt: iso(at(day, 12)), accessMode: "offline", location: "Hall A", accessLink: null, capacity: 3 };
 }
 
 /** The mock starts with `manager1` in organization 1 and linked to the first activities; `user-001` (student1) is registered. */

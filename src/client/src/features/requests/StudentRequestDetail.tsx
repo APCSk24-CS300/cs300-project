@@ -8,11 +8,15 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { appealSubjectLabel } from "./workflow-copy";
+import { criterionText } from "../participation-shared/criterion-options";
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { participationInstant } from "@/features/participation-shared/locale";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice } from "./RequestLayout";
 import { requestMessages, requestStatus } from "./messages";
+import { semesterLabel } from "../participation-shared/semester-label";
+import { historyApi } from "../student-participation/history-api";
 import { requestsApi } from "./requests-api";
 import { StudentRequestActions } from "./StudentRequestActions";
 
@@ -26,6 +30,12 @@ export function StudentRequestDetail({ requestId }: { requestId: string }) {
   const resource = useAsyncResource(() => requestsApi.detail(requestId), [requestId]);
   const detail = resource.data;
   const subject = detail?.subjectDetails;
+  const policySubject = subject && "policySubject" in subject ? subject.policySubject : undefined;
+  const criterion = policySubject && (policySubject.criterionCode ?? /^(?:achievement:|assessment:)([1-6]\.\d+)$/.exec(policySubject.subjectRef)?.[1]);
+  const criterionName = policyDisplay(locale, policySubject?.criterionDisplay??policySubject?.display, "label", "");
+  const appealTitle = criterion ? `${locale === "vi" ? "Khiếu nại tiêu chí" : "Appeal for criterion"} ${criterion}${criterionName ? ` – ${criterionName}` : ""}` : undefined;
+  const terms = useAsyncResource(historyApi.semesters, [], !!detail?.request.semesterId);
+  const term = terms.data?.find(item=>item.semesterId===detail?.request.semesterId);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
@@ -58,13 +68,12 @@ export function StudentRequestDetail({ requestId }: { requestId: string }) {
     <RequestResourceNotice resource={resource} locale={locale} />
     {detail && <>
       <article className="space-y-4 rounded-card border border-divider bg-surface p-4 sm:p-6">
-        <h2 className="break-words text-xl font-semibold text-heading">{appealSubjectLabel(locale,
-          subject && "policySubject" in subject ? subject.policySubject : undefined,detail.request.subjectLabel)}</h2>
+        <h2 className="break-words text-xl font-semibold text-heading">{appealTitle ?? appealSubjectLabel(locale, policySubject,detail.request.subjectLabel)}</h2>
         <p className="whitespace-pre-wrap break-words">{detail.description}</p>
         <dl className="grid grid-cols-2 gap-2 border-t border-divider pt-4 text-sm">
           <dt>{m.status}</dt><dd>{requestStatus[locale][detail.request.status]}</dd>
           <dt>{m.date}</dt><dd><time dateTime={detail.request.submittedAt}>{participationInstant(detail.request.submittedAt, locale)}</time></dd>
-          {detail.request.semesterId && <><dt>{m.term}</dt><dd>{detail.request.semesterId}</dd></>}
+          {detail.request.semesterId && <><dt>{m.term}</dt><dd>{term ? semesterLabel(term.name,locale,term.academicYear) : "—"}</dd></>}
         </dl>
         {detail.request.subjectState === "legacy" && <Alert>{m.legacyLimited}</Alert>}
         {detail.legacyResponse && <p className="whitespace-pre-wrap">{detail.legacyResponse}</p>}
@@ -76,7 +85,7 @@ export function StudentRequestDetail({ requestId }: { requestId: string }) {
         {detail.revisions.map(revision => <article key={revision.revisionId} className="space-y-3 rounded-card border border-divider bg-surface p-4">
           <h3 className="font-semibold"><time dateTime={revision.recordedAt}>{participationInstant(revision.recordedAt, locale)}</time></h3>
           {revision.description !== detail.description && <p className="whitespace-pre-wrap break-words">{revision.description}</p>}
-          <p className="text-sm text-text-muted">{revision.proposedRule ? `${m.rule} · ${revision.proposedRule.ruleKey}` : m.noRule}</p>
+          <p className="text-sm text-text-muted">{revision.proposedRule ? `${m.rule} · ${criterionText(locale,revision.proposedRuleDisplay,undefined,revision.proposedRule.ruleKey)}` : m.noRule}</p>
           {!!revision.evidence.length && <ul className="divide-y divide-divider" aria-label={m.submittedFiles}>
             {revision.evidence.map(evidence => <li key={evidence.evidenceId} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-all text-sm">{evidence.file.fileName}</span>

@@ -20,7 +20,7 @@ import { attendanceApi, AttendanceSnapshotChanged, type AttendanceConfirmation, 
   type AttendanceStudent, type ManualAttendance } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
 import { attendanceHref, type AttendanceNavigation } from "./attendance-navigation";
-import { AttendanceLanguage, AttendanceResource, attendanceErrorKey, attendanceLink, isAttendanceStale } from "./AttendanceScreen";
+import { AttendanceResource, attendanceErrorKey, attendanceLink, isAttendanceStale } from "./AttendanceScreen";
 import { AttendanceCounts, AttendanceDraftReview } from "./AttendanceDraftReview";
 import { ParticipationPager } from "./ParticipationPager";
 
@@ -42,6 +42,7 @@ function RegisteredStudents({ activityId, sessionId, locale, attendees, onAdd }:
   const resource = useAsyncResource(() => attendanceApi.session(activityId, sessionId, "registered", page, search),
     [activityId, sessionId, page, search]);
   const present = new Set(attendees.map(student => student.registrationId));
+  const candidates = resource.data?.data.items.filter(row => row.registrationEligible && !present.has(row.student.registrationId)) ?? [];
   return <SurfaceCard className="space-y-3 p-5">
     <h2 className="text-lg font-semibold text-heading">{m.registered}</h2>
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(text.trim()); }}>
@@ -49,15 +50,15 @@ function RegisteredStudents({ activityId, sessionId, locale, attendees, onAdd }:
         <FormField label={m.searchStudent} hideRequirementBadge><TextInput value={text} maxLength={150}
           onChange={event => setText(event.currentTarget.value)} /></FormField>
       </div>
-      <Button type="submit" variant="activity">{m.findStudent}</Button>
+      <Button type="submit" className="!rounded-md" variant="activity">{m.findStudent}</Button>
     </form>
     <AttendanceResource resource={resource} copy={m}>
       {resource.data && <>
-        {resource.data.data.items.length === 0 ? <EmptyState title={m.noStudents} /> :
-          <ul className="space-y-1">{resource.data.data.items.filter(row => row.registrationEligible).map(({ student }) =>
+        {candidates.length === 0 ? <p className="text-sm text-text-muted">{locale === "vi" ? "Không còn sinh viên có thể thêm trên trang này." : "No remaining eligible students on this page."}</p> :
+          <ul className="space-y-1">{candidates.map(({ student }) =>
             <li key={student.registrationId} className="flex items-center justify-between gap-3 rounded-md border border-divider px-3 py-2">
               <span><strong>{student.studentName}</strong> <span className="text-sm text-text-muted">{student.studentNumber}</span></span>
-              <Button size="sm" variant="activity" disabled={present.has(student.registrationId)}
+              <Button size="sm" className="!rounded-md" variant="activity"
                 aria-label={`${m.pickStudent} ${student.studentName}`} onClick={() => onAdd(student)}>{m.add}</Button>
             </li>)}</ul>}
         <ParticipationPager locale={locale} page={page} totalPages={resource.data.data.pagination.totalPages} onChange={setPage} />
@@ -74,7 +75,7 @@ export function AttendanceSessionView({ activityId, sessionId, navigation }: {
   return <main lang={navigation.locale} className="space-y-5 p-4 sm:p-6">
     <div className="flex flex-wrap justify-between gap-3">
       <Link className={attendanceLink} href={attendanceHref(navigation, activityId)}>{m.detailBack}</Link>
-      <AttendanceLanguage navigation={navigation} />
+
     </div>
     <h1 className="text-2xl font-semibold text-heading">{m.state} · {m.session} {sessionId}</h1>
     <AttendanceResource resource={resource} copy={m}>
@@ -91,13 +92,10 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
   const scopeId = useId();
   const [snapshot, setSnapshot] = useState(initial);
   const [working, setWorking] = useState<AttendanceStudent[] | null>(null);
-  const [replace, setReplace] = useState(false);
   const [preview, setPreview] = useState<AttendancePreview>();
   const [attempt, setAttempt] = useState<AttendanceConfirmation>();
-  const [dialog, setDialog] = useState<"delete" | "replace" | "import" | null>(null);
+  const [dialog, setDialog] = useState<"import" | null>(null);
   const [file, setFile] = useState<File>();
-  const [reason, setReason] = useState("");
-  const [needsReason, setNeedsReason] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<"" | "noChanges" | "saved" | "deleted" | "refreshed" | "cancelled">("");
   const [problem, setProblem] = useState<"" | ReturnType<typeof attendanceErrorKey> | "fileTooLarge" | "unsupportedFile" | "fileStructure" | "fileRowsLimit">("");
@@ -111,7 +109,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
   const attendees = working ?? base;
   const added = difference(attendees, base);
   const removed = difference(base, attendees);
-  const changed = !!(added.length || removed.length || replace);
+  const changed = !!(added.length || removed.length);
   const guard = useUnsavedChangesGuard(changed || !!preview || busy);
   const lastPage = Math.max(1, Math.ceil(attendees.length / rowsPerPage));
   const visiblePage = Math.min(page, lastPage);
@@ -143,7 +141,6 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
 
   function resetWorking() {
     setWorking(null);
-    setReplace(false);
     setChecked([]);
     setPage(1);
   }
@@ -162,7 +159,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
   async function refreshSaved(keepChanges: boolean) {
     const latest = await attendanceApi.snapshot(activityId, sessionId);
     if (keepChanges && working) {
-      if (!replace) {
+      {
         const removes = new Set(removed.map(row => row.registrationId));
         const current = latest.data.items.map(row => row.student).filter(row => !removes.has(row.registrationId));
         setWorking([...current, ...difference(added, current)]);
@@ -184,7 +181,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       if (session.listState === "missing") {
         operation = "create";
         students = attendees;
-      } else if (replace || (added.length && removed.length)) {
+      } else if (added.length && removed.length) {
         operation = "replace";
         students = attendees;
       } else if (added.length) {
@@ -239,24 +236,6 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     });
   }
 
-  function deleteList() {
-    if (changed || preview) return;
-    void act(async () => {
-      await attendanceApi.deleteList(activityId, sessionId, snapshot.etag,
-        { confirmed: true, ...(reason.trim() ? { reason: reason.trim() } : {}) });
-      setDialog(null);
-      setReason("");
-      setNeedsReason(false);
-      setStale(true);
-      setReloadOnly(true);
-      await refreshSaved(false);
-      setMessage("deleted");
-    }, error => {
-      if (isApiError(error) && error.status === 422) setNeedsReason(true);
-      if (isAttendanceStale(error) || (isApiError(error) && error.status === 409)) setDialog(null);
-    });
-  }
-
   function remove(ids: string[]) {
     const removals = new Set(ids);
     setWorking(attendees.filter(row => !removals.has(row.registrationId)));
@@ -274,7 +253,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       {session.listState === "missing" && <p className="text-sm text-text-muted">{m.missingDetail}</p>}
     </SurfaceCard>
     <div className="flex flex-wrap items-center gap-3">
-      <Button disabled={!editing || changed} variant="activity" aria-describedby={changed ? scopeId + "-import" : undefined}
+      <Button className="!rounded-md" disabled={!editing || changed} variant="activity" aria-describedby={changed ? scopeId + "-import" : undefined}
         onClick={() => { setProblem(""); setDialog("import"); }}>{m.import}</Button>
       <details className="rounded-md border border-divider px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium text-heading">{m.templates}</summary>
@@ -286,9 +265,9 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       {changed && <p id={scopeId + "-import"} className="text-sm text-text-muted">{m.importDirty}</p>}
     </div>
     {!available && <Alert variant="warning">{m.registrationEvidence}</Alert>}
-    {problem && dialog !== "delete" && dialog !== "import" && <Alert variant="error">{m[problem]}</Alert>}
+    {problem && dialog !== "import" && <Alert variant="error">{m[problem]}</Alert>}
     {message && <p role="status" className="text-sm font-medium text-heading">{m[message]}</p>}
-    {stale && <Button disabled={busy} variant="activity" onClick={() => void act(async () => {
+    {stale && <Button className="!rounded-md" disabled={busy} variant="activity" onClick={() => void act(async () => {
       await dismissPreview();
       await refreshSaved(!reloadOnly);
       setMessage("refreshed");
@@ -297,7 +276,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       <section aria-label={m.attendees} className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-heading">{m.attendees}</h2>
-          <Button size="sm" variant="ghost" disabled={!editing || !selected.length}
+          <Button className="!rounded-md" size="sm" variant="ghost" disabled={!editing || !selected.length}
             onClick={() => remove(selected.map(row => row.registrationId))}>{m.removeSelected}</Button>
         </div>
         <p id={scopeId} className="text-sm text-text-muted">{m.selectionScope}</p>
@@ -313,8 +292,8 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
             { key: "student-number", header: m.number, cell: row => row.studentNumber },
             { key: "full-name", header: m.name, cell: row => <>{row.studentName}
               {previousAssociations.get(row.registrationId) === false && <p className="text-xs text-text-muted">{m.unavailableStudent}</p>}</> },
-            { key: "remove", header: m.remove, cell: row => <Button size="sm" variant="ghost" disabled={!editing}
-              aria-label={`${m.remove} ${row.studentName}`} onClick={() => remove([row.registrationId])}>{m.remove}</Button> },
+            { key: "remove", header: <span className="sr-only">{m.remove}</span>, className: "w-14", cell: row => <Button size="sm" className="!rounded-md !px-2" variant="ghost" disabled={!editing}
+              aria-label={`${m.remove} ${row.studentName}`} title={`${m.remove} ${row.studentName}`} onClick={() => remove([row.registrationId])}><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></Button> },
           ]} />
         <ParticipationPager locale={locale} page={visiblePage} totalPages={lastPage} disabled={busy} onChange={next => { setPage(next); setChecked([]); }} />
       </section>
@@ -322,15 +301,9 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
         attendees={attendees} onAdd={student => setWorking([...attendees, student])} />}
       <AttendanceCounts copy={m} counts={{ added: added.length, removed: removed.length,
         unchanged: base.length - removed.length, final: attendees.length }} />
-      {replace && <Alert variant="warning">{m.replaceWarning}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button isLoading={busy} disabled={!canReview} onClick={prepare}>{m.save}</Button>
-        <Button variant="ghost" disabled={busy || !changed} onClick={() => { resetWorking(); setMessage("cancelled"); }}>{m.cancel}</Button>
-        {session.listState !== "missing" && <>
-          <Button variant="activity" disabled={!editing} onClick={() => setDialog("replace")}>{m.replace}</Button>
-          <Button variant="danger" disabled={busy || changed || stale}
-            onClick={() => { setDialog("delete"); setProblem(""); setReason(""); setNeedsReason(false); }}>{m.delete}</Button>
-        </>}
+        <Button className="!rounded-md" isLoading={busy} disabled={!canReview} onClick={prepare}>{m.save}</Button>
+        <Button className="!rounded-md" variant="ghost" disabled={busy || !changed} onClick={() => { resetWorking(); setMessage("cancelled"); }}>{m.cancel}</Button>
       </div>
     </>}
     {preview && <AttendanceDraftReview key={preview.etag} draft={preview} locale={locale} busy={busy} blocked={stale}
@@ -347,23 +320,11 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
             onChange={event => { setFile(event.currentTarget.files?.[0]); setProblem(""); }} />
         </FormField>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" isLoading={busy} disabled={!file}>{m.uploadAction}</Button>
-          <Button variant="ghost" disabled={busy} onClick={() => { closeImport(); setProblem(""); }}>{m.cancel}</Button>
+          <Button className="!rounded-md" type="submit" isLoading={busy} disabled={!file}>{m.uploadAction}</Button>
+          <Button className="!rounded-md" variant="ghost" disabled={busy} onClick={() => { closeImport(); setProblem(""); }}>{m.cancel}</Button>
         </div>
       </form>
     </Dialog>
-    <ConfirmDialog open={dialog === "replace"} title={m.replacePrompt} confirmLabel={m.beginReplacement} cancelLabel={m.stay}
-      onCancel={() => setDialog(null)} onConfirm={() => {
-        setWorking([]); setChecked([]); setReplace(true); setPage(1); setDialog(null);
-      }}>{m.replaceStart}</ConfirmDialog>
-    <ConfirmDialog open={dialog === "delete"} title={m.confirmDelete} confirmLabel={m.delete} cancelLabel={m.stay}
-      confirmVariant="danger" confirmDisabled={busy || (needsReason && !reason.trim())}
-      onCancel={() => { if (!busy) setDialog(null); }} onConfirm={deleteList}>
-      <p className="mb-3">{m.deleteWarning}</p>
-      {problem && dialog === "delete" && <Alert variant="error">{needsReason ? m.requiredReason : m[problem]}</Alert>}
-      <FormField label={m.reason} hideRequirementBadge><TextInput value={reason} disabled={busy} required={needsReason}
-        maxLength={500} onChange={event => setReason(event.currentTarget.value)} /></FormField>
-    </ConfirmDialog>
     <ConfirmDialog open={guard.open} title={m.unsaved} confirmLabel={m.leave} cancelLabel={m.stay} confirmVariant="danger"
       confirmDisabled={busy} onCancel={guard.stay} onConfirm={() => void act(async () => { await dismissPreview(); resetWorking(); guard.leave(); })}>
       {m.unsavedText}

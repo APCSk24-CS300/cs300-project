@@ -1,3 +1,8 @@
+import type { ActivityScoringPublication } from '../services/ActivityPolicyPublisher.ts';
+
+export type PublicationCheck = (activity: Activity, semesters: SemesterRef[]) => FieldError[];
+export type PublicationOutcome = TransitionOutcome | { kind: 'not_publishable', errors: FieldError[] } | { kind: 'forbidden' };
+
 // Types of the manager's Activity Management area (UC-18, UC-19), shaped like openapi.yaml 1.5.0 (specs/007-activity-management).
 
 import type { RichDocument } from '../helper/richDocument.ts';
@@ -19,6 +24,8 @@ export interface SessionInput {
 	endsAt: string,
 	accessMode: AccessMode,
 	location?: string | null,
+	/** specs/011: the room of an offline or hybrid session; the server writes its composed label into `location`. */
+	roomId?: string | null,
 	accessLink?: string | null,
 	capacity?: number | null
 }
@@ -26,6 +33,8 @@ export interface SessionInput {
 export interface Session extends SessionInput {
 	sessionId: string,
 	location: string | null,
+	roomId: string | null,
+	room?: import('./ReferenceData.ts').SessionRoom | null,
 	accessLink: string | null,
 	capacity: number | null
 }
@@ -49,7 +58,9 @@ export interface ActivityTrainingSection {
 
 export interface Eligibility {
 	enrollmentYears: number[],
-	facultyIds: string[]
+	facultyIds: string[],
+	/** specs/011: empty or absent means every program. */
+	programIds?: string[]
 }
 
 /** A draft as the rules see it: every field optional, because a draft may be saved incomplete. Ids are strings, as in the contract. */
@@ -180,11 +191,13 @@ export interface Displaced {
 export type CreateOutcome = { kind: 'ok', activity: Activity };
 
 export type UpdateOutcome =
-	| { kind: 'ok', activity: Activity, displaced: Displaced[], changed: string[], scheduleChanged: boolean }
+	| { kind: 'ok', activity: Activity, displaced: Displaced[], promoted?: { userId: string, registrationId: string }[], changed: string[], scheduleChanged: boolean }
 	| { kind: 'not_found' }
 	| { kind: 'precondition_failed', current: Activity }
 	| { kind: 'closed', status: ActivityStatus }
 	| { kind: 'session_in_use' }
+	| { kind: 'scoring_semester_bound' }
+	| { kind: 'eligibility_change_blocked', activeRegistrationCount: number }
 	| { kind: 'capacity_confirmation_required', confirmedCount: number, excessCount: number };
 
 export type TransitionOutcome =
@@ -275,6 +288,7 @@ export interface ManagerActivityStore {
 	find(activityId: string, viewerId: string): Promise<Activity | null>,
 	create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity>,
 	update(input: UpdateInput): Promise<UpdateOutcome>,
+	publish(input: ActivityScoringPublication, check: PublicationCheck): Promise<PublicationOutcome>,
 	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome>,
 	/** Creates the notifications after the business change is committed; returns how many recipients got one. */
 	queueNotices(input: NoticeInput): Promise<number>,
@@ -294,7 +308,7 @@ export interface ManagerActivityStore {
 export interface ManagerOrganization {
 	organizationId: string,
 	name: string,
-	type: 'club' | 'faculty' | 'department' | 'student_affairs_office',
+	type: import('./AdminLookup.ts').OrganizationType,
 	/** Level of the caller's own membership in this organization; null when it is in scope only through a membership above it. */
 	scopeLevel: 'club' | 'faculty' | 'office' | null,
 	parentOrganizationId: string | null,
@@ -304,7 +318,7 @@ export interface ManagerOrganization {
 /** The scope line of the activity list (contract 1.6.0, D-081). */
 export interface ManagerScopeSummary {
 	label: string,
-	childCounts: { club: number, faculty: number, department: number, student_affairs_office: number }
+	childCounts: Partial<Record<import('./AdminLookup.ts').OrganizationType, number>> & Record<'club' | 'faculty' | 'department' | 'student_affairs_office', number>
 }
 
 export interface ManagerFaculty {

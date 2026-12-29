@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CreateAccountWizard } from "@/features/admin-users/components/CreateAccountWizard";
+import { adminUsersService } from "@/features/admin-users/services/admin-users.service";
 import { server } from "@/mocks/node";
 import { ownCodes } from "@/mocks/db/permissions";
 import { readDb, setMockFailures, updateDb } from "@/mocks/db/store";
@@ -113,6 +114,66 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     server.events.removeAllListeners();
   });
 
+  it("FR-036c: the result shows the password once, links back to the list, and Create another clears the form", async () => {
+    const { user } = await setup();
+    await fillStudent(user);
+    await review(user);
+    await screen.findByTestId("generated-password");
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    await user.click(confirmButton());
+    expect(await screen.findByText("Account created")).toBeInTheDocument();
+    expect(screen.getByLabelText("Temporary password")).toHaveValue("KHTN@NVA7555");
+    expect(screen.getByRole("link", { name: "Back to User Management" })).toHaveAttribute("href", "/admin/users");
+
+    const listed = await adminUsersService.listUsers({ page: 1, search: "an.nguyen@example.invalid" });
+    expect(listed.items).toHaveLength(1);
+    expect(JSON.stringify(listed)).not.toContain("KHTN@NVA7555");
+    expect(listed.items[0]).not.toHaveProperty("passwordPlain");
+    expect(listed.items[0]).not.toHaveProperty("temporaryPassword");
+
+    await user.click(screen.getByRole("button", { name: "Create another" }));
+    expect(screen.queryByText("Account created")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Temporary password")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^email/i)).toHaveValue("");
+    expect(screen.getByLabelText(/full name/i)).toHaveValue("");
+    expect(screen.getByLabelText(/student number/i)).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: /faculty/i })).toHaveValue("");
+  });
+
+  it("FR-036a: editing the full name or student number regenerates the student password on review", async () => {
+    const { user } = await setup();
+    await fillStudent(user);
+    await review(user);
+    expect(await screen.findByTestId("generated-password")).toHaveTextContent("KHTN@NVA7555");
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.type(screen.getByLabelText(/full name/i), " B");
+    await review(user);
+    expect(await screen.findByTestId("generated-password")).toHaveTextContent("KHTN@NVAB7555");
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    const studentNumber = screen.getByLabelText(/student number/i);
+    await user.clear(studentNumber);
+    await user.type(studentNumber, "23127999");
+    await review(user);
+    expect(await screen.findByTestId("generated-password")).toHaveTextContent("KHTN@NVAB7999");
+  });
+
+  it("FR-036a: a staff password suffix stays the same across edits within the session", async () => {
+    const { user } = await setup();
+    await fillStudent(user);
+    await user.click(screen.getByRole("radio", { name: /manager/i }));
+    await review(user);
+    const first = (await screen.findByTestId("generated-password")).textContent ?? "";
+    expect(first).toMatch(/^KHTN@NVA\d{4}$/);
+    const suffix = first.slice("KHTN@NVA".length);
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.type(screen.getByLabelText(/full name/i), " B");
+    await review(user);
+    expect(await screen.findByTestId("generated-password")).toHaveTextContent(`KHTN@NVAB${suffix}`);
+  });
+
   it("override: < 8 characters blocks confirm; overrides survive edits; clearing restores the generated value", async () => {
     const { user } = await setup();
     await fillStudent(user);
@@ -187,6 +248,21 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await user.click(confirmButton());
     expect(await screen.findByText("This email is already in use")).toBeInTheDocument();
     expect(screen.getByLabelText(/^email/i)).toHaveValue("student1@example.invalid");
+  });
+
+  it("duplicate student number goes back to the form with the field marked and nothing saved", async () => {
+    const { user } = await setup();
+    const before = readDb().users.length;
+    await fillStudent(user, { email: "new.student@example.invalid", studentNumber: "23127001" });
+    await review(user);
+    await screen.findByTestId("generated-password");
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    await user.click(confirmButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("An account with this email or student number already exists.");
+    expect(await screen.findByText("This student number is already in use")).toBeInTheDocument();
+    expect(screen.getByLabelText(/student number/i)).toHaveValue("23127001");
+    expect(screen.getByLabelText(/^email/i)).toHaveValue("new.student@example.invalid");
+    expect(readDb().users).toHaveLength(before);
   });
 
   it("switching Student → Manager hides and drops the student fields", async () => {

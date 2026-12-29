@@ -112,7 +112,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester. */
+        /**
+         * @deprecated
+         * @description UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester. Superseded by `GET /manager/training-score-evidence/options`; not served.
+         */
         get: operations["listNonActivityScoreCriteria"];
         put?: never;
         post?: never;
@@ -131,7 +134,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount. */
+        /**
+         * @deprecated
+         * @description UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount. Superseded by `POST /manager/training-score-evidence/previews`; not served.
+         */
         post: operations["createNonActivityScorePreview"];
         delete?: never;
         options?: never;
@@ -148,15 +154,24 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty. */
+        /**
+         * @deprecated
+         * @description UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty. Superseded by `GET /manager/training-score-evidence/previews/{previewId}`; not served.
+         */
         get: operations["getNonActivityScorePreview"];
         put?: never;
         post?: never;
-        /** @description UC-22, FR-013, FR-019. Cancel a scoped preview without score writes. */
+        /**
+         * @deprecated
+         * @description UC-22, FR-013, FR-019. Cancel a scoped preview without score writes. Superseded by `DELETE /manager/training-score-evidence/previews/{previewId}`; not served.
+         */
         delete: operations["cancelNonActivityScorePreview"];
         options?: never;
         head?: never;
-        /** @description UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups. */
+        /**
+         * @deprecated
+         * @description UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups. Superseded by `PATCH /manager/training-score-evidence/previews/{previewId}`; not served.
+         */
         patch: operations["repairNonActivityScorePreview"];
         trace?: never;
     };
@@ -171,7 +186,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt. */
+        /**
+         * @deprecated
+         * @description UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt. Superseded by `POST /manager/training-score-evidence/previews/{previewId}/confirm`; not served.
+         */
         post: operations["confirmNonActivityScorePreview"];
         delete?: never;
         options?: never;
@@ -239,7 +257,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states. */
+        /**
+         * @deprecated
+         * @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states. Superseded by `GET /training-scores/me/current-policy-summary` and `GET /training-scores/me/policy-summary`; not served.
+         */
         get: operations["getOwnTrainingScores"];
         put?: never;
         post?: never;
@@ -258,7 +279,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending. */
+        /**
+         * @deprecated
+         * @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending. Superseded by `GET /training-scores/me/policy-contributions`; not served.
+         */
         get: operations["listOwnScoreContributions"];
         put?: never;
         post?: never;
@@ -373,9 +397,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description Read publication options or the immutable receipt for the saved Activity and its designated scoring semester. */
+        get: operations["getActivityTrainingPolicyOptions"];
         put?: never;
-        /** @description Publish the designated semester's Activity scoring mode as its assigned organizer. An exact replay returns the same publication. */
+        /**
+         * @deprecated
+         * @description Standalone scoring publication is retired. Authorized calls with a JSON body return INVALID_STATE. The Activity owner must publish scoring within the Activity publication transaction.
+         */
         post: operations["publishActivityTrainingPolicy"];
         delete?: never;
         options?: never;
@@ -399,6 +427,46 @@ export interface paths {
         get: operations["getParticipationReview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in
+         * @description UC-01. Exchanges an email and password for a bearer token (HS256 JWT, valid for 1 hour, no refresh token). The client keeps the token in the browser, calls `GET /auth/me` for the role, permissions and `mustChangePassword`, and sends the token as `Authorization: Bearer`. This is the only operation that needs no token besides `GET /activities/landing`. The legacy `/api/auth/*` routes are deprecated and are not part of this contract. Closes API-GAP-002.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description UC-02. Acknowledges the sign-out. The server keeps no token store, so the token is not revoked and simply expires; the client discards it and the session hint.
+         */
+        post: operations["logout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -744,12 +812,12 @@ export interface paths {
         };
         /**
          * Get the permissions of one account
-         * @description UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+         * @description UC-29, spec 013. Requires `users.manage` or `roles.manage`.
          */
         get: operations["getAccountPermissions"];
         /**
          * Replace the permissions of one account
-         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+         * @description UC-29, spec 013. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
          */
         put: operations["replaceAccountPermissions"];
         post?: never;
@@ -872,13 +940,13 @@ export interface paths {
         };
         /**
          * Preview applying a role default to existing accounts
-         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+         * @description UC-29, spec 013. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
          */
         get: operations["previewDefaultApplication"];
         put?: never;
         /**
          * Apply a role default to existing accounts
-         * @description UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+         * @description UC-29, spec 013. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
          */
         post: operations["applyRoleDefault"];
         delete?: never;
@@ -936,15 +1004,43 @@ export interface paths {
         };
         /**
          * List organizations
-         * @description Read-only list behind the organization selects of the reports filters. Needs the permission users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the system administration feature.
+         * @description List behind the organization selects of the reports filters and the organization administration (1.14.0). Needs the permission users.manage, reports.view or reference.manage. Ordered by name. `name` is resolved from the user locale (vi → en → code → the legacy name).
          */
         get: operations["listOrganizations"];
         put?: never;
-        post?: never;
+        /**
+         * Create an organization
+         * @description Requires `reference.manage`. Same field error codes as the update.
+         */
+        post: operations["createOrganization"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate an organization
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones. Activities, memberships and child organizations are references.
+         */
+        delete: operations["removeOrganization"];
+        options?: never;
+        head?: never;
+        /**
+         * Update or move an organization
+         * @description Requires `reference.manage`. Changing `parentOrganizationId` moves the organization with its subtree. Field error codes (400): `ORGANIZATION_CYCLE`, `ORGANIZATION_TOO_DEEP` (the tree is at most 4 levels), `FACULTY_LINK_TYPE` (`facultyId` only on a faculty), `FACULTY_ALREADY_LINKED`. The legacy `name` column is kept as it is; new clients edit `nameVi` and `nameEn`.
+         */
+        patch: operations["updateOrganization"];
         trace?: never;
     };
     "/admin/organizations/{organizationId}/members": {
@@ -956,13 +1052,13 @@ export interface paths {
         };
         /**
          * List organization memberships
-         * @description UC-29, spec 007 (implemented). Requires `users.manage`. Active memberships by default; `includeEnded=true` adds ended ones. 404 when the organization does not exist.
+         * @description UC-29, spec 011 (implemented). Requires `users.manage`. Active memberships by default; `includeEnded=true` adds ended ones. 404 when the organization does not exist.
          */
         get: operations["listOrganizationMembers"];
         put?: never;
         /**
          * Assign a manager to an organization
-         * @description UC-29, spec 007 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager's next request. Audited as `organization.member_assign`.
+         * @description UC-29, spec 011 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager's next request. Audited as `organization.member_assign`.
          */
         post: operations["assignOrganizationMember"];
         delete?: never;
@@ -986,9 +1082,413 @@ export interface paths {
         head?: never;
         /**
          * End an organization membership
-         * @description UC-29, spec 007 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.
+         * @description UC-29, spec 011 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.
          */
         patch: operations["endOrganizationMembership"];
+        trace?: never;
+    };
+    "/admin/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List programs
+         * @description Requires `reference.manage`. Study programs (Chương trình chuẩn, Tiên tiến, …), ordered by code. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listPrograms"];
+        put?: never;
+        /**
+         * Create program
+         * @description Requires `reference.manage`.
+         */
+        post: operations["createProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/programs/{programId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate program
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.
+         */
+        delete: operations["removeProgram"];
+        options?: never;
+        head?: never;
+        /**
+         * Update program
+         * @description Requires `reference.manage`. Only the fields sent are changed.
+         */
+        patch: operations["updateProgram"];
+        trace?: never;
+    };
+    "/admin/academic-years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List academic years
+         * @description Requires `reference.manage`. Newest first. Years may overlap at the edges. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listAcademicYears"];
+        put?: never;
+        /**
+         * Create academic year
+         * @description Requires `reference.manage`.
+         */
+        post: operations["createAcademicYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/academic-years/{academicYearId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate academic year
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.
+         */
+        delete: operations["removeAcademicYear"];
+        options?: never;
+        head?: never;
+        /**
+         * Update academic year
+         * @description Requires `reference.manage`. Only the fields sent are changed. `TERM_OUTSIDE_YEAR` (400) when the new dates no longer contain a term of its calendars.
+         */
+        patch: operations["updateAcademicYear"];
+        trace?: never;
+    };
+    "/admin/term-calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List term calendars
+         * @description Requires `reference.manage`. Each calendar with its terms and warnings. An inactive calendar is a draft and never resolves a term. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listTermCalendars"];
+        put?: never;
+        /**
+         * Create term calendar
+         * @description Requires `reference.manage`. Creates the calendar and, when given, its terms in one transaction. Field error codes (400): `TERM_OVERLAP` (two regular terms overlap; a summer term may overlap), `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS` (more than 3), `TOO_MANY_SUMMER_TERMS` (more than 1), `DUPLICATE_VALUE` (term code or order repeated), `INVALID_RANGE` (start not before end), `END_DATE_REQUIRED` (a confirmed term needs an end date). Warnings never block saving.
+         */
+        post: operations["createTermCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/term-calendars/{calendarId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get term calendar
+         * @description Requires `reference.manage`. The calendar, its terms and its warnings. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["getTermCalendar"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate term calendar
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.
+         */
+        delete: operations["removeTermCalendar"];
+        options?: never;
+        head?: never;
+        /**
+         * Update term calendar
+         * @description Requires `reference.manage`. Only the fields sent are changed.
+         */
+        patch: operations["updateTermCalendar"];
+        trace?: never;
+    };
+    "/admin/term-calendars/{calendarId}/next-year-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft a copy of a calendar for the next academic year
+         * @description Requires `reference.manage`. "Copy from previous year": the calendar with every date shifted by one year and every end date unconfirmed, as a `TermCalendarInput` to review. Nothing is saved; the client sends the reviewed body to `POST /admin/term-calendars`. 404 when the next academic year does not exist yet.
+         */
+        get: operations["draftNextYearTermCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a term to a calendar
+         * @description Requires `reference.manage`. Field error codes (400): `TERM_OVERLAP` (two regular terms overlap; a summer term may overlap), `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS` (more than 3), `TOO_MANY_SUMMER_TERMS` (more than 1), `DUPLICATE_VALUE` (term code or order repeated), `INVALID_RANGE` (start not before end), `END_DATE_REQUIRED` (a confirmed term needs an end date). Warnings never block saving.
+         */
+        post: operations["createTerm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/terms/{termId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a term
+         * @description Requires `reference.manage`. Terms are never referenced by stored records (the scoring term is resolved per student), so they are deleted.
+         */
+        delete: operations["deleteTerm"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a term
+         * @description Requires `reference.manage`. Also "Confirm end date" (`endDateConfirmed: true` with an `endDate`). Field error codes (400): `TERM_OVERLAP` (two regular terms overlap; a summer term may overlap), `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS` (more than 3), `TOO_MANY_SUMMER_TERMS` (more than 1), `DUPLICATE_VALUE` (term code or order repeated), `INVALID_RANGE` (start not before end), `END_DATE_REQUIRED` (a confirmed term needs an end date). Warnings never block saving.
+         */
+        patch: operations["updateTerm"];
+        trace?: never;
+    };
+    "/admin/program-calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List program calendar mappings
+         * @description Requires `reference.manage`. The mappings of one academic year and the programs that have no calendar in it. A row with a faculty wins over the row without one ("All faculties") for students of that faculty; an inactive faculty-specific calendar resolves to no term, without falling back. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listProgramCalendars"];
+        put?: never;
+        /**
+         * Create program calendar mapping
+         * @description Requires `reference.manage`. `DUPLICATE_MAPPING` (409) for a second row with the same program, year and faculty (or none); `CALENDAR_YEAR_MISMATCH` (400) when the calendar belongs to another academic year.
+         */
+        post: operations["createProgramCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/program-calendars/{programCalendarId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate program calendar mapping
+         * @description Requires `reference.manage`. Mappings are deleted (nothing references them).
+         */
+        delete: operations["removeProgramCalendar"];
+        options?: never;
+        head?: never;
+        /**
+         * Update program calendar mapping
+         * @description Requires `reference.manage`. Only the fields sent are changed.
+         */
+        patch: operations["updateProgramCalendar"];
+        trace?: never;
+    };
+    "/admin/campuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List campuses
+         * @description Requires `reference.manage`.  `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listCampuss"];
+        put?: never;
+        /**
+         * Create campus
+         * @description Requires `reference.manage`.
+         */
+        post: operations["createCampus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/campuses/{campusId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate campus
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.
+         */
+        delete: operations["removeCampus"];
+        options?: never;
+        head?: never;
+        /**
+         * Update campus
+         * @description Requires `reference.manage`. Only the fields sent are changed.
+         */
+        patch: operations["updateCampus"];
+        trace?: never;
+    };
+    "/admin/buildings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List buildings
+         * @description Requires `reference.manage`. Building codes are unique per campus. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listBuildings"];
+        put?: never;
+        /**
+         * Create building
+         * @description Requires `reference.manage`.
+         */
+        post: operations["createBuilding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/buildings/{buildingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate building
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.
+         */
+        delete: operations["removeBuilding"];
+        options?: never;
+        head?: never;
+        /**
+         * Update building
+         * @description Requires `reference.manage`. Only the fields sent are changed.
+         */
+        patch: operations["updateBuilding"];
+        trace?: never;
+    };
+    "/admin/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List rooms
+         * @description Requires `reference.manage`. Room codes are unique per building. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["listRooms"];
+        put?: never;
+        /**
+         * Create room
+         * @description Requires `reference.manage`.
+         */
+        post: operations["createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/rooms/{roomId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove or deactivate room
+         * @description Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.
+         */
+        delete: operations["removeRoom"];
+        options?: never;
+        head?: never;
+        /**
+         * Update room
+         * @description Requires `reference.manage`. Only the fields sent are changed.
+         */
+        patch: operations["updateRoom"];
         trace?: never;
     };
     "/admin/activity-categories": {
@@ -1221,6 +1721,264 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ai/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List flagged AI requests
+         * @description The review queue (specs/005 FR-033, design 7.3), newest first. Questions the input classifier blocked as an injection attempt or a request for another person's data, saved with emails, phone numbers and student ids removed and deleted after 30 days. Requires `ai.flags.review`.
+         */
+        get: operations["listAiFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/flags/{flagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one flagged AI request
+         * @description The redacted question, reply and chat history, the category and severity, the request's metadata (no content) and its tool calls. Requires `ai.flags.review`.
+         */
+        get: operations["getAiFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Review a flagged AI request
+         * @description An open flag moves once to `false_positive`, `confirmed_abuse` or `bypass_found`; the note is the reason kept in `AuditLog` (action `ai.flag.review`). Requires `ai.flags.review`; the reviewer must be an administrator.
+         */
+        patch: operations["reviewAiFlag"];
+        trace?: never;
+    };
+    "/admin/ai/usage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI usage totals
+         * @description Requests, users, tokens, estimated cost, blocked questions, outcomes and response times for the range, and this months cost against the monthly budget (specs/005 FR-025). Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/usage/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI usage by day, topic, outcome or role
+         * @description Requests, cost and blocked questions per group, ordered by key. Days are calendar days in Asia/Saigon. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiUsageSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/usage/top-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users with the most AI requests
+         * @description The users with the most requests or blocked questions in the range. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiTopUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI request metadata
+         * @description AiRequestLog rows, newest first. Never contains a question or a reply. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["listAiRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One AI request
+         * @description The request metadata with its tool calls and flag. The flags redacted question and reply are included only when the caller also holds `ai.flags.review`. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI settings
+         * @description Every `ai.*` setting as a typed value, with the keys that can be changed. Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        get: operations["getAiSettings"];
+        /**
+         * Change AI settings
+         * @description Changes one or more settings in one transaction with one `AuditLog` row (`ai.settings.update`, the reason, the values before and after). Unknown, read-only or wrongly typed keys are `400`. Takes effect in the assistant within 10 s. Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        put: operations["updateAiSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/users/{userId}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A users AI limits
+         * @description The administrators overrides (null means the role default), both usage bars and any pause. Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        get: operations["getAiUserQuota"];
+        /**
+         * Change a users AI limits
+         * @description Sets bar sizes (null for the role default), switches the assistant off or on for the user, or lifts a pause (`clearCooldown`: earlier flagged questions stop counting). At least one change and a reason; one `AuditLog` row (`ai.user_quota.update`). Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        put: operations["updateAiUserQuota"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI knowledge sources
+         * @description Uploaded procedures, FAQ, hosting rules and venue lists with their chunk counts and how many chunks were flagged for injection text (flagged chunks are never retrieved). Requires `ai.knowledge.manage`. Added in 1.15.0.
+         */
+        get: operations["listAiKnowledge"];
+        put?: never;
+        /**
+         * Upload or replace an AI knowledge document
+         * @description Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `429 AI_QUOTA_EXCEEDED` when the embedding quota is used up, `503` when the embedding service fails otherwise (1.16.2). Added in 1.15.0.
+         */
+        post: operations["uploadAiKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/knowledge/{sourceType}/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop using an AI knowledge source
+         * @description Sets every chunk of the source inactive, with a reason in the body; one `AuditLog` row (`ai.knowledge.delete`). Requires `ai.knowledge.manage`. Added in 1.15.0.
+         */
+        delete: operations["deleteAiKnowledge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-assessments/{studentId}/{semesterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a student's reviewed training-score evidence
+         * @description Read-only preview of the assessment built from reviewed evidence for one student and semester. Requires `reports.view`. It never accepts browser-submitted points. `409 ASSESSMENT_REVIEW_REQUIRED` means the assessment is unavailable or its evidence needs review. The result shape is defined by the server and is not yet modelled here.
+         */
+        get: operations["previewTrainingAssessment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports/activities": {
         parameters: {
             query?: never;
@@ -1360,7 +2118,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an activity
-         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description Requires activity.manage, organizational scope and explicit ActivityManage assignment. Publish a ready draft with an exact approved Base rule, explicit no participation points or a deferred outcome. Retry with identical fields and version.
          */
         post: operations["publishManagerActivity"];
         delete?: never;
@@ -1398,7 +2156,7 @@ export interface paths {
         };
         /**
          * Read the change history of an activity
-         * @description UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read, with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope, that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope. Organization names are those recorded at the time of the change and are null for changes recorded before this was stored. Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
+         * @description UC-18, spec 011 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read, with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope, that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope. Organization names are those recorded at the time of the change and are null for changes recorded before this was stored. Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
          */
         get: operations["listManagerActivityHistory"];
         put?: never;
@@ -1662,7 +2420,7 @@ export interface paths {
         };
         /**
          * List the training policy sections for the activity form
-         * @description UC-18 step 2 (scoring criteria). Requires `activity.manage`. The 29 sections of the current training policy (`TrainingPolicySection` with the titles of `TrainingPolicySectionText`), in section order. A section is a proposed policy relationship of an activity, not a point award (docs/assets/training-score-policy.md section 12). Added in 1.10.0 (spec 010).
+         * @description UC-18 step 2 (scoring criteria). Requires `activity.manage`. The 29 sections of the current training policy (`TrainingPolicySection` with the titles of `TrainingPolicySectionText`), in section order. A section is a proposed policy relationship of an activity, not a point award (docs/assets/training-score-policy.md section 12). Added in 1.10.0 (spec 019).
          */
         get: operations["listManagerTrainingSections"];
         put?: never;
@@ -1684,7 +2442,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the AI for the 3 sections that best match an activity description
-         * @description UC-18 step 2 with the AI assistant (spec 010, ai-chatbot-design 6.2 `suggest_score_criterion`). Requires both `activity.manage` and `ai.chat.manager_tools`. The server embeds the description, finds the closest policy sections in the knowledge index (pgvector, cosine distance, at most 6 candidates) and asks the model to pick at most 3 of those candidates with a short reason. The model can only choose among retrieved sections; anything else is dropped. When the model cannot be reached the retrieval ranking is returned with `grounded: false` and rule-based reasons. Nothing is saved: the manager picks a section, which is stored as `proposed` with the activity. At most 5 requests per minute per user. Check order: method, token, active account, permissions, content type, rate limit, validation, kill switch (`ai.enabled`).
+         * @description UC-18 step 2 with the AI assistant (spec 019, ai-chatbot-design 6.2 `suggest_score_criterion`). Requires both `activity.manage` and `ai.chat.manager_tools`. The server embeds the description, finds the closest policy sections in the knowledge index (pgvector, cosine distance, at most 6 candidates) and asks the model to pick at most 3 of those candidates with a short reason. The model can only choose among retrieved sections; anything else is dropped. When the model cannot be reached the retrieval ranking is returned with `grounded: false` and rule-based reasons. Nothing is saved: the manager picks a section, which is stored as `proposed` with the activity. At most 5 requests per minute per user. Check order: method, token, active account, permissions, content type, rate limit, validation, kill switch (`ai.enabled`).
          */
         post: operations["suggestManagerTrainingSections"];
         delete?: never;
@@ -1722,13 +2480,13 @@ export interface paths {
         };
         /**
          * List the attachments of an activity
-         * @description UC-18, spec 007 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity's organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller's scope), state.
+         * @description UC-18, spec 011 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity's organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller's scope), state.
          */
         get: operations["listManagerAttachments"];
         put?: never;
         /**
          * Upload an attachment to an activity
-         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
+         * @description UC-18, spec 011 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
          */
         post: operations["uploadManagerAttachment"];
         delete?: never;
@@ -1916,6 +2674,46 @@ export interface paths {
          * @description Send one question plus the earlier turns of the conversation and get the assistant's answer (UC-06). The server stores no conversations, so the client sends the history with every request. Off-topic, injection or other-person-data questions are answered `200` with `blocked: true` and a fixed refusal. Requires the `ai.chat` permission (students and managers). At most 10 requests per minute per user. Uses the backend `ServiceResponse` envelope, not `{ success, data }` (API-GAP-AI-01). Also served at the unversioned `/api/ai/chat` and its phase 1 alias `/api/ai/prompt`.
          */
         post: operations["askAiAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/me/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my AI usage bars
+         * @description The caller's two usage bars (FR-015 to FR-018): the 5-hour bar starts at the first question after the previous window ended, the weekly bar resets every Monday at 00:00 Asia/Saigon. Also any pause and whether the assistant is on for the caller. Uses no units. Requires `ai.chat`. Uses the backend `ServiceResponse` envelope (API-GAP-AI-01). Also served at `/api/ai/me/quota`.
+         */
+        get: operations["getMyAiQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/landing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Landing page activity highlights
+         * @description Public (no token). Up to five activities with a start and end time for the landing page, split into `featured` (the first two) and `upcoming` (the rest). The envelope has `data` only, and card fields use snake_case (`image_url`, `start_time`, `end_time`, `registration_status`); `registration_status` is `closed` when the activity is full. Used by the landing page of the client.
+         */
+        get: operations["getLandingActivities"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2115,7 +2913,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a registration as the activity manager
-         * @description Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+         * @description Managers may cancel a Confirmed registration on an assigned published activity strictly before the first session starts, or remove a Waitlisted entry until the last session ends. Both require a reason. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
          */
         post: operations["cancelRegistrationAsManager"];
         delete?: never;
@@ -2475,6 +3273,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/training-score-evidence/activities/{activityId}/finalization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Review material outcomes for Activity score finalization
+         * @description Requires effective score.submit and authorized Activity scope. Mounted only when verification is available and TRAINING_SCORE_ACTIVITY_CLOSURE_ENABLED is true.
+         */
+        get: operations["reviewActivityScoreFinalization"];
+        put?: never;
+        /**
+         * Finalize all reviewed scoring outcomes for an Activity
+         * @description Requires effective score.submit and an assigned Manager in the Activity's authorized scope. Finalization is irreversible in this version. Mounted only when verification is available and TRAINING_SCORE_ACTIVITY_CLOSURE_ENABLED is true.
+         */
+        post: operations["finalizeActivityScores"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/training-score-evidence/options": {
         parameters: {
             query?: never;
@@ -2515,6 +3339,287 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/training-authority/manager-faculties/{manager}/{faculty}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manager: string;
+                faculty: string;
+            };
+            cookie?: never;
+        };
+        /** Read an Administrator's faculty assignment target */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    manager: string;
+                    faculty: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Assignment state and revision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /**
+         * Grant, revoke or regrant a Manager faculty assignment
+         * @description Requires an active Administrator. Grants and regrants require an eligible Student Affairs Manager.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    manager: string;
+                    faculty: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        action: "grant" | "revoke";
+                        expectedRevision: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Audited assignment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Assignment revision changed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-authority/semesters/{semester}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                semester: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Certify the current semester roster or add a newly enrolled student
+         * @description An Administrator deliberately initializes the uniquely current semester once. Supply a student ID for a subsequent addition. Previously certified rows are preserved.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        student?: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Semester and number of newly certified students */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ineligible semester or certification already exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-authority/semesters/{semester}/roster/{student}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                semester: string;
+                student: string;
+            };
+            cookie?: never;
+        };
+        /** Read a certified faculty and revision */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                    student: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Faculty and revision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Correct a certified semester faculty with an audit trail */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                    student: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        faculty: string | null;
+                        expectedRevision: number;
+                        source: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Audited faculty correction */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No certified fact exists */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Certified fact revision changed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-authority/semesters/{semester}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                semester: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the applicable semester policy
+         * @description An Administrator publishes the latest applicable verified approval with the actual database time. Existing bindings remain immutable.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        publicationRef: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Audited policy binding */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ineligible semester */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No verified approval source is available */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/training-score-evidence/assessment-context": {
         parameters: {
             query?: never;
@@ -2522,7 +3627,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Read the student assessment context in the selected faculty and semester */
+        get: operations["readTrainingAssessmentContext"];
         put?: never;
         /**
          * Publish reviewed classification facts
@@ -2546,7 +3652,7 @@ export interface paths {
         put?: never;
         /**
          * Create a policy evidence preview
-         * @description Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Identical logical inputs share one selected effective row. Conflicting inputs require repair or exclusion. No score writes occur on preview.
+         * @description Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Points, supported measurements and outcomes are validated against the selected semester policy. The authorized Manager's confirmed review supplies provenance. Identical logical inputs share one effective row. Conflicts require repair or exclusion. For rule-bound policies, send the structured policyProof for each JSON row or as JSON in the policyProof spreadsheet column. Preview makes no score writes.
          */
         post: operations["createTrainingScoreEvidencePreview"];
         delete?: never;
@@ -2813,7 +3919,7 @@ export interface paths {
         };
         /**
          * Read authorized request evidence
-         * @description Authorize the owner or live eligible assignee on each request. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary preview or download, or scoped metadata. Conceal foreign evidence with 404. Authorized unavailable bytes return 410 and an unavailable authority or retention check returns 503.
+         * @description The student owner and currently authorized reviewer can access the applicable submitted revision. Former assignment and Administrator status alone confer no access. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary or scoped metadata. Foreign evidence returns 404, authorized unavailable bytes return 410, and an unavailable authority check returns 503.
          */
         get: operations["getRequestEvidence"];
         put?: never;
@@ -2877,7 +3983,8 @@ export interface paths {
          */
         get: operations["getAssignedRequestReviewContext"];
         put?: never;
-        post?: never;
+        /** Compare verified Recognition or Non-Activity Appeal proof against the current entitlement inventory */
+        post: operations["previewRecognitionProof"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2948,19 +4055,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lookups/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active programs
+         * @description Any signed-in account. Active items only. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["lookupPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookups/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active campuses with their buildings and rooms
+         * @description Any signed-in account. Active items only. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned. The room picker groups by campus, then building.
+         */
+        get: operations["lookupLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookups/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active organizations
+         * @description Any signed-in account. Active items only. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned. The manager activity form keeps using `/manager/organizations`, which is limited to the manager scope.
+         */
+        get: operations["lookupOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookups/my-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The terms of the signed-in student's own calendar
+         * @description Student accounts only (403 otherwise). The calendar of the student program and faculty for the academic year (default: every year containing today), used for the term options of the discovery filters. No calendar: `terms` is empty and `reason` says why. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+         */
+        get: operations["lookupMyTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         F7PolicyEvidenceScope: {
             /** @enum {string} */
-            kind: "non_activity";
+            kind: "non_activity" | "semester_base";
             facultyId: string;
             semesterId: string;
         } | {
             /** @enum {string} */
-            kind: "additional_award";
+            kind: "additional_award" | "base_activity";
             activityId: string;
+        };
+        F7ManagerPolicyProof: {
+            ruleKey: string;
+            packageDigest: string;
+            populationRef: string;
+            /** @enum {string} */
+            lane: "base_activity" | "reviewed_activity" | "non_activity";
+            source: {
+                /** @enum {string} */
+                kind: "manager_review";
+                evidenceId: string;
+                revision: string;
+            };
+            unit: {
+                /** @enum {string} */
+                kind: "semester";
+            } | {
+                /** @enum {string} */
+                kind: "occurrence";
+                occurrenceKind: string;
+                occurrenceRef: string;
+            };
+            achievementRef?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            eligible: boolean | null;
+            facts: {
+                [key: string]: {
+                    /** @enum {string} */
+                    status: "verified" | "unknown" | "non_applicable" | "conflict";
+                    value?: boolean | number | string;
+                };
+            };
         };
         /** @description The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule. */
         F7PolicyEvidenceValue: {
@@ -2976,6 +4196,7 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "measurement";
+            /** @description Policy-supported semester measurement, such as GPA or signed GPA improvement. */
             measurement: number;
         } | {
             /** @enum {string} */
@@ -2986,7 +4207,7 @@ export interface components {
             /** @enum {string} */
             kind: "unknown";
         };
-        /** @description Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value. Revoke omits it. */
+        /** @description Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Archived record and correct use value. Rule-bound record and correct use policyProof and omit points. A correction or revocation uses the exact current record and revision. */
         F7PolicyEvidenceInput: {
             studentNumber: string;
             /** @description Policy-defined group. A new rule entry derives it from the bound policy. Corrections and revocations can derive it from the stored record. */
@@ -3002,19 +4223,47 @@ export interface components {
             action: "record" | "correct" | "revoke";
             recordId?: string;
             expectedRevision?: number;
+            policyProof?: components["schemas"]["F7ManagerPolicyProof"];
             value?: components["schemas"]["F7PolicyEvidenceValue"];
             reason?: string;
         };
+        F7ActivityScoreFinalization: {
+            /** @enum {string} */
+            status: "ready" | "held" | "not_required" | "closed";
+            officialVersion: number;
+            semesterId: number;
+            /** Format: date-time */
+            closedAt?: string;
+            reviewToken?: string;
+            subjects?: {
+                studentId: string;
+                /** @enum {string} */
+                status: "reviewed_award" | "requires_no_award_confirmation" | "feedback_pending" | "request_pending" | "outcome_unavailable";
+                /** Format: date-time */
+                feedbackUntil: string | null;
+            }[];
+        };
         F7PolicyEvidenceOptions: {
+            /** @description Activity scoring finalization is enabled for this authorized Activity scope. */
+            activityFinalizationAvailable?: boolean;
             policyKey: string;
             interpretationRevision: string;
             semesterId: string;
+            proof?: {
+                /** @enum {string} */
+                lane: "base_activity" | "reviewed_activity" | "non_activity";
+                packageDigest: string;
+                populationRef: string;
+            };
             groups: {
                 display?: components["schemas"]["PolicyDisplayText"];
+                criterionDisplay?: components["schemas"]["PolicyDisplayText"];
+                categoryDisplay?: components["schemas"]["PolicyDisplayText"];
                 /** @description Policy-defined logical group key returned by the options operation. */
                 groupKey: string;
                 sectionKey: string;
                 category: number;
+                occurrenceKind?: string;
                 /** @enum {string} */
                 identity: "occurrence" | "semester_assessment" | "activity_group";
                 /** @enum {string} */
@@ -3035,6 +4284,12 @@ export interface components {
                     maximum: number;
                 };
                 rules: {
+                    proofFacts?: {
+                        id: string;
+                        /** @enum {string} */
+                        type: "boolean" | "enum" | "integer" | "decimal";
+                        values?: string[];
+                    }[];
                     display?: components["schemas"]["PolicyDisplayText"];
                     /** @description Published rule key from the bound policy. */
                     ruleKey: string;
@@ -3057,6 +4312,8 @@ export interface components {
             /** @enum {string} */
             state: "confirmed" | "unknown" | "revoked";
             value?: components["schemas"]["F7PolicyEvidenceValue"];
+            eligibility?: string;
+            policyProof?: components["schemas"]["F7ManagerPolicyProof"];
             /** @description Exact signed decimal amount encoded as a string. */
             rawPoints: string | null;
         };
@@ -3121,18 +4378,62 @@ export interface components {
             label: string;
             description: string | null;
         };
+        /**
+         * @description Publication status. Scores are calculated live until an immutable final result is available.
+         * @enum {string}
+         */
+        F7PolicyScoreResultStage: "live" | "preliminary" | "pending_finalization" | "final";
+        F7FinalScoreAggregate: {
+            /** @enum {string} */
+            status: "complete" | "incomplete" | "unavailable" | "no_assessed_terms";
+            /** @description Exact mean over available final results. Incomplete coverage can yield a partial mean. */
+            mean: {
+                numerator: string;
+                denominator: string;
+            } | null;
+            scale: {
+                ref: string;
+                minimum: number;
+                maximum: number;
+            } | null;
+            coverage: {
+                termRef: string;
+                semesterId: string | null;
+                /** @enum {string} */
+                status: "assessed" | "not_assessed" | "ended_pending" | "missing_term" | "unavailable" | "ongoing" | "upcoming";
+            }[];
+            assessedSemesters: number;
+            reason: string | null;
+        };
         F7PolicyScoreSummary: {
             semesterId: string;
             policyKey: string | null;
             interpretationRevision: string | null;
+            resultStage: components["schemas"]["F7PolicyScoreResultStage"];
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            feedbackUntil?: string;
+            finalAggregates?: {
+                academicYear: string | null;
+                annual?: components["schemas"]["F7FinalScoreAggregate"];
+                degree: components["schemas"]["F7FinalScoreAggregate"];
+            };
             /** @enum {string} */
             status: "available" | "no_records" | "incomplete" | "unavailable" | "integrity_exception" | "not_assessed";
+            /** @description Assessed total for declarative policies. Historical policies retain their existing total, which is provisional when provisionalTotal is populated. */
             total: number | null;
+            /** @description Bounded subtotal of verified evidence while assessment is incomplete. This value carries no grade or finality. */
+            provisionalTotal: number | null;
+            /** @description The assessed total is a confirmed zero. */
+            confirmedZero: boolean;
+            minimum: number | null;
+            maximum: number | null;
             semesterCapExcess: number | null;
             /** @enum {string} */
             classificationStatus: "classified" | "incomplete" | "unavailable" | "requires_review" | "not_assessed";
-            /** @enum {string|null} */
-            classification: "excellent" | "good" | "fairly_good" | "average" | "weak" | "poor" | null;
+            classification: string | null;
+            classificationDisplay?: components["schemas"]["PolicyDisplayText"];
             categories: {
                 display?: components["schemas"]["PolicyDisplayText"];
                 category: number;
@@ -3325,9 +4626,87 @@ export interface components {
             }[];
             auditRef?: string;
         };
+        ActivityTrainingPolicyOptions: {
+            /** @enum {string} */
+            state: "closed" | "save_required" | "unavailable";
+        } | {
+            /** @enum {string} */
+            state: "bound";
+            criterionCode?: string;
+            ruleDisplay?: components["schemas"]["PolicyDisplayText"];
+            binding: {
+                activityId?: string;
+                semesterId: string;
+                policyKey?: string;
+                interpretationRevision?: string;
+                /** @enum {string} */
+                mode: "required_numeric_base" | "participation_only" | "outcome_deferred";
+                ruleKey: string | null;
+                publicationRef: string;
+                /** Format: date-time */
+                publishedAt: string;
+            };
+        } | {
+            /** @enum {string} */
+            state: "available";
+            semesterId: string;
+            semesterName: string;
+            activityVersion?: number;
+            policyKey: string;
+            interpretationRevision: string;
+            packageDigest?: string;
+            rules: {
+                ruleKey: string;
+                sectionKey?: string;
+                points: number;
+                vi?: components["schemas"]["ActivityTrainingPolicyRuleLabel"];
+                en?: components["schemas"]["ActivityTrainingPolicyRuleLabel"];
+            }[];
+            sections?: {
+                sectionKey: string;
+                category: number;
+                categoryDisplay?: components["schemas"]["PolicyDisplayText"];
+                ruleKeys: string[];
+                vi?: components["schemas"]["ActivityTrainingPolicyRuleLabel"];
+                en?: components["schemas"]["ActivityTrainingPolicyRuleLabel"];
+            }[];
+            noBaseModes?: ("participation_only" | "outcome_deferred")[];
+            /** @description Base rules in the saved Activity section for this exact designated policy. Suggestions carry no publication authority. */
+            suggestedRuleKeys: string[];
+            /**
+             * @deprecated
+             * @description Always empty. DB03 tuple identifiers are internal.
+             */
+            tuples: {
+                ruleKey: string;
+                criterionId: string;
+                policyVersionId: string;
+                name: string;
+                code: string;
+                version: number;
+            }[];
+        };
+        ActivityTrainingPolicyRuleLabel: {
+            label: string;
+            description?: string;
+        };
+        ParticipationHistoryOfficialVersion: {
+            version: number;
+            /** Format: date-time */
+            confirmedAt: string;
+            /** @enum {string} */
+            state: "current" | "pending_reconfirmation" | "unavailable";
+        } | null;
         ParticipationHistoryItem: {
             registrationId: string;
             activity: components["schemas"]["Function7ActivityRef"];
+            scheduleTimes?: {
+                sessionId: string;
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+            }[];
             semesterIds: string[];
             /** @enum {string|null} */
             outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
@@ -3336,12 +4715,20 @@ export interface components {
             verifiedAt: string | null;
             /** Format: date-time */
             deadlineAt: string | null;
+            officialVersion: components["schemas"]["ParticipationHistoryOfficialVersion"];
             integrityIssue: string | null;
             dependencyCode?: string;
         };
         ParticipationHistoryDetail: {
             registrationId: string;
             activity: components["schemas"]["Function7ActivityRef"];
+            scheduleTimes?: {
+                sessionId: string;
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+            }[];
             semesterIds: string[];
             /** @enum {string|null} */
             outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
@@ -3350,6 +4737,7 @@ export interface components {
             verifiedAt: string | null;
             /** Format: date-time */
             deadlineAt: string | null;
+            officialVersion: components["schemas"]["ParticipationHistoryOfficialVersion"];
             integrityIssue: string | null;
             dependencyCode?: string;
             attendance: {
@@ -3940,6 +5328,7 @@ export interface components {
             /** @description Audit reason. */
             reason: string;
         };
+        /** @description Counts of distinct students by score availability. Only scored results, including confirmed zero, enter the distribution. */
         TrainingScoreReportCoverage: {
             scored: number;
             /** @description Students with an authoritative total of zero within the scored cohort. */
@@ -4020,20 +5409,28 @@ export interface components {
             id?: string;
             name?: string;
             /** @enum {string} */
-            type?: "club" | "faculty" | "department" | "student_affairs_office" | "faculty_unit";
+            type?: "club" | "faculty" | "department" | "student_affairs_office" | "office" | "union" | "association" | "center" | "external";
             isActive?: boolean;
-            /** @description The organization above this one in the organization tree (club to faculty, faculty to the Student Affairs Office); null at the top. Read only, no operation changes it (spec 007 D-065, D-083). */
-            readonly parentOrganizationId?: string | null;
+            /** @description The organization above this one in the organization tree; null at the top. Changed by PATCH /admin/organizations/{organizationId} (1.14.0; before, read only, spec 011 D-065, D-083). */
+            parentOrganizationId?: string | null;
+            code?: string | null;
+            nameVi?: string | null;
+            nameEn?: string | null;
+            /** @description The "Faculty" row of a faculty organization (eligibility keeps using faculty ids). */
+            facultyId?: string | null;
+            version?: number;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         OrganizationMembership: {
             membershipId?: string;
             organization?: components["schemas"]["Organization"];
             userId?: string;
-            /** @description The member's full name (spec 007, shown on the Organization managers screen). */
+            /** @description The member's full name (spec 011, shown on the Organization managers screen). */
             readonly userFullName?: string;
             responsibility?: string;
             /**
-             * @description What the membership lets a manager manage (spec 007 D-053, D-055). `club` covers the organization, `faculty` the organization and every organization below it, `office` every organization. Null (older rows) grants no management scope.
+             * @description What the membership lets a manager manage (spec 011 D-053, D-055). `club` covers the organization, `faculty` the organization and every organization below it, `office` every organization. Null (older rows) grants no management scope.
              * @enum {string|null}
              */
             scopeLevel?: "club" | "faculty" | "office" | null;
@@ -4042,6 +5439,19 @@ export interface components {
             /** Format: date-time */
             endsAt?: string | null;
             isActive?: boolean;
+        };
+        LandingActivityCard: {
+            id: string;
+            title: string;
+            image_url?: string | null;
+            categories: string[];
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+            location?: string | null;
+            /** @description Registration state of the activity; `closed` also covers a full activity. */
+            registration_status: string;
         };
         CurrentUserContextResponse: {
             success: boolean;
@@ -4259,6 +5669,8 @@ export interface components {
         };
         /** @description One scheduled session. `sessionId` is assigned by the server. */
         ActivitySession: {
+            /** @description Present when the participation requirement was recorded. */
+            mandatory?: boolean;
             sessionId: string;
             /** Format: date-time */
             startsAt: string;
@@ -4266,19 +5678,28 @@ export interface components {
             endsAt: string;
             /** @enum {string} */
             accessMode: "online" | "offline" | "hybrid";
+            /** @description The composed label of the room, or the legacy free text. */
             location?: string | null;
+            /** @description 1.14.0. The room of an offline or hybrid session. */
+            roomId?: string | null;
+            room?: components["schemas"]["SessionRoom"] | null;
             accessLink?: string | null;
             capacity?: number | null;
         };
-        /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. */
+        /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. Mandatory sessions must be attended for participation eligibility. Optional attendance counts toward the minimum. */
         ActivitySessionInput: {
+            /** @description Defaults to false for new sessions. Omitting it when updating an existing session preserves its recorded requirement. */
+            mandatory?: boolean;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
             endsAt: string;
             /** @enum {string} */
             accessMode: "online" | "offline" | "hybrid";
+            /** @description Free text, only for legacy data or when no room fits. With `roomId` the server writes the composed label. */
             location?: string | null;
+            /** @description 1.14.0. An active room; offline and hybrid sessions need `roomId` or `location`. */
+            roomId?: string | null;
             accessLink?: string | null;
             capacity?: number | null;
         };
@@ -4286,6 +5707,8 @@ export interface components {
         ActivityEligibility: {
             enrollmentYears: number[];
             facultyIds: string[];
+            /** @description 1.14.0. Empty or absent means every program. Active programs only. */
+            programIds?: string[];
         };
         ActivityAttachment: {
             attachmentId: string;
@@ -4312,7 +5735,7 @@ export interface components {
                 inlineImages: components["schemas"]["ActivityAttachment"][];
             };
         };
-        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096), and an `image` may carry `left`, `center` or `right` (D-097). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
+        /** @description A Tiptap (ProseMirror) JSON document (spec 011 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096), and an `image` may carry `left`, `center` or `right` (D-097). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
         RichDocument: {
             /** @enum {string} */
             type: "doc";
@@ -4407,11 +5830,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description The proposed training policy section (spec 010); null when none was chosen. */
+            /** @description The proposed training policy section (spec 019); null when none was chosen. */
             trainingSection?: components["schemas"]["ActivityTrainingSection"] | null;
             notifications?: components["schemas"]["NotificationOutcome"] | null;
         };
-        /** @description The training policy section proposed for an activity (spec 010). A relationship, not a point award; `classification` is `proposed` when a manager chose it and `confirmed` after a Student Affairs review. */
+        /** @description The training policy section proposed for an activity (spec 019). A relationship, not a point award; `classification` is `proposed` when a manager chose it and `confirmed` after a Student Affairs review. */
         ActivityTrainingSection: {
             /** @example hcmus-1028-2020-v1 */
             policyKey: string;
@@ -4494,7 +5917,7 @@ export interface components {
         ManagerActivityInput: {
             title: string;
             description?: string | null;
-            /** @description The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
+            /** @description The description as a rich document (spec 011 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
             descriptionDoc?: components["schemas"]["RichDocument"] | null;
             organizationId: string;
             categoryId?: string;
@@ -4518,7 +5941,7 @@ export interface components {
         ManagerActivityPatch: {
             title?: string;
             description?: string | null;
-            /** @description The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
+            /** @description The description as a rich document (spec 011 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
             descriptionDoc?: components["schemas"]["RichDocument"] | null;
             categoryId?: string;
             /** @enum {string} */
@@ -4574,7 +5997,7 @@ export interface components {
             publishedAt: string;
             authorName?: string | null;
         };
-        /** @description The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused. */
+        /** @description The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 011 D-046) are required and must not be blank. Sending both is refused. */
         ActivityAnnouncementInput: {
             title: string;
             message?: string;
@@ -4953,8 +6376,10 @@ export interface components {
             /** @enum {string} */
             role: "user" | "assistant";
             text: string;
-            /** @description Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`. */
+            /** @description Required on every `assistant` turn (specs/005 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`. */
             signature?: string;
+            /** @description Added in 1.16.0. Assistant turns only. The `activity_ids` the server returned with that reply, unchanged and in the same order (they are part of its `signature`). Lets a follow-up such as "register me for the first one" refer to the activities shown under that reply; the server looks each one up again before using it. */
+            activity_ids?: string[];
         };
         AiChatRequest: {
             /**
@@ -4965,6 +6390,10 @@ export interface components {
             history?: components["schemas"]["AiChatTurn"][];
         };
         AiChatReply: {
+            /** @description True when the question was blocked as an injection attempt or a request for another person's data and saved for review (FR-032); `reply` then ends with "This request was blocked and saved for review." */
+            flagged: boolean;
+            /** @description The policy sections and handbook passages the answer is based on (FR-034), without duplicates. Empty for refusals. */
+            sources: components["schemas"]["AiChatSource"][];
             /** @example You earn training points by joining verified activities such as volunteering, clubs and academic events... */
             reply: string;
             /** @description True when the safety filter refused the question; `reply` is then a fixed refusal. */
@@ -4974,9 +6403,11 @@ export interface components {
              * @description Id of the usage log row, for support.
              */
             request_id?: string;
-            /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6). */
+            /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/005 R6). */
             signature?: string;
-            /** @description Activities the reply names, shown as a checklist under it. Taken from `search_activities` rows only. Empty for refusals. For a student's open search they come ranked and each carries `recommendation`. */
+            /** @description Added in 1.16.0. The ids of the activities shown under this reply, proposal first, then cards, in order. Present only when there are some. Covered by `signature`; send them back unchanged in this reply's `history` turn. */
+            activity_ids?: string[];
+            /** @description Activities shown as a checklist under the reply. They are exactly the rows the activity tools (search_activities, recommend_activities, find_activities_by_section, get_activity, check_registration) returned for this question, without duplicates and at most 10; when the reply names some of them, only those. Never taken from the model's text. Empty for refusals. Rows from recommend_activities carry `recommendation`. */
             activities: components["schemas"]["AiChatActivity"][];
             /** @description Registrations the assistant proposes (`propose_registrations`); nothing is registered until the student confirms. `null` when there is no proposal. */
             proposal: {
@@ -5014,8 +6445,13 @@ export interface components {
                 ends_at: string;
             }[];
             recommendation?: components["schemas"]["AiActivityRecommendation"];
+            /**
+             * @description Added in 1.16.0. Set when the student asked about a training-policy section that no open activity is linked to; this activity is an alternative that does not count toward that section. Decided by the server from the activities' own sections, never from the reply's wording.
+             * @example 2
+             */
+            not_counting_toward_section?: string;
         };
-        /** @description Why a student's ranked search picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
+        /** @description Why recommend_activities picked the activity (specs/005 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
         AiActivityRecommendation: {
             /** @enum {string} */
             kind: "missing_points" | "preference" | "suggestion";
@@ -5046,8 +6482,328 @@ export interface components {
                 message: string;
                 data?: {
                     details?: string[];
+                    /**
+                     * @description On a 400 only. `stale_history` - an assistant turn's signature does not match, so the conversation must start again; `too_long` - every problem is a length problem; `invalid` - anything else.
+                     * @enum {string}
+                     */
+                    reason?: "stale_history" | "too_long" | "invalid";
                 };
             };
+        };
+        /** @description A passage an answer is based on. `label` is readable English; the client may show its own translation. */
+        AiChatSource: {
+            /** @enum {string} */
+            kind: "policy";
+            /** @example hcmus-1028-2020-v1 */
+            policy_key: string;
+            /** @example 4.1 */
+            section_key: string;
+            /** @example Training policy, section 4.1 */
+            label: string;
+        } | {
+            /** @enum {string} */
+            kind: "handbook";
+            /** @example stsv-2025:042 */
+            ref: string;
+            /** @example Student handbook: Quy chế đào tạo › Điều 12. Hoãn thi (page 75) */
+            label: string;
+        };
+        /** @description 429 of `/ai/chat` when the assistant is paused for the caller or a usage bar is full. Times are ISO 8601 UTC. */
+        AiLimitError: {
+            /** @example false */
+            success: boolean;
+            /** @example 429 */
+            statusCode: number;
+            payload: {
+                /** @example AI usage limit reached (TOO_MANY_REQUESTS) */
+                message: string;
+                data: {
+                    /** @enum {string} */
+                    reason: "paused";
+                    /**
+                     * Format: date-time
+                     * @description `null` when an administrator switched the assistant off for the caller.
+                     */
+                    resumes_at: string | null;
+                } | {
+                    /** @enum {string} */
+                    reason: "quota";
+                    /** @enum {string} */
+                    bar: "5h" | "week";
+                    limit: number;
+                    used: number;
+                    /** Format: date-time */
+                    resets_at: string | null;
+                } | {
+                    /** @enum {string} */
+                    reason: "ip_limit" | "in_flight";
+                };
+            };
+        };
+        AiUsageBar: {
+            /** @example 14200 */
+            used: number;
+            /** @example 200000 */
+            limit: number;
+            /**
+             * Format: date-time
+             * @description `null` for the 5-hour bar when no window is running (the next question starts one).
+             */
+            resets_at: string | null;
+        };
+        AiQuotaResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 200 */
+            statusCode: number;
+            payload: {
+                /** @example AI usage (OK) */
+                message: string;
+                data: {
+                    "5h": components["schemas"]["AiUsageBar"];
+                    week: components["schemas"]["AiUsageBar"];
+                    /** Format: date-time */
+                    paused_until: string | null;
+                    /** @description False when the assistant is switched off for everyone or for the caller. */
+                    enabled: boolean;
+                };
+            };
+        };
+        AiUsageSummary: {
+            requests: number;
+            uniqueUsers: number;
+            inputTokens: number;
+            outputTokens: number;
+            /** @description Estimated cost of the range in US dollars. */
+            costUsd: number;
+            /** @description Questions refused or blocked by the safety checks. */
+            blocked: number;
+            byOutcome: {
+                [key: string]: number;
+            };
+            latencyMs: {
+                p50: number | null;
+                p95: number | null;
+            };
+            budgetUsd: number;
+            /** @description Estimated cost since the first day of this month in Asia/Saigon. */
+            monthCostUsd: number;
+            budgetUsedPercent: number;
+        };
+        AiUsageSeriesPoint: {
+            /** @example 2026-12-21 */
+            key: string;
+            requests: number;
+            costUsd: number;
+            blocked: number;
+        };
+        AiTopUser: {
+            userId: string;
+            fullName: string | null;
+            requests: number;
+            blocked: number;
+            units: number;
+        };
+        /** @description One AiRequestLog row. Never holds the question or the reply. */
+        AiRequestRow: {
+            /** Format: uuid */
+            requestId: string;
+            userId: string;
+            role: string;
+            facultyId: string | null;
+            topic: string;
+            outcome: string;
+            blockReason: string | null;
+            ruleHits: string[];
+            model: string | null;
+            promptVersion: string;
+            inputTokens: number;
+            outputTokens: number;
+            classifierTokens: number;
+            embeddingTokens: number;
+            units: number;
+            costUsd: number;
+            latencyMs: number;
+            llmLatencyMs: number | null;
+            toolRounds: number;
+            sourceCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AiRequestDetail: components["schemas"]["AiRequestRow"] & {
+            toolCalls: {
+                toolName: string;
+                arguments: unknown;
+                allowed: boolean;
+                rowCount: number | null;
+                durationMs: number | null;
+            }[];
+            flag: {
+                flagId: string;
+                category: string;
+                severity: string;
+                status: string;
+                /** @description Only for callers who also hold `ai.flags.review`. */
+                redactedPrompt?: string | null;
+                /** @description Only for callers who also hold `ai.flags.review`. */
+                modelReply?: string | null;
+            } | null;
+        };
+        AiSettings: {
+            /** @description Setting key to typed value (booleans, numbers, model names, and `{ inPer1m, outPer1m }` for `ai.price.*`). */
+            settings: {
+                [key: string]: unknown;
+            };
+            editable: string[];
+            readOnly: string[];
+        };
+        AiSettingsUpdated: {
+            settings: {
+                [key: string]: unknown;
+            };
+        };
+        AiSettingsUpdateRequest: {
+            /** @description 1 to 50 settings, for example `{ "ai.enabled": false, "ai.monthly_budget_usd": 5 }`. */
+            changes: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        AiUserQuota: {
+            userId: string;
+            /** @enum {string} */
+            role: "student" | "manager" | "administrator" | "unknown";
+            /** @description Null means the role default. */
+            limit5h: number | null;
+            limitWeek: number | null;
+            aiDisabled: boolean;
+            /** Format: date-time */
+            cooldownUntil: string | null;
+            reason: string | null;
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+            bars: {
+                "5h": components["schemas"]["AiAdminUsageBar"];
+                week: components["schemas"]["AiAdminUsageBar"];
+            };
+            pause: {
+                paused: boolean;
+                /**
+                 * Format: date-time
+                 * @description Null when the assistant is switched off for the user (no end) or not paused.
+                 */
+                resumesAt: string | null;
+            };
+        };
+        AiAdminUsageBar: {
+            used: number;
+            limit: number;
+            /** Format: date-time */
+            resetsAt: string | null;
+        };
+        AiUserQuotaUpdateRequest: {
+            limit5h?: number | null;
+            limitWeek?: number | null;
+            aiDisabled?: boolean;
+            clearCooldown?: boolean;
+            reason: string;
+        };
+        AiKnowledgeSource: {
+            sourceType: string;
+            sourceId: string;
+            title: string;
+            audience: string;
+            chunks: number;
+            flaggedChunks: number;
+            facultyIds: string[] | null;
+            /** Format: date-time */
+            validUntil: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AiKnowledgeUploadRequest: {
+            /** @enum {string} */
+            sourceType: "procedure" | "faq" | "hosting_rule" | "venue_list";
+            sourceId: string;
+            title: string;
+            /** @description Markdown or plain text, at most 200 KB. */
+            contentMd: string;
+            /**
+             * @description Defaults to `manager` for hosting rules and venue lists, otherwise `public`.
+             * @enum {string}
+             */
+            audience?: "public" | "student" | "manager";
+            /** @description Null for every faculty. */
+            facultyIds?: string[] | null;
+            /** Format: date-time */
+            validUntil?: string | null;
+            reason: string;
+        };
+        AiFlagSummary: {
+            /** @example 12 */
+            flagId: string;
+            /** @example 6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10 */
+            requestId: string;
+            userId: string | null;
+            /** @example injection_attempt */
+            category: string;
+            /** @enum {string} */
+            severity: "low" | "medium" | "high";
+            /** @enum {string} */
+            status: "open" | "false_positive" | "confirmed_abuse" | "bypass_found";
+            /** @description The question with emails, phone numbers and student ids replaced by `[email]`, `[phone]`, `[student-id]`. */
+            redactedPrompt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        AiFlagDetail: components["schemas"]["AiFlagSummary"] & {
+            modelReply: string | null;
+            /** @description The redacted turns sent with the question, oldest first. */
+            history: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                text: string;
+            }[];
+            reviewedBy: string | null;
+            reviewNote: string | null;
+            /** @description The request's AiRequestLog metadata (no content) and its tool calls. */
+            request: {
+                userId: string;
+                role: string;
+                facultyId?: string | null;
+                topic: string;
+                outcome: string;
+                blockReason?: string | null;
+                model?: string | null;
+                promptVersion: string;
+                inputTokens?: number;
+                outputTokens?: number;
+                classifierTokens?: number;
+                units: number;
+                latencyMs: number;
+                /** Format: date-time */
+                createdAt: string;
+                toolCalls: {
+                    toolName: string;
+                    arguments: unknown;
+                    allowed: boolean;
+                    rowCount?: number | null;
+                    durationMs?: number | null;
+                    /** Format: date-time */
+                    createdAt?: string;
+                }[];
+            } | null;
+        };
+        AiFlagReviewRequest: {
+            /** @enum {string} */
+            status: "false_positive" | "confirmed_abuse" | "bypass_found";
+            /** @description The reason, kept in AuditLog. Must not be blank. */
+            note: string;
         };
         /**
          * @description pending_approval and rejected exist for older data only; this API never creates them.
@@ -5101,12 +6857,29 @@ export interface components {
         ActivityRegistrationDetail: components["schemas"]["ActivityRegistrationSummary"] & {
             description?: string | null;
             eligibilityNotes?: string | null;
+            /** @description Empty means every program (1.14.0). */
+            eligiblePrograms?: {
+                id?: string;
+                name?: string;
+            }[];
+            /** @description The regular term that counts this activity for the signed-in student, resolved from the first session date, the student program and faculty (1.14.0). Null for anonymous readers, managers, and when it cannot be determined (`scoringTermReason`). `scoringSemester` is unchanged. */
+            scoringTerm?: components["schemas"]["ResolvedTerm"] | null;
+            /**
+             * @description Why `scoringTerm` is null for a student ("Term not determined"). OUTSIDE_TERMS covers a gap, a summer-only date and dates outside every term.
+             * @enum {string|null}
+             */
+            scoringTermReason?: "NO_PROGRAM" | "NO_CALENDAR" | "OUTSIDE_TERMS" | "END_DATE_UNKNOWN" | null;
             /** @description Empty means every faculty. */
             eligibleFaculties: {
                 id?: string;
                 name?: string;
             }[];
             eligible: boolean;
+            /**
+             * @description UI-009. TERM_NOT_IN_PROGRAM when every session falls in a regular semester 3 (HK3) term of an active calendar of one academic year, and the student's own program calendar for that year has no HK3 and no regular term on those dates; `eligible` is then false and registering or joining the waiting list answers 409 NOT_ELIGIBLE. Null otherwise, including students with no program or no calendar.
+             * @enum {string|null}
+             */
+            ineligibleReason?: "TERM_NOT_IN_PROGRAM" | null;
             sessions: components["schemas"]["ActivityRegistrationSession"][];
             minSessionsRequired: number | null;
             /** Format: date-time */
@@ -5247,8 +7020,10 @@ export interface components {
             confirmedCount: number;
             /** @enum {string} */
             format?: "online" | "offline" | "hybrid";
-            campus?: string | null;
-            room?: string | null;
+            /** @description 1.14.0. Null for online sessions and legacy free-text locations. */
+            roomId?: string | null;
+            /** @description 1.14.0. Replaces the never-implemented `campus` and `room` strings; `location` is the composed label (room · building · campus) or the legacy text. */
+            room?: components["schemas"]["SessionRoom"] | null;
             /** Format: uri */
             onlineAccessUrl?: string | null;
         };
@@ -5440,11 +7215,20 @@ export interface components {
             difference: "added" | "removed" | "unchanged";
             proposedAttendedCount: number | null;
             confirmedAttendedCount: number | null;
+            score?: {
+                /** @enum {string} */
+                state: "effective" | "held" | "ineligible" | "not_applicable" | "suppressed" | "duplicate";
+                points: number | null;
+                reason?: string;
+            };
         };
         UC21Proposal: {
             activity: components["schemas"]["UC21ActivitySummary"];
             hasProposal: boolean;
             canConfirm: boolean;
+            ruleBoundScoring?: boolean;
+            /** @description Eligible official participation is the bound internal Base authority. */
+            officialBaseConfirmation?: boolean;
             /**
              * @description Approved historical activity scoring mode, when resolved.
              * @enum {string}
@@ -5623,6 +7407,7 @@ export interface components {
             type: components["schemas"]["RequestType"];
             semesters?: components["schemas"]["Ref"][];
             categories?: components["schemas"]["Ref"][];
+            /** @description Optional suggestions from the published semester policy. Activity category selection does not filter this list. */
             ruleChoices?: components["schemas"]["HistoricalRuleOption"][];
             activities?: components["schemas"]["ActivityOption"][];
             selectedRecord?: components["schemas"]["EffectiveRecordContext"];
@@ -5643,6 +7428,7 @@ export interface components {
             uploadHandles: string[];
             subject: string;
             description: string;
+            /** @description Active ActivityCategory ID from the Internal Activity catalogue at first submission. */
             categoryCode: string;
             proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
         };
@@ -5699,6 +7485,8 @@ export interface components {
             /** @description Historical legacy display reference only. */
             legacyCriterionId: string | null;
             subjectLabel: string;
+            criterionCode?: string;
+            subjectDisplay?: components["schemas"]["PolicyDisplayText"];
             /** @enum {string} */
             subjectState: "known" | "unavailable" | "legacy";
             /** @enum {string} */
@@ -5713,6 +7501,7 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
             proposedRule: components["schemas"]["NullablePolicyRuleRef"];
+            proposedRuleDisplay?: components["schemas"]["PolicyDisplayText"];
             evidence: components["schemas"]["Evidence"][];
         };
         Prompt: {
@@ -5769,6 +7558,9 @@ export interface components {
             effectiveRecord?: components["schemas"]["EffectiveRecordContext"];
             nextCursor: string | null;
             policyChoices?: components["schemas"]["HistoricalRuleOption"][];
+            recognitionProofRequired?: boolean;
+            nonActivityProofRequired?: boolean;
+            assessmentContext?: components["schemas"]["AssessmentFacts"];
             officialResultVersion?: string;
             /** @enum {string} */
             officialParticipationState?: "not_published" | "eligible" | "ineligible" | "missing_participation" | "integrity_conflict" | "unavailable";
@@ -5780,6 +7572,52 @@ export interface components {
             /** @enum {string} */
             action: "request_information";
             note: string;
+        };
+        RecognitionProof: {
+            evidenceId: string;
+            /** @enum {boolean} */
+            externalSubjectVerified: true;
+            /** @enum {boolean} */
+            eligible: true;
+            achievementReference?: string;
+            facts: {
+                [key: string]: {
+                    /** @enum {string} */
+                    status: "verified";
+                    value: boolean | number | string;
+                };
+            };
+        };
+        RecognitionProofReview: {
+            rule: components["schemas"]["PolicyRuleRef"];
+            evidenceIds: string[];
+            occurrenceVerification: components["schemas"]["VerifiedOccurrence"];
+            recognitionProof: components["schemas"]["RecognitionProof"];
+        };
+        RecognitionProofResult: {
+            decisionToken: string;
+            points: number | null;
+            relatedResultRef?: string;
+        };
+        NonActivityProofReview: {
+            recordChange: components["schemas"]["UC22RecordChange"];
+            verificationBasis: string;
+            evidenceIds: string[];
+        };
+        NonActivityProof: {
+            evidenceId: string;
+            /** @enum {boolean} */
+            eligible: true;
+            /** Format: date-time */
+            occurredAt?: string;
+            achievementReference?: string;
+            facts: {
+                [key: string]: {
+                    /** @enum {string} */
+                    status: "verified";
+                    value: boolean | number | string;
+                };
+            };
         };
         /** @description Resolves one verified entitlement. The server rechecks policy prerequisites, exclusive outcomes and cross-source identity. */
         ApproveRecognition: {
@@ -5794,6 +7632,7 @@ export interface components {
             ruleSelectionBasis: string;
             note?: string;
             occurrenceVerification: components["schemas"]["VerifiedOccurrence"];
+            recognitionProof?: components["schemas"]["RecognitionProof"];
             entitlementBasis: string;
             /** @description Manager-entered only when the historical rule allows explicit points. Function 7 validates the allowed value. */
             requestedPoints?: number;
@@ -6059,14 +7898,26 @@ export interface components {
             ruleKey: string;
         } | null;
         HistoricalRuleOption: {
+            proofFacts?: {
+                id: string;
+                /** @enum {string} */
+                type: "boolean" | "enum" | "integer" | "decimal";
+                values?: string[];
+            }[];
             rule: components["schemas"]["PolicyRuleRef"];
             semesterId: string;
+            criterionCode?: string;
+            criterionDisplay?: components["schemas"]["PolicyDisplayText"];
+            categoryDisplay?: components["schemas"]["PolicyDisplayText"];
             display?: components["schemas"]["PolicyDisplayText"];
             label: string;
         };
         /** @description Owner-authorized logical subject. Outcome or status identity can span changing rule values. */
         PolicySubjectOption: {
             subjectRef: string;
+            criterionCode?: string;
+            criterionDisplay?: components["schemas"]["PolicyDisplayText"];
+            categoryDisplay?: components["schemas"]["PolicyDisplayText"];
             display?: components["schemas"]["PolicyDisplayText"];
             label: string;
             /** @enum {string} */
@@ -6099,7 +7950,7 @@ export interface components {
         UC22RecordEntry: {
             /** @enum {string} */
             operation: "record_missing" | "correct";
-            value: components["schemas"]["UC22RuleValue"] | components["schemas"]["UC22StatusValue"];
+            value: components["schemas"]["UC22RuleValue"] | components["schemas"]["UC22StatusValue"] | components["schemas"]["UC22AssessmentValue"];
             /** @description Required when resolving a distinct occurrence. Shared identity is validated by the server. */
             occurrenceBasis?: string;
             /** @description Stable issuer and achievement reference required when recording a first occurrence. */
@@ -6108,10 +7959,26 @@ export interface components {
             requiredSessionsMet?: boolean;
             /** @description Verified first-round completion for a handbook competition rule. */
             firstRoundCompleted?: boolean;
+            policyProof?: components["schemas"]["NonActivityProof"];
         };
         UC22RecordRevocation: {
             /** @enum {string} */
             operation: "revoke";
+            policyProof?: components["schemas"]["NonActivityProof"];
+        };
+        AssessmentFacts: {
+            /** @enum {string} */
+            discipline: "none" | "reprimand" | "warning";
+            disability: boolean;
+            suspended: boolean;
+            expelled: boolean;
+            /** @enum {string|null} */
+            handbookStatus: "temporary_leave" | "within_training_period_no_registered_courses" | "completed_program_awaiting_graduation_eligibility" | "requires_review" | null;
+        };
+        UC22AssessmentValue: {
+            /** @enum {string} */
+            kind: "assessment_context";
+            facts: components["schemas"]["AssessmentFacts"];
         };
         UC22RuleValue: {
             /** @enum {string} */
@@ -6125,8 +7992,588 @@ export interface components {
             kind: "status";
             statusValueRef: string;
         };
+        /** @description A study program (specs/020). */
+        Program: {
+            programId: string;
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            /**
+             * @description `dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.
+             * @enum {string}
+             */
+            programGroup: "dai_tra" | "de_an" | "other";
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        ProgramInput: {
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            /**
+             * @description `dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.
+             * @enum {string}
+             */
+            programGroup: "dai_tra" | "de_an" | "other";
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description Only the fields sent are changed. */
+        ProgramPatch: {
+            code?: string;
+            nameVi?: string;
+            nameEn?: string;
+            /**
+             * @description `dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.
+             * @enum {string}
+             */
+            programGroup?: "dai_tra" | "de_an" | "other";
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description An academic year. Years may overlap at the edges. */
+        AcademicYear: {
+            academicYearId: string;
+            code: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        AcademicYearInput: {
+            /** @description Two consecutive years, e.g. 2026-2027. */
+            code: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+        };
+        /** @description Only the fields sent are changed. */
+        AcademicYearPatch: {
+            /** @description Two consecutive years, e.g. 2026-2027. */
+            code?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+        };
+        /** @description A term of a calendar. */
+        Term: {
+            termId: string;
+            calendarId: string;
+            /**
+             * @description HE is the summer term and only the summer term.
+             * @enum {string}
+             */
+            code: "HK1" | "HK2" | "HK3" | "HE";
+            /** @description Unique per calendar. */
+            order: number;
+            /** @enum {string} */
+            type: "regular" | "summer";
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Other names, e.g. ["HK3"] for the đại trà summer term. */
+            aliases: string[];
+            /** Format: date */
+            startDate: string;
+            /**
+             * Format: date
+             * @description May be null only while `endDateConfirmed` is false.
+             */
+            endDate: string | null;
+            /** @default true */
+            endDateConfirmed: boolean;
+            /** @description Defaults to true for regular terms; always false for the summer term. */
+            conductEvaluated: boolean;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        TermDraft: {
+            /**
+             * @description HE is the summer term and only the summer term.
+             * @enum {string}
+             */
+            code: "HK1" | "HK2" | "HK3" | "HE";
+            /** @description Unique per calendar. */
+            order: number;
+            /** @enum {string} */
+            type: "regular" | "summer";
+            nameVi: string;
+            nameEn: string;
+            /** @description Other names, e.g. ["HK3"] for the đại trà summer term. */
+            aliases?: string[];
+            /** Format: date */
+            startDate: string;
+            /**
+             * Format: date
+             * @description May be null only while `endDateConfirmed` is false.
+             */
+            endDate?: string | null;
+            /** @default true */
+            endDateConfirmed: boolean;
+            /** @description Defaults to true for regular terms; always false for the summer term. */
+            conductEvaluated?: boolean;
+        };
+        TermInput: {
+            calendarId: string;
+            /**
+             * @description HE is the summer term and only the summer term.
+             * @enum {string}
+             */
+            code: "HK1" | "HK2" | "HK3" | "HE";
+            /** @description Unique per calendar. */
+            order: number;
+            /** @enum {string} */
+            type: "regular" | "summer";
+            nameVi: string;
+            nameEn: string;
+            /** @description Other names, e.g. ["HK3"] for the đại trà summer term. */
+            aliases?: string[];
+            /** Format: date */
+            startDate: string;
+            /**
+             * Format: date
+             * @description May be null only while `endDateConfirmed` is false.
+             */
+            endDate?: string | null;
+            /** @default true */
+            endDateConfirmed: boolean;
+            /** @description Defaults to true for regular terms; always false for the summer term. */
+            conductEvaluated?: boolean;
+        };
+        /** @description Only the fields sent are changed. */
+        TermPatch: {
+            /**
+             * @description HE is the summer term and only the summer term.
+             * @enum {string}
+             */
+            code?: "HK1" | "HK2" | "HK3" | "HE";
+            /** @description Unique per calendar. */
+            order?: number;
+            /** @enum {string} */
+            type?: "regular" | "summer";
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Other names, e.g. ["HK3"] for the đại trà summer term. */
+            aliases?: string[];
+            /** Format: date */
+            startDate?: string;
+            /**
+             * Format: date
+             * @description May be null only while `endDateConfirmed` is false.
+             */
+            endDate?: string | null;
+            /** @default true */
+            endDateConfirmed: boolean;
+            /** @description Defaults to true for regular terms; always false for the summer term. */
+            conductEvaluated?: boolean;
+        };
+        /** @description Shown in the admin UI; never blocks saving. */
+        CalendarWarning: {
+            /** @enum {string} */
+            code: "TERM_GAP" | "NO_REGULAR_TERM" | "END_DATE_UNCONFIRMED" | "END_DATE_MISSING";
+            /**
+             * @description HE is the summer term and only the summer term.
+             * @enum {string|null}
+             */
+            termCode?: "HK1" | "HK2" | "HK3" | "HE" | null;
+            /** Format: date */
+            from?: string | null;
+            /** Format: date */
+            to?: string | null;
+            message: string;
+        };
+        /** @description A term calendar with its terms (ordered) and its warnings. */
+        TermCalendar: {
+            calendarId: string;
+            academicYearId: string;
+            academicYearCode: string;
+            code: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            sourceNote?: string | null;
+            isActive: boolean;
+            terms: components["schemas"]["Term"][];
+            warnings: components["schemas"]["CalendarWarning"][];
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        TermCalendarInput: {
+            academicYearId: string;
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            sourceNote?: string | null;
+            /**
+             * @description False keeps the calendar as a draft.
+             * @default true
+             */
+            isActive: boolean;
+            terms?: components["schemas"]["TermDraft"][];
+        };
+        /** @description Only the fields sent are changed. */
+        TermCalendarPatch: {
+            academicYearId?: string;
+            code?: string;
+            nameVi?: string;
+            nameEn?: string;
+            sourceNote?: string | null;
+            /**
+             * @description False keeps the calendar as a draft.
+             * @default true
+             */
+            isActive: boolean;
+        };
+        /** @description Program → calendar for one academic year; `facultyId` null means all faculties. */
+        ProgramCalendar: {
+            programCalendarId: string;
+            programId: string;
+            programCode: string;
+            academicYearId: string;
+            facultyId: string | null;
+            facultyName?: string | null;
+            calendarId: string;
+            calendarCode: string;
+            calendarActive: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        ProgramCalendarOverview: {
+            items: components["schemas"]["ProgramCalendar"][];
+            /** @description Active programs without an "All faculties" row in this year. */
+            unmappedPrograms: components["schemas"]["LookupProgram"][];
+        };
+        ProgramCalendarInput: {
+            programId: string;
+            academicYearId: string;
+            /** @description Null: all faculties. */
+            facultyId?: string | null;
+            calendarId: string;
+        };
+        ProgramCalendarPatch: {
+            calendarId: string;
+        };
+        /** @description A campus. */
+        Campus: {
+            campusId: string;
+            code: string;
+            address?: string | null;
+            /** Format: uri */
+            mapUrl?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** @description Legacy names found in free-text locations, used to map them. */
+            aliases: string[];
+            /** @default true */
+            isActive: boolean;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        CampusInput: {
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            address?: string | null;
+            /** Format: uri */
+            mapUrl?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** @description Legacy names found in free-text locations, used to map them. */
+            aliases?: string[];
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description Only the fields sent are changed. */
+        CampusPatch: {
+            code?: string;
+            nameVi?: string;
+            nameEn?: string;
+            address?: string | null;
+            /** Format: uri */
+            mapUrl?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            /** @description Legacy names found in free-text locations, used to map them. */
+            aliases?: string[];
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description A building of a campus. */
+        Building: {
+            buildingId: string;
+            campusId: string;
+            code: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        BuildingInput: {
+            campusId: string;
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description Only the fields sent are changed. */
+        BuildingPatch: {
+            campusId?: string;
+            code?: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description A room of a building. */
+        Room: {
+            roomId: string;
+            buildingId: string;
+            campusId: string;
+            code: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+            floor?: string | null;
+            /** @enum {string} */
+            type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
+            capacity: number | null;
+            accessible: boolean;
+            isActive: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string | null;
+        };
+        RoomInput: {
+            buildingId: string;
+            code: string;
+            nameVi: string;
+            nameEn: string;
+            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+            floor?: string | null;
+            /** @enum {string} */
+            type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
+            capacity?: number | null;
+            /**
+             * @description Step-free access.
+             * @default false
+             */
+            accessible: boolean;
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description Only the fields sent are changed. */
+        RoomPatch: {
+            buildingId?: string;
+            code?: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+            floor?: string | null;
+            /** @enum {string} */
+            type?: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
+            capacity?: number | null;
+            /**
+             * @description Step-free access.
+             * @default false
+             */
+            accessible: boolean;
+            /** @default true */
+            isActive: boolean;
+        };
+        OrganizationInput: {
+            code: string;
+            nameVi: string;
+            nameEn?: string | null;
+            /**
+             * @description New organizations use the new types; the four legacy types stay valid for existing rows.
+             * @enum {string}
+             */
+            type: "club" | "faculty" | "department" | "student_affairs_office" | "office" | "union" | "association" | "center" | "external";
+            parentOrganizationId?: string | null;
+            /** @description Only for type `faculty`: its "Faculty" row (eligibility ids). */
+            facultyId?: string | null;
+            /** @default true */
+            isActive: boolean;
+        };
+        /** @description Only the fields sent are changed. */
+        OrganizationPatch: {
+            code?: string;
+            nameVi?: string;
+            nameEn?: string | null;
+            /**
+             * @description New organizations use the new types; the four legacy types stay valid for existing rows.
+             * @enum {string}
+             */
+            type?: "club" | "faculty" | "department" | "student_affairs_office" | "office" | "union" | "association" | "center" | "external";
+            parentOrganizationId?: string | null;
+            /** @description Only for type `faculty`: its "Faculty" row (eligibility ids). */
+            facultyId?: string | null;
+            /** @default true */
+            isActive: boolean;
+        };
+        ReferenceRemoval: {
+            /** @enum {string} */
+            outcome: "deleted" | "deactivated";
+            /** @description Records that still use the item. */
+            references: number;
+        };
+        LookupProgram: {
+            programId: string;
+            code: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            /**
+             * @description `dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.
+             * @enum {string}
+             */
+            programGroup: "dai_tra" | "de_an" | "other";
+        };
+        LookupCampus: {
+            campusId: string;
+            code: string;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            address?: string | null;
+            mapUrl?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            buildings: {
+                buildingId: string;
+                code: string;
+                nameVi?: string;
+                nameEn?: string;
+                /** @description Resolved for the user locale: vi → en → code. */
+                name: string;
+                rooms: {
+                    roomId: string;
+                    code: string;
+                    nameVi?: string;
+                    nameEn?: string;
+                    /** @description Resolved for the user locale: vi → en → code. */
+                    name: string;
+                    /** @description Optional floor as written by the administrator (for example 1, Trệt, B1); never derived from the room code. */
+                    floor?: string | null;
+                    /** @enum {string} */
+                    type: "hall" | "classroom" | "lab" | "office" | "outdoor" | "other";
+                    capacity?: number | null;
+                    accessible?: boolean;
+                }[];
+            }[];
+        };
+        LookupOrganization: {
+            organizationId: string;
+            code?: string | null;
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            /** @enum {string} */
+            type: "club" | "faculty" | "department" | "student_affairs_office" | "office" | "union" | "association" | "center" | "external";
+            parentOrganizationId?: string | null;
+        };
+        /** @description A term of a calendar, with its calendar and academic year. */
+        ResolvedTerm: {
+            termId: string;
+            /**
+             * @description HE is the summer term and only the summer term.
+             * @enum {string}
+             */
+            code: "HK1" | "HK2" | "HK3" | "HE";
+            /** @enum {string} */
+            type: "regular" | "summer";
+            nameVi?: string;
+            nameEn?: string;
+            /** @description Resolved for the user locale: vi → en → code. */
+            name: string;
+            calendarCode: string;
+            academicYearCode: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string | null;
+            endDateConfirmed: boolean;
+        };
+        MyTerms: {
+            calendarCode?: string | null;
+            terms: components["schemas"]["ResolvedTerm"][];
+            /**
+             * @description Why there are no terms: the student has no program, or the program has no active calendar.
+             * @enum {string|null}
+             */
+            reason: "NO_PROGRAM" | "NO_CALENDAR" | null;
+        };
+        /** @description The structured place of a session; `locationLabel` is its composed label. */
+        SessionRoom: {
+            roomId: string;
+            code: string;
+            name: string;
+            buildingId: string;
+            buildingCode: string;
+            buildingName: string;
+            campusId: string;
+            campusCode: string;
+            campusName: string;
+            /**
+             * Format: uri
+             * @description "Open in Maps": the campus link.
+             */
+            mapUrl?: string | null;
+            /** @description False: the room was deactivated after the session was planned. */
+            isActive?: boolean;
+        };
     };
     responses: {
+        /** @description The reviewed Activity inventory or immutable closure receipt. */
+        F7ActivityScoreFinalizationResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    /** @enum {boolean} */
+                    success: true;
+                    data: components["schemas"]["F7ActivityScoreFinalization"];
+                };
+            };
+        };
         /** @description VALIDATION_FAILED or UNSUPPORTED_FILE. */
         Function7Error400: {
             headers: {
@@ -6419,6 +8866,8 @@ export interface components {
         SemesterId: string;
         Page: number;
         Limit: number;
+        /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+        AcceptLanguage: string;
         /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
         IfMatch: string;
         OrganizationId: string;
@@ -6926,6 +9375,10 @@ export interface operations {
             query?: {
                 semesterId?: string;
                 activityId?: string;
+                /** @description Comma-separated semester IDs; mutually exclusive with semesterId. */
+                semesterIds?: string;
+                /** @description Literal activity title or code substring, case and Vietnamese accent insensitive. */
+                q?: string;
                 page?: number;
                 limit?: number;
             };
@@ -7391,6 +9844,33 @@ export interface operations {
             503: components["responses"]["Function7Error503"];
         };
     };
+    getActivityTrainingPolicyOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publication options, unavailable state, or bound receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ActivityTrainingPolicyOptions"];
+                    };
+                };
+            };
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+        };
+    };
     publishActivityTrainingPolicy: {
         parameters: {
             query?: never;
@@ -7423,20 +9903,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Activity policy publication recorded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            activityId: string;
-                            publicationRef: string;
-                        };
-                    };
-                };
-            };
             400: components["responses"]["Function7Error400"];
             401: components["responses"]["Function7Error401"];
             403: components["responses"]["Function7Error403"];
@@ -7489,6 +9955,77 @@ export interface operations {
             428: components["responses"]["Function7Error428"];
             500: components["responses"]["Function7Error500"];
             503: components["responses"]["Function7Error503"];
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    /** Format: password */
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in. The response is not cacheable (header `Cache-Control` is `no-store`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            /** @description Bearer token (JWT). `sub` is the account id. */
+                            token: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            /** @description Email or password is incorrect (`INVALID_CREDENTIALS`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account is deactivated (`ACCOUNT_DISABLED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MessageSuccess"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     getCurrentUserContext: {
@@ -8773,12 +11310,15 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                type?: "club" | "faculty_unit" | "department" | "student_affairs_office";
+                type?: "club" | "faculty" | "department" | "student_affairs_office" | "office" | "union" | "association" | "center" | "external";
                 isActive?: boolean;
                 page?: components["parameters"]["Page"];
                 limit?: components["parameters"]["Limit"];
             };
-            header?: never;
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -8796,6 +11336,128 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInput"];
+            };
+        };
+        responses: {
+            /** @description Organization created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Organization"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeOrganization: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateOrganization: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationPatch"];
+            };
+        };
+        responses: {
+            /** @description Organization updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Organization"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     listOrganizationMembers: {
@@ -8926,6 +11588,1261 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    listPrograms: {
+        parameters: {
+            query?: {
+                /** @description Also return inactive items. */
+                includeInactive?: boolean;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Programs retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Program"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramInput"];
+            };
+        };
+        responses: {
+            /** @description Program created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Program"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramPatch"];
+            };
+        };
+        responses: {
+            /** @description Program updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Program"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listAcademicYears: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Academic years retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AcademicYear"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAcademicYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademicYearInput"];
+            };
+        };
+        responses: {
+            /** @description Academic year created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AcademicYear"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeAcademicYear: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                academicYearId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateAcademicYear: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                academicYearId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademicYearPatch"];
+            };
+        };
+        responses: {
+            /** @description Academic year updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AcademicYear"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listTermCalendars: {
+        parameters: {
+            query?: {
+                academicYearId?: string;
+                /** @description Also return inactive items. */
+                includeInactive?: boolean;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Term calendars retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createTermCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermCalendarInput"];
+            };
+        };
+        responses: {
+            /** @description Term calendar created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getTermCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar retrieved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeTermCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateTermCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermCalendarPatch"];
+            };
+        };
+        responses: {
+            /** @description Term calendar updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    draftNextYearTermCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                calendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft built. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendarInput"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createTerm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermInput"];
+            };
+        };
+        responses: {
+            /** @description Term added; returns its calendar with the new warnings. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTerm: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Term deleted; returns its calendar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateTerm: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermPatch"];
+            };
+        };
+        responses: {
+            /** @description Term updated; returns its calendar. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["TermCalendar"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listProgramCalendars: {
+        parameters: {
+            query: {
+                /** @description The academic year shown. */
+                academicYearId: string;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Program calendar mappings retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ProgramCalendarOverview"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createProgramCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramCalendarInput"];
+            };
+        };
+        responses: {
+            /** @description Program calendar mapping created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ProgramCalendar"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_MAPPING`: this program, year and faculty already have a calendar. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeProgramCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                programCalendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateProgramCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                programCalendarId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramCalendarPatch"];
+            };
+        };
+        responses: {
+            /** @description Program calendar mapping updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ProgramCalendar"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_MAPPING`: this program, year and faculty already have a calendar. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listCampuss: {
+        parameters: {
+            query?: {
+                /** @description Also return inactive items. */
+                includeInactive?: boolean;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Campuses retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Campus"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createCampus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampusInput"];
+            };
+        };
+        responses: {
+            /** @description Campus created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Campus"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeCampus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                campusId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateCampus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                campusId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampusPatch"];
+            };
+        };
+        responses: {
+            /** @description Campus updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Campus"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listBuildings: {
+        parameters: {
+            query?: {
+                campusId?: string;
+                /** @description Also return inactive items. */
+                includeInactive?: boolean;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Buildings retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Building"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBuilding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingInput"];
+            };
+        };
+        responses: {
+            /** @description Building created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Building"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeBuilding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                buildingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateBuilding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                buildingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingPatch"];
+            };
+        };
+        responses: {
+            /** @description Building updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Building"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    listRooms: {
+        parameters: {
+            query?: {
+                campusId?: string;
+                buildingId?: string;
+                /** @description Matches the room code and names, accents ignored. */
+                search?: string;
+                /** @description Also return inactive items. */
+                includeInactive?: boolean;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rooms retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Room"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomInput"];
+            };
+        };
+        responses: {
+            /** @description Room created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Room"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    removeRoom: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ReferenceRemoval"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateRoom: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPatch"];
+            };
+        };
+        responses: {
+            /** @description Room updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["Room"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `DUPLICATE_VALUE`: the code is already used. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     listActivityCategories: {
@@ -9535,6 +13452,565 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listAiFlags: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `open` (default), a reviewed status, or `all`. */
+                status?: "open" | "false_positive" | "confirmed_abuse" | "bypass_found" | "all";
+                severity?: "low" | "medium" | "high";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of flags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["AiFlagSummary"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiFlagDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reviewAiFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiFlagReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The reviewed flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiFlagDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiUsageSummary: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUsageSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiUsageSeries: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+                groupBy?: "day" | "topic" | "outcome" | "role";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUsageSeriesPoint"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiTopUsers: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+                by?: "requests" | "blocked";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Most active first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiTopUser"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAiRequests: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+                userId?: string;
+                outcome?: "answered" | "refused_off_topic" | "blocked_input" | "blocked_output" | "quota_exceeded" | "budget_exceeded" | "disabled" | "busy" | "cooldown" | "notice_required" | "error";
+                topic?: string;
+                page?: components["parameters"]["Page"];
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["AiRequestRow"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiRequestDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiSettings"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiSettingsUpdated"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiUserQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUserQuota"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateAiUserQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiUserQuotaUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The limits after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUserQuota"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAiKnowledge: {
+        parameters: {
+            query?: {
+                sourceType?: "procedure" | "faq" | "hosting_rule" | "venue_list";
+                flagged?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active sources, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiKnowledgeSource"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    uploadAiKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiKnowledgeUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Indexed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            sourceId: string;
+                            chunks: number;
+                            flaggedChunks: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description `AI_QUOTA_EXCEEDED`: the embedding quota is used up (1.16.2). The `Retry-After` header says when to try again. When some pieces were already saved before it stopped, `errors` has one entry `{ field: contentMd, code: PARTIALLY_INDEXED }` saying how many; those pieces are live and uploading the same document again embeds only the rest. Nothing is audited. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next upload may succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `SERVICE_UNAVAILABLE`: knowledge management is not configured, or the embedding service failed. May carry the same `PARTIALLY_INDEXED` entry as `429` (1.16.2). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteAiKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceType: "procedure" | "faq" | "hosting_rule" | "venue_list";
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The source is no longer used. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    previewTrainingAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studentId: string;
+                semesterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assessment preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
     getActivityReport: {
         parameters: {
             query?: {
@@ -9851,7 +14327,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Capacity is below the confirmed count (`CAPACITY_CONFIRMATION_REQUIRED`, with `confirmedCount` and `excessCount`), the activity is completed or cancelled (`ACTIVITY_CLOSED`), or a session that already has attendance would be removed (`INVALID_STATE`). */
+            /** @description Capacity is below the confirmed count (`CAPACITY_CONFIRMATION_REQUIRED`, with `confirmedCount` and `excessCount`), the activity is completed or cancelled (`ACTIVITY_CLOSED`), a session with attendance would be removed, or a published scoring policy locks the designated semester (`INVALID_STATE`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9884,9 +14360,8 @@ export interface operations {
     publishManagerActivity: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
-                "If-Match"?: components["parameters"]["IfMatch"];
+            header: {
+                "If-Match": string;
             };
             path: {
                 /** @description Activity identifier, e.g. ACT001. */
@@ -9894,7 +14369,27 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    semesterId: string;
+                    policyKey: string;
+                    interpretationRevision: string;
+                    packageDigest: string;
+                    publicationRef: string;
+                    reason: string;
+                    /** @enum {string} */
+                    mode: "required_numeric_base" | "participation_only" | "outcome_deferred";
+                    ruleKey?: string;
+                } & ({
+                    /** @enum {unknown} */
+                    mode?: "required_numeric_base";
+                } | {
+                    /** @enum {unknown} */
+                    mode?: "participation_only" | "outcome_deferred";
+                });
+            };
+        };
         responses: {
             /** @description Activity published. */
             200: {
@@ -9906,10 +14401,19 @@ export interface operations {
                     "application/json": components["schemas"]["ManagerActivityResponse"];
                 };
             };
+            /** @description Malformed request or version header. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The activity is not a draft (`INVALID_TRANSITION`). */
+            /** @description Publication conflicts with the current activity or scoring policy. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9919,7 +14423,16 @@ export interface operations {
                 };
             };
             412: components["responses"]["PreconditionFailed"];
-            /** @description The activity cannot be published (`NOT_PUBLISHABLE`); `errors[]` explains each reason. */
+            /** @description JSON is required. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid selection or incomplete activity. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9930,6 +14443,15 @@ export interface operations {
             };
             /** @description The If-Match header is required. */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Scoring configuration unavailable. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11023,6 +15545,7 @@ export interface operations {
                 date?: string;
                 location?: string;
                 topic?: "A" | "B" | "neither";
+                /** @description Comma-separated published Base criterion IDs. Matches any selected ID. */
                 scoreCriterionId?: string;
                 registrationStatus?: "upcoming" | "open" | "full" | "closed";
                 /** @description 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole. */
@@ -11051,6 +15574,17 @@ export interface operations {
                                 /** @description Accepted active query filters. */
                                 filters?: Record<string, never>;
                                 items?: components["schemas"]["ActivityDiscoverySummary"][];
+                                /** @description Published Base criteria across visible activities, independent of search, returned on page 1. */
+                                scoreCriteria?: {
+                                    value: string;
+                                    label: string;
+                                    sectionCode?: string | null;
+                                    categoryCode?: string | null;
+                                    sectionVi?: string | null;
+                                    sectionEn?: string | null;
+                                    categoryVi?: string | null;
+                                    categoryEn?: string | null;
+                                }[];
                                 pagination?: {
                                     page: number;
                                     limit: number;
@@ -11109,7 +15643,7 @@ export interface operations {
                     "application/json": components["schemas"]["AiChatResponse"];
                 };
             };
-            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. */
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. `payload.data.reason` says which kind, for the client's message - `stale_history` (an assistant turn's signature does not match, for example a reply sent back without its `activity_ids`; the conversation must start again), `too_long` (only length problems) or `invalid` (anything else). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11155,21 +15689,21 @@ export interface operations {
                     "application/json": components["schemas"]["AiServiceError"];
                 };
             };
-            /** @description More than 10 requests in a minute. */
+            /** @description More than 10 requests in a minute (no `data`); more than 30 requests in a minute from the caller's address (`data.reason: ip_limit`, 1.15.0); the caller's previous question is still being answered (`data.reason: in_flight`, 1.15.0, `Retry-After: 2`); the assistant is paused for the caller (`data.reason: paused`, FR-020: 3 flagged questions within one hour pause it for 24 hours, or an administrator paused it); or a usage bar is full (`data.reason: quota`, FR-017). None of these call the model or use units. */
             429: {
                 headers: {
-                    /** @description Seconds until the next request is allowed. */
+                    /** @description Seconds until the next request is allowed, until `resumes_at` or until `resets_at`. Absent when the pause has no end. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiServiceError"];
+                    "application/json": components["schemas"]["AiLimitError"] | components["schemas"]["AiServiceError"];
                 };
             };
-            /** @description The AI service is down, slow, out of quota or not configured. No provider error text is included. */
+            /** @description The AI service is down, slow, out of quota or not configured; or the whole project is at its Gemini limits (more than `ai.limit.project_rpm` calls in a minute or `ai.limit.project_rpd` in a day, or 5 questions already talking to the model for 5 s; 1.15.0). No provider error text is included. */
             503: {
                 headers: {
-                    /** @description Sent (30) when the Gemini quota is used up. */
+                    /** @description Sent (30) when the Gemini quota is used up, and with the wait until the project limit has room. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
@@ -11177,6 +15711,80 @@ export interface operations {
                     "application/json": components["schemas"]["AiServiceError"];
                 };
             };
+        };
+    };
+    getMyAiQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both bars. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller's role does not have the `ai.chat` permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Only GET is allowed (`Allow: GET` header). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI settings or the usage rows could not be read. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+        };
+    };
+    getLandingActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Landing highlights. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            featured: components["schemas"]["LandingActivityCard"][];
+                            upcoming: components["schemas"]["LandingActivityCard"][];
+                        };
+                    };
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     listOpenActivities: {
@@ -12394,10 +17002,65 @@ export interface operations {
             };
         };
     };
+    reviewActivityScoreFinalization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["F7ActivityScoreFinalizationResponse"];
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    finalizeActivityScores: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    noAwardStudents: string[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["F7ActivityScoreFinalizationResponse"];
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
     listTrainingScoreEvidenceOptions: {
         parameters: {
             query: {
-                kind: "non_activity" | "additional_award";
+                kind: "non_activity" | "additional_award" | "base_activity" | "semester_base";
                 facultyId?: string;
                 semesterId?: string;
                 activityId?: string;
@@ -12433,7 +17096,7 @@ export interface operations {
     listTrainingScoreEvidenceRecords: {
         parameters: {
             query: {
-                kind: "non_activity" | "additional_award";
+                kind: "non_activity" | "additional_award" | "base_activity" | "semester_base";
                 facultyId?: string;
                 semesterId?: string;
                 activityId?: string;
@@ -12477,10 +17140,45 @@ export interface operations {
             503: components["responses"]["Function7Error503"];
         };
     };
+    readTrainingAssessmentContext: {
+        parameters: {
+            query: {
+                kind: "non_activity";
+                facultyId: string;
+                semesterId: string;
+                studentNumber: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified assessment facts and current revision, or an absent context */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: (components["schemas"]["AssessmentFacts"] & {
+                            /** Format: date-time */
+                            verifiedAt: string;
+                            editable: boolean;
+                        }) | null;
+                    };
+                };
+            };
+            403: components["responses"]["Function7Error403"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
     publishTrainingAssessmentContext: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -12536,7 +17234,7 @@ export interface operations {
                 };
                 "multipart/form-data": {
                     /** @enum {string} */
-                    kind: "non_activity" | "additional_award";
+                    kind: "non_activity" | "additional_award" | "base_activity" | "semester_base";
                     facultyId?: string;
                     semesterId?: string;
                     activityId?: string;
@@ -12762,6 +17460,8 @@ export interface operations {
         parameters: {
             query: {
                 semesterId: string;
+                /** @description Include annual and degree coverage from official results in this summary. */
+                includeFinalAggregates?: true;
             };
             header?: never;
             path?: never;
@@ -12819,6 +17519,7 @@ export interface operations {
                             semesterId: string;
                             policyKey: string | null;
                             interpretationRevision: string | null;
+                            resultStage: components["schemas"]["F7PolicyScoreResultStage"];
                             /** @enum {string} */
                             status: "available" | "no_records" | "incomplete" | "unavailable" | "integrity_exception" | "not_assessed";
                             reasonCodes: string[];
@@ -13212,6 +17913,8 @@ export interface operations {
         parameters: {
             query?: {
                 disposition?: "inline" | "attachment" | "metadata";
+                /** @description Exact submitted revision. When omitted, the owner can use the latest association for the file and the current reviewer uses the request head. */
+                revision?: number;
             };
             header?: never;
             path: {
@@ -13380,6 +18083,48 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    previewRecognitionProof: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecognitionProofReview"] | components["schemas"]["NonActivityProofReview"];
+            };
+        };
+        responses: {
+            /** @description Exact decision token and policy-derived award for the verified proof */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["RecognitionProofResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     actOnAssignedRequest: {
         parameters: {
             query?: never;
@@ -13544,6 +18289,123 @@ export interface operations {
             428: components["responses"]["MissingPrecondition"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    lookupPrograms: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Programs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["LookupProgram"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    lookupLocations: {
+        parameters: {
+            query?: {
+                campusId?: string;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Locations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["LookupCampus"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    lookupOrganizations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organizations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["LookupOrganization"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    lookupMyTerms: {
+        parameters: {
+            query?: {
+                academicYear?: string;
+            };
+            header?: {
+                /** @description The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyTerms"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

@@ -27,7 +27,7 @@ interface RegistrationRow {
 }
 
 interface StudentRow {
-	user_id: string, full_name: string, email: string, faculty_id: string, faculty_name: string, enrollment_year: number
+	user_id: string, full_name: string, email: string, faculty_id: string, faculty_name: string, enrollment_year: number, program_id?: string | null
 }
 
 const ACTIVITY_SELECT = `
@@ -55,7 +55,7 @@ const REGISTRATION_SELECT = `
 	FROM "Registration" r`;
 
 const STUDENT_SELECT = `
-	SELECT s.user_id, u.full_name, u.email, s.faculty_id, f.name AS faculty_name, s.enrollment_year
+	SELECT s.user_id, u.full_name, u.email, s.faculty_id, f.name AS faculty_name, s.enrollment_year, s.program_id::text AS program_id
 	FROM "Student" s
 	JOIN "User" u ON u.user_id = s.user_id
 	JOIN "Faculty" f ON f.faculty_id = s.faculty_id`;
@@ -79,7 +79,7 @@ function toRegistration(row: RegistrationRow): RegistrationRecord {
 function toStudent(row: StudentRow): StudentRecord {
 	return {
 		userId: row.user_id, fullName: row.full_name, email: row.email,
-		facultyId: row.faculty_id, facultyName: row.faculty_name, enrollmentYear: row.enrollment_year
+		facultyId: row.faculty_id, facultyName: row.faculty_name, enrollmentYear: row.enrollment_year, programId: row.program_id ?? null
 	};
 }
 
@@ -103,6 +103,9 @@ async function loadActivities(db: Queryable, where: string, params: unknown[]): 
 		`SELECT e.activity_id, f.faculty_id, f.name
 		 FROM "ActivityEligibility" e JOIN "Faculty" f ON f.faculty_id = e.faculty_id
 		 WHERE e.activity_id = ANY($1::text[]) ORDER BY f.name`, [ids]);
+	const programs = await db.query<{ activity_id: string, program_id: string, code: string }>(
+		`SELECT e.activity_id, e.program_id::text AS program_id, p.code FROM "ActivityEligibleProgram" e JOIN "Program" p ON p.program_id = e.program_id
+		 WHERE e.activity_id = ANY($1::text[]) ORDER BY p.code`, [ids]);
 
 	return rows.map((row) => ({
 		id: row.activity_id,
@@ -125,13 +128,50 @@ async function loadActivities(db: Queryable, where: string, params: unknown[]): 
 		sessions: sessions.rows.filter((s) => s.activity_id === row.activity_id).map((s): SessionRecord => ({
 			id: s.id, startsAt: s.starts_at, endsAt: s.ends_at, location: s.location, capacity: s.capacity, confirmedCount: s.confirmed_count
 		})),
-		eligibleFaculties: faculties.rows.filter((f) => f.activity_id === row.activity_id).map((f) => ({ id: f.faculty_id, name: f.name }))
+		eligibleFaculties: faculties.rows.filter((f) => f.activity_id === row.activity_id).map((f) => ({ id: f.faculty_id, name: f.name })),
+		eligiblePrograms: programs.rows.filter((p) => p.activity_id === row.activity_id).map((p) => ({ id: p.program_id, name: p.code }))
 	}));
 }
 
 async function findStudent(db: Queryable, userId: string): Promise<StudentRecord | null> {
 	const { rows } = await db.query<StudentRow>(`${STUDENT_SELECT} WHERE s.user_id = $1`, [userId]);
 	return rows[0] ? toStudent(rows[0]) : null;
+}
+
+/**
+ * UI-009: 'HK3' when every session of the activity falls (by its Vietnam date) inside a regular HK3 term of an active
+ * calendar of one academic year, and the student's own program calendar for that year is active, has no HK3, and has no
+ * regular term on those dates. Null when the student has no program, no calendar maps to them, the activity has no
+ * sessions, or its sessions are not all in a semester 3: the guard refuses only a case it is sure about. The calendar
+ * row is chosen like `calendarFor` (faculty row first). Dates decide, because `Semester` labels are calendar quarters.
+ */
+async function missingTerm(db: Queryable, activityId: string, userId: string): Promise<'HK3' | null> {
+	const { rows } = await db.query<{ missing: boolean }>(
+		`WITH days AS (
+			SELECT DISTINCT (sch.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+			FROM "ActivitySchedule" sch WHERE sch.activity_id = $1
+		), span AS (
+			SELECT min(y.academic_year_id) AS year_id
+			FROM days JOIN "AcademicYear" y ON days.day BETWEEN y.start_date AND y.end_date
+			HAVING count(DISTINCT y.academic_year_id) = 1 AND count(DISTINCT days.day) = (SELECT count(*) FROM days)
+				AND bool_and(EXISTS (SELECT 1 FROM "Term" t JOIN "TermCalendar" c USING (calendar_id)
+					WHERE c.is_active AND c.academic_year_id = y.academic_year_id AND t.code = 'HK3' AND t.type = 'regular'
+						AND days.day BETWEEN t.start_date AND COALESCE(t.end_date, 'infinity'::date)))
+		), mapping AS (
+			SELECT pc.calendar_id
+			FROM span
+			JOIN "Student" st ON st.user_id = $2 AND st.program_id IS NOT NULL
+			JOIN "ProgramCalendar" pc ON pc.program_id = st.program_id AND pc.academic_year_id = span.year_id
+				AND (pc.faculty_id = st.faculty_id OR pc.faculty_id IS NULL)
+			ORDER BY pc.faculty_id IS NULL
+			LIMIT 1
+		)
+		SELECT NOT EXISTS (SELECT 1 FROM "Term" t WHERE t.calendar_id = m.calendar_id AND t.code = 'HK3')
+			AND NOT EXISTS (SELECT 1 FROM "Term" t CROSS JOIN days WHERE t.calendar_id = m.calendar_id AND t.type = 'regular'
+				AND days.day BETWEEN t.start_date AND COALESCE(t.end_date, 'infinity'::date)) AS missing
+		FROM mapping m JOIN "TermCalendar" c ON c.calendar_id = m.calendar_id AND c.is_active`,
+		[activityId, userId]);
+	return rows[0]?.missing ? 'HK3' : null;
 }
 
 async function findRegistration(db: Queryable, registrationId: string): Promise<RegistrationRecord | null> {
@@ -147,6 +187,14 @@ class PgRegistrationTx implements RegistrationTx {
 	constructor(client: PoolClient, activityId: string) {
 		this.client = client;
 		this.activityId = activityId;
+	}
+
+	missingTerm(userId: string): Promise<'HK3' | null> {
+		return missingTerm(this.client, this.activityId, userId);
+	}
+
+	isManager(managerId: string): Promise<boolean> {
+		return RegistrationRepository.hasScope(this.client,managerId,this.activityId);
 	}
 
 	async activity(): Promise<ActivityRecord | null> {
@@ -198,7 +246,7 @@ class PgRegistrationTx implements RegistrationTx {
 		await this.linkSessions(id, input.sessionIds);
 		if (input.status === 'confirmed') {
 			await this.notify(input.userId, 'registration_confirmed',
-				'Your activity registration is confirmed.');
+				'Your activity registration is confirmed.', id);
 		}
 		return (await this.registration(id))!;
 	}
@@ -207,7 +255,7 @@ class PgRegistrationTx implements RegistrationTx {
 		await this.client.query(
 			`UPDATE "Registration"
 			 SET status = 'cancelled',
-			     decided_at = CASE WHEN $3::text IS NULL THEN NULL ELSE $2::timestamptz END,
+			     decided_at = $2::timestamptz,
 			     decided_by_user_id = $3::text
 			 WHERE registration_id = $1::bigint AND status = 'confirmed'`,
 			[registrationId, at, decidedBy]);
@@ -232,14 +280,15 @@ class PgRegistrationTx implements RegistrationTx {
 		return (await this.registration(registrationId))!;
 	}
 
-	async notify(userId: string, type: string, message: string): Promise<void> {
+	async notify(userId: string, type: string, message: string, registrationId?: string): Promise<void> {
+		const eventKey = registrationId ? `${type}:${registrationId}` : `${type}:${this.activityId}:${userId}`;
 		const { rows } = await this.client.query<{ notification_id: string }>(
 			`INSERT INTO "Notification"
 			 (recipient_user_id, activity_id, event_key, target_type, target_id, type, message)
 			 VALUES ($1, $2, $3, $4, $2, $5, $6)
 			 ON CONFLICT (recipient_user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
 			 RETURNING notification_id::text`,
-			[userId, this.activityId, `${type}:${this.activityId}:${userId}`,
+			[userId, this.activityId, eventKey,
 				type === 'waitlist_promoted' || type === 'registration.promoted' ? 'waiting_list'
 				: type.includes('registration') ? 'registration' : 'activity',
 				type, message]);
@@ -303,8 +352,16 @@ export class RegistrationRepository implements RegistrationStore {
 		return findStudent(this.pool, userId);
 	}
 
-	async isManager(managerId: string, activityId: string): Promise<boolean> {
-		const { rows } = await this.pool.query(
+	missingTerm(activityId: string, userId: string): Promise<'HK3' | null> {
+		return missingTerm(this.pool, activityId, userId);
+	}
+
+	isManager(managerId: string, activityId: string): Promise<boolean> {
+		return RegistrationRepository.hasScope(this.pool,managerId,activityId);
+	}
+
+	static async hasScope(db: Queryable, managerId: string, activityId: string): Promise<boolean> {
+		const { rows } = await db.query(
 			`SELECT 1 WHERE EXISTS (SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2) OR ${RegistrationRepository.OFFICE}`, [managerId, activityId]);
 		return rows.length > 0;
 	}

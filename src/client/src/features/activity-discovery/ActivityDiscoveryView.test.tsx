@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {screen,waitFor,within} from '@testing-library/react';
+import {screen,waitFor,within, configure } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ActivityDiscoveryView} from './ActivityDiscoveryView';
 import * as discoveryService from './service';
@@ -10,6 +10,11 @@ import {readRegistrationDb,resetRegistrationDb,updateRegistrationDb} from '@/moc
 import {markMockActivityPreviouslyPublished,resetActivityDiscoveryFollows,setMockDiscoveryCapacity} from '@/mocks/handlers/activity-discovery';
 import {expectNoA11yViolations,renderWithProviders,signInAs} from '../../../tests/test-utils';
 import {mockRouter} from '../../../tests/navigation-mock';
+
+// These files render large pages and type through many fields; inside the full parallel suite they need more time.
+vi.setConfig({ testTimeout: 60_000 });
+configure({ asyncUtilTimeout: 15_000 });
+
 const STUDENT='student1@example.invalid'; const MANAGER='manager1@example.invalid';
 const viewport=(wide:boolean)=>vi.stubGlobal('matchMedia',(query:string)=>({matches:wide&&query.includes('min-width'),media:query,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
 beforeEach(()=>{resetRegistrationDb();resetActivityDiscoveryFollows();viewport(true);});
@@ -19,6 +24,7 @@ describe('Activity Discovery',()=>{
   signInAs(STUDENT);const {container}=renderWithProviders(<ActivityDiscoveryView />);
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  expect(screen.getByText('Potential participation points: 5')).toBeVisible();
   const activity=readRegistrationDb().activities.find(a=>a.id==='ACT-M01')!;
   expect(within(form).queryByRole('textbox',{name:'Faculty ID'})).not.toBeInTheDocument();
   await userEvent.click(within(form).getByRole('button',{name:'Filters'}));
@@ -26,7 +32,10 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'120');
   await userEvent.type(within(form).getByRole('textbox',{name:'Location'}),'Linh Trung');
   await userEvent.click(within(within(form).getByRole('group',{name:'Topic'})).getByRole('checkbox',{name:'A'}));
-  await userEvent.click(within(within(form).getByRole('group',{name:'Score criterion'})).getByRole('checkbox',{name:'Community Service'}));
+  const criterion=within(form).getByRole('button',{name:'Score criterion'});
+  await userEvent.click(criterion);
+  await userEvent.click(within(form).getByRole('button',{name:'Community Service'}));
+  expect(criterion).toHaveTextContent('Community Service');
   await userEvent.click(within(within(form).getByRole('group',{name:'Registration status'})).getByRole('checkbox',{name:'Open'}));
   await userEvent.type(within(form).getByLabelText('Session date'),activity.sessions[0]!.startsAt.slice(0,10));
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
@@ -38,7 +47,9 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'No such activity');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
   expect(await screen.findByText('No activities match your filters')).toBeInTheDocument();
+  expect(criterion).toHaveTextContent('Community Service');
   await userEvent.click(within(form).getByRole('button',{name:'Clear'}));
+  expect(criterion).not.toHaveTextContent('Community Service');
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
   await expectNoA11yViolations(container);
  });
@@ -133,7 +144,7 @@ describe('Activity Discovery',()=>{
  it('shows a schedule conflict from the overview and registers only after acknowledgement',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest<HTMLElement>('[data-card]')!;
-  await userEvent.click(within(card).getByRole('button',{name:/^Register/}));
+  await userEvent.click(await within(card).findByRole('button',{name:/^Register/}));
   await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
   const warning=await screen.findByText('Schedule conflict');
   expect(warning.closest('[role="status"]')).toHaveTextContent('Overlaps with');
@@ -232,8 +243,9 @@ describe('Shared activity detail',()=>{
  it('keeps registration controls beside discovery facts and Follow',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
-  expect(screen.getByRole('heading',{name:'Announcements'})).toBeInTheDocument();
-  expect(within(screen.getByRole('region',{name:'Registration'})).getByRole('button',{name:'Register now'})).toBeInTheDocument();
+  // The registration card loads after the facts, so wait for it instead of reading it right away.
+  expect(await screen.findByRole('heading',{name:'Announcements'})).toBeInTheDocument();
+  expect(within(await screen.findByRole('region',{name:'Registration'})).getByRole('button',{name:'Register now'})).toBeInTheDocument();
   expect(screen.queryByText('Published')).not.toBeInTheDocument();
   await userEvent.click(await screen.findByRole('button',{name:'Follow activity'}));
   expect(await screen.findByRole('button',{name:'Following'})).toHaveAttribute('aria-pressed','true');
@@ -341,10 +353,10 @@ describe('Activity cards',()=>{
  });
  it('filters with chips, keeps them in the address and drops the featured card',async()=>{
   await showcase();
+  expect(screen.queryByText(/Sorted by soonest/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab',{name:/^Registered/}));
   expect(screen.getByRole('tab',{name:/^Registered/})).toHaveAttribute('aria-selected','true');
-  // The summary names the scope and offers to clear it.
-  expect(screen.getByText(/· Registered · Sorted by soonest/)).toBeInTheDocument();
+  expect(screen.queryByText(/· Registered · Sorted by soonest/)).not.toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Open activity'})).not.toBeInTheDocument();
   expect(card('Registered activity')).not.toHaveAttribute('data-featured');
   await waitFor(()=>expect(mockRouter.replace).toHaveBeenLastCalledWith(expect.stringContaining('status=registered'),{scroll:false}));

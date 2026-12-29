@@ -10,10 +10,13 @@ export interface ActivityCardModel {
 	organizer: string;
 	term: string;
 	category: string;
+	/** Published Base projection, not earned points. Null/absent does not establish no-Base. */
+	publishedScore?: DiscoverySummary['score'];
 	start: Date | null;
 	end: Date | null;
 	location: string | null;
 	sessionCount: number;
+	hasMandatorySessions: boolean;
 	/** null = no seat limit */
 	capacity: number | null;
 	registeredCount: number;
@@ -41,10 +44,12 @@ export function toActivityCardModel(summary: DiscoverySummary): ActivityCardMode
 		organizer: summary.organization,
 		term: summary.semester?.name ?? '',
 		category: summary.category ?? '',
+		publishedScore: summary.score ?? null,
 		start: date(summary.startsAt),
 		end: date(summary.endsAt),
 		location: summary.location,
 		sessionCount: summary.sessionCount,
+		hasMandatorySessions: summary.hasMandatorySessions === true,
 		// Typed as a number in the contract, but the server sends null for "no limit".
 		capacity: summary.capacity ?? null,
 		registeredCount: summary.confirmedCount,
@@ -147,10 +152,13 @@ export function capacityInfo(model: ActivityCardModel, now: Date): CapacityInfo 
 	}
 }
 
-/** Soonest first; undated after dated ones; past last. */
+/** Required non-past first; then soonest; undated after dated ones; past last, the most recent first. */
 export function compareActivities(now: Date) {
-	const rank = (model: ActivityCardModel) => (isPast(model, now) ? 2 : model.start === null ? 1 : 0);
-	return (a: ActivityCardModel, b: ActivityCardModel) => rank(a) - rank(b) || (a.start?.getTime() ?? 0) - (b.start?.getTime() ?? 0);
+	const rank = (model: ActivityCardModel) => (isPast(model, now) ? 3 : model.hasMandatorySessions ? 0 : model.start === null ? 2 : 1);
+	return (a: ActivityCardModel, b: ActivityCardModel) => {
+		const order = (a.start?.getTime() ?? 0) - (b.start?.getTime() ?? 0);
+		return rank(a) - rank(b) || (isPast(a, now) ? -order : order);
+	};
 }
 
 export function isThisWeek(model: Pick<ActivityCardModel, 'start'>, now: Date): boolean {

@@ -4,7 +4,9 @@ import { promisify } from 'node:util';
 import { test } from 'node:test';
 import type { Pool } from 'pg';
 import { NotificationRepository } from '../../src/repositories/NotificationRepository.ts';
-import { ParticipationNoticeService, type VerificationNoticeRecipientSource } from '../../src/services/ParticipationNoticeService.ts';
+import { ParticipationNoticeService, verificationNoticeCreator, type VerificationNoticeRecipientSource } from '../../src/services/ParticipationNoticeService.ts';
+import { NotificationService } from '../../src/services/NotificationService.ts';
+import { hasVerificationNoticeAccess } from '../../src/services/Function7Access.ts';
 import { ParticipationReviewService } from '../../src/services/ParticipationReviewService.ts';
 import { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
 import { historicalPolicy, seedConfirmationFixture } from '../helpers/function7C2bFixture.ts';
@@ -24,6 +26,12 @@ async function setup(t: { after: (cleanup: () => Promise<void>) => void }, withS
 	await seedConfirmationFixture(fixture.pool, false, completedAt);
 	await applyNotificationManagementMigrations(fixture.pool);
 	await applyVerificationNoticeMigration(fixture.pool);
+	// Explicitly establish the live creator grant used by the scheduler. The
+	// earlier fixture only seeded the role defaults, not this authority contract.
+	await fixture.pool.query(`UPDATE "User" SET is_active=true WHERE user_id='f7-manager';
+		INSERT INTO "UserPermission"(user_id,permission_id,granted_by_user_id)
+		SELECT 'f7-manager',permission_id,'f7-manager' FROM "Permission" WHERE code='attendance.record'
+		ON CONFLICT DO NOTHING`);
 	await fixture.pool.query(`UPDATE "Activity" SET title='Hoạt động tình nguyện' WHERE activity_id='F7-ACT';
 		INSERT INTO "AttendanceList" (schedule_id,activity_id,is_saved,revision) VALUES (1,'F7-ACT',true,1),(2,'F7-ACT',true,1);`);
 	if (withStudent) await fixture.pool.query(`INSERT INTO "AttendanceListMember"
@@ -48,7 +56,37 @@ async function records(pool: Pool) {
 		JOIN "NotificationDelivery" d USING (notification_id) ORDER BY v.due_at`)).rows;
 }
 
-test('scheduler honors the deadline window, durable deduplication, recipient reassignment, and both languages', { skip: !databaseUrl }, async t => {
+test('verification notices use only the creator and require live UC21 access to resolve the activity target', { skip: !databaseUrl }, async t => {
+	const { pool } = await setup(t);
+	await pool.query(`INSERT INTO "ActivityManage" VALUES ('F7-ACT','f7-other');
+		UPDATE "User" SET is_active=false WHERE user_id='f7-manager'`);
+	let now = reminder;
+	const notices = new ParticipationNoticeService(pool, verificationNoticeCreator, () => new Date(now));
+	assert.equal((await notices.evaluate(activity)).state, 'recipient_unavailable');
+	await pool.query(`UPDATE "User" SET is_active=true WHERE user_id='f7-manager';
+		DELETE FROM "ActivityManage" WHERE activity_id='F7-ACT' AND user_id='f7-manager'`);
+	assert.equal((await notices.evaluate(activity)).state, 'recipient_unavailable');
+	await pool.query(`INSERT INTO "ActivityManage" VALUES ('F7-ACT','f7-manager');
+		DELETE FROM "UserPermission" WHERE user_id='f7-manager' AND permission_id=50`);
+	assert.equal((await notices.evaluate(activity)).state, 'recipient_unavailable');
+	assert.deepEqual(await records(pool), []);
+	await pool.query(`INSERT INTO "UserPermission"(user_id,permission_id,granted_by_user_id) VALUES ('f7-manager',50,'f7-manager')`);
+	const queued = await notices.evaluate(activity);
+	assert.equal(queued.state, 'queued');
+	if (queued.state !== 'queued') throw new Error('Missing notice receipt');
+	assert.deepEqual((await records(pool)).map(row => row.recipient), ['f7-manager']);
+	const service = new NotificationService(new NotificationRepository(pool));
+	assert.deepEqual(await service.resolveNotificationTarget('f7-manager','manager',queued.notificationId),
+		{ available:true,href:'/manager/attendance-result/activities/F7-ACT' });
+	assert.deepEqual(await service.resolveNotificationTarget('f7-other','manager',queued.notificationId), { kind:'not_found' });
+	await pool.query(`DELETE FROM "ActivityManage" WHERE activity_id='F7-ACT' AND user_id='f7-manager'`);
+	now = deadline + 1;
+	assert.equal((await notices.evaluate(activity)).state, 'recipient_unavailable');
+	assert.deepEqual(await service.resolveNotificationTarget('f7-manager','manager',queued.notificationId), { available:false,href:null });
+	assert.equal((await records(pool)).length, 1);
+});
+
+test('scheduler honors the deadline window, durable deduplication, creator-only recipients, and both languages', { skip: !databaseUrl }, async t => {
 	const { pool, schema } = await setup(t);
 	await applyVerificationNoticeMigration(pool);
 	assert.equal((await pool.query(`SELECT count(*)::int AS n FROM schema_migrations WHERE name='016_function7_verification_notices'`)).rows[0].n, 1);
@@ -61,7 +99,7 @@ test('scheduler honors the deadline window, durable deduplication, recipient rea
 	assert.deepEqual(concurrent.map(batch => batch.results[0].state).sort(), ['already_queued', 'queued']);
 	now = reminder + 1;
 	assert.equal((await runner.runBatch()).results[0].state, 'already_queued');
-	const child = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
+	const child = await promisify(execFile)(process.execPath, ['--experimental-transform-types', '--input-type=module', '-e', `
 		import { Pool } from 'pg';
 		import { ParticipationNoticeService } from './src/services/ParticipationNoticeService.ts';
 		const pool = new Pool({connectionString: process.env.FUNCTION7_TEST_DATABASE_URL, options: '-c search_path=${schema},public'});
@@ -69,18 +107,26 @@ test('scheduler honors the deadline window, durable deduplication, recipient rea
 		finally { await pool.end(); }
 	`], { cwd: new URL('../../', import.meta.url) });
 	assert.equal(JSON.parse(child.stdout).results[0].state, 'already_queued');
-	await pool.query(`INSERT INTO "ActivityManage" VALUES ('F7-ACT','f7-other')`);
-	const english = new ParticipationNoticeService(pool, async () => ({ userId: 'f7-other', language: 'en' }), () => new Date(now));
+	await pool.query(`INSERT INTO "ActivityManage" VALUES ('F7-ACT','f7-other');
+		UPDATE "User" SET is_active=true WHERE user_id='f7-other';
+		INSERT INTO "UserPermission"(user_id,permission_id,granted_by_user_id)
+		SELECT 'f7-other',permission_id,'f7-manager' FROM "Permission" WHERE code='attendance.record'
+		ON CONFLICT DO NOTHING`);
+	assert.equal(await hasVerificationNoticeAccess(pool, 'f7-other', activity, false), true);
+	const other = new ParticipationNoticeService(pool, async () => ({ userId: 'f7-other', language: 'en' }), () => new Date(now));
+	const english = new ParticipationNoticeService(pool, async () => ({ userId: 'f7-manager', language: 'en' }), () => new Date(now));
 	now = deadline;
 	assert.equal((await english.evaluate(activity)).state, 'already_queued');
 	assert.equal((await records(pool)).length, 1);
 	now++;
+	assert.equal((await other.evaluate(activity)).state, 'recipient_unavailable');
+	assert.equal((await records(pool)).length, 1);
 	assert.equal((await english.evaluate(activity)).state, 'queued');
 	assert.equal((await english.evaluate(activity)).state, 'already_queued');
 	assert.deepEqual(await records(pool), [
 		{ kind: 'reminder', dueAt: new Date(reminder), recipient: 'f7-manager', status: 'pending',
 			message: 'Hạn xác minh kết quả tham gia lần đầu cho hoạt động “Hoạt động tình nguyện” là 06/11/2026 19:00 (UTC+7).' },
-		{ kind: 'overdue', dueAt: new Date(deadline), recipient: 'f7-other', status: 'pending',
+		{ kind: 'overdue', dueAt: new Date(deadline), recipient: 'f7-manager', status: 'pending',
 			message: 'Initial participation verification for “Hoạt động tình nguyện” is overdue. The deadline was 06/11/2026 19:00 (UTC+7).' },
 	]);
 });

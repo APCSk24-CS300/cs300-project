@@ -52,8 +52,8 @@ function RepairInput({ rowId, rowNumber, copy, disabled, onAmend }: {
       <TextInput value={studentNumber} onChange={event => setStudentNumber(event.currentTarget.value)}
         required maxLength={128} disabled={disabled} />
     </FormField>
-    <Button type="submit" disabled={disabled || !studentNumber.trim()} variant="activity" size="sm">{copy.repair}</Button>
-    <Button disabled={disabled} size="sm" variant="ghost" onClick={() => onAmend({ excludeRowIds: [rowId] })}>{copy.exclude}</Button>
+    <Button className="!rounded-md" type="submit" disabled={disabled || !studentNumber.trim()} variant="activity" size="sm">{copy.repair}</Button>
+    <Button className="!rounded-md" disabled={disabled} size="sm" variant="ghost" onClick={() => onAmend({ excludeRowIds: [rowId] })}>{copy.exclude}</Button>
   </form>;
 }
 
@@ -96,7 +96,7 @@ export function AttendanceDraftReview({ draft, locale, busy, retryBody, onConfir
     {file && <fieldset disabled={lockControls} className="space-y-2">
       <legend className="font-medium text-heading">{m.chooseOperation}</legend>
       <div className="flex flex-wrap gap-2">{data.applicableOperations.map(operation =>
-        <Button key={operation} size="sm" disabled={lockControls} aria-pressed={operation === data.operation}
+        <Button className="!rounded-md" key={operation} size="sm" disabled={lockControls} aria-pressed={operation === data.operation}
           variant={operation === data.operation ? "activitySelected" : "activity"}
           onClick={() => onAmend({ operation })}>{m.operations[operation]}</Button>)}</div>
     </fieldset>}
@@ -108,7 +108,7 @@ export function AttendanceDraftReview({ draft, locale, busy, retryBody, onConfir
       <Alert variant="warning">{m.noUsableRows}</Alert>}
     {expired && <Alert variant="warning">{m.expiredDraft}</Alert>}
     {showDeltas && <div role="group" aria-label={m.reviewList} className="flex flex-wrap gap-2">
-      {tabs.map(tab => <Button key={tab.value} size="sm" variant={view === tab.value ? "activitySelected" : "activity"}
+      {tabs.map(tab => <Button className="!rounded-md" key={tab.value} size="sm" variant={view === tab.value ? "activitySelected" : "activity"}
         aria-pressed={view === tab.value} disabled={busy} onClick={() => { setView(tab.value); setPage(1); }}>{tab.label}</Button>)}
     </div>}
     {!blocked && <AttendanceResource resource={resource} copy={m}>
@@ -123,7 +123,7 @@ export function AttendanceDraftReview({ draft, locale, busy, retryBody, onConfir
               {row.kind === "input" && row.disposition === "invalid" && (file ?
                 showDeltas && <RepairInput copy={m} rowId={row.rowId} rowNumber={row.rowNumber}
                   disabled={lockControls} onAmend={onAmend} /> :
-                <Button disabled={lockControls} size="sm" variant="ghost"
+                <Button className="!rounded-md" disabled={lockControls} size="sm" variant="ghost"
                   onClick={() => onAmend({ excludeRowIds: [row.rowId] })}>{m.exclude}</Button>)}
             </div> }] : []),
           ]} />
@@ -139,9 +139,9 @@ export function AttendanceDraftReview({ draft, locale, busy, retryBody, onConfir
         onChange={event => setReason(event.currentTarget.value)} />
     </FormField>}
     <div className="flex flex-wrap gap-2">
-      {!file && <Button variant="ghost" disabled={busy || Boolean(retryBody)} onClick={onReturn}>{m.reviewChanges}</Button>}
-      <Button variant="ghost" disabled={busy || Boolean(retryBody)} onClick={onDiscard}>{m.cancel}</Button>
-      {showDeltas && <Button disabled={blocked || !ready} isLoading={busy} variant={data.requiresDestructiveAcknowledgement ? "danger" : "primary"}
+      {!file && <Button className="!rounded-md" variant="ghost" disabled={busy || Boolean(retryBody)} onClick={onReturn}>{m.reviewChanges}</Button>}
+      <Button className="!rounded-md" variant="ghost" disabled={busy || Boolean(retryBody)} onClick={onDiscard}>{m.cancel}</Button>
+      {showDeltas && <Button className="!rounded-md" disabled={blocked || !ready} isLoading={busy} variant={data.requiresDestructiveAcknowledgement ? "danger" : "primary"}
         onClick={() => onConfirm(retryBody ?? { confirmed: true, acknowledgeDestructive: ack, ...(reason.trim() ? { reason: reason.trim() } : {}) })}>
         {retryBody ? m.retry : m.confirm}
       </Button>}

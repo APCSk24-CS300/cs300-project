@@ -13,7 +13,7 @@ export interface MockSemester {
 export interface MockOrganization {
   id: string;
   name: string;
-  type: "club" | "faculty" | "department" | "student_affairs_office";
+  type: "club" | "faculty" | "department" | "student_affairs_office" | "office" | "union" | "association" | "center" | "external";
   isActive: boolean;
 }
 

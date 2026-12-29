@@ -12,6 +12,7 @@ const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAccountPermiss
 const { FakeAdminConfigStore } = await import('../helpers/adminConfigFake.ts');
 const { FakeAdminReportStore } = await import('../helpers/adminReportFake.ts');
 const { FakeAdminLookupStore } = await import('../helpers/adminLookupFake.ts');
+const { FakeAdminAiFlagStore, FakeAdminAiStore } = await import('../helpers/fakes.ts');
 
 // T085: every administration route, in every state of the caller. Method is checked first (405), then the token (401), then
 // the account and permission (403); only an enabled administrator gets past the guards.
@@ -65,7 +66,22 @@ const OPERATIONS: [string, string, string][] = [
 	['GET', '/admin/reports/overview', '/admin/reports/overview'],
 	['GET', '/admin/reports/activities', '/admin/reports/activities'],
 	['GET', '/admin/reports/registrations', '/admin/reports/registrations'],
-	['GET', '/admin/reports/training-scores', '/admin/reports/training-scores']
+	['GET', '/admin/reports/training-scores', '/admin/reports/training-scores'],
+	['GET', '/admin/ai/flags', '/admin/ai/flags'],
+	['GET', '/admin/ai/flags/:flagId', '/admin/ai/flags/1'],
+	['PATCH', '/admin/ai/flags/:flagId', '/admin/ai/flags/1'],
+	['GET', '/admin/ai/usage/summary', '/admin/ai/usage/summary'],
+	['GET', '/admin/ai/usage/series', '/admin/ai/usage/series'],
+	['GET', '/admin/ai/usage/top-users', '/admin/ai/usage/top-users'],
+	['GET', '/admin/ai/requests', '/admin/ai/requests'],
+	['GET', '/admin/ai/requests/:requestId', '/admin/ai/requests/6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10'],
+	['GET', '/admin/ai/settings', '/admin/ai/settings'],
+	['PUT', '/admin/ai/settings', '/admin/ai/settings'],
+	['GET', '/admin/ai/users/:userId/quota', '/admin/ai/users/student1/quota'],
+	['PUT', '/admin/ai/users/:userId/quota', '/admin/ai/users/student1/quota'],
+	['GET', '/admin/ai/knowledge', '/admin/ai/knowledge'],
+	['POST', '/admin/ai/knowledge', '/admin/ai/knowledge'],
+	['DELETE', '/admin/ai/knowledge/:sourceType/:sourceId', '/admin/ai/knowledge/faq/x']
 ];
 
 async function call(method: string, path: string, sub: string | null) {
@@ -80,6 +96,10 @@ before(() => {
 	console.error = () => {};
 	world = FakeAdminWorld.default();
 	world.users.get('admin2')!.active = false;
+	world.force('admin', 'ai.flags.review');
+	world.force('admin', 'ai.usage.read');
+	world.force('admin', 'ai.settings.manage');
+	world.force('admin', 'ai.knowledge.manage');
 	const config = new FakeAdminConfigStore(world);
 	const users = new FakeAdminUserStore(world);
 	const app = createApp({
@@ -93,6 +113,8 @@ before(() => {
 		adminImportStore: new FakeAdminImportStore(world, users, config),
 		adminReportStore: new FakeAdminReportStore(),
 		adminLookupStore: new FakeAdminLookupStore(),
+		adminAiFlagStore: new FakeAdminAiFlagStore(),
+		adminAiStore: new FakeAdminAiStore(),
 		adminOrganizationMemberStore: { list: async () => ({ kind: 'not_found' }), assign: async () => ({ kind: 'not_found' }), end: async () => ({ kind: 'not_found' }) },
 		quiet: true
 	});

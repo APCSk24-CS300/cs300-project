@@ -20,6 +20,13 @@ test('trainingSection: bad key, blank or long reason, extra fields and wrong typ
 	assert.deepEqual(fields(trainingSectionErrors('1.1')), ['trainingSection']);
 });
 
+test('boundaries: a 500-character reason and descriptions of exactly 20 and 5000 characters are accepted; 19 is not', () => {
+	assert.deepEqual(trainingSectionErrors({ policyKey: 'p', sectionKey: '1.1', reason: 'x'.repeat(500) }), []);
+	assert.ok(validateSuggestionRequest({ description: 'd'.repeat(20) }).ok);
+	assert.ok(validateSuggestionRequest({ description: 'd'.repeat(5000) }).ok);
+	assert.ok(!validateSuggestionRequest({ description: 'd'.repeat(19) }).ok);
+});
+
 test('validateDraft accepts trainingSection as a draft field', () => {
 	const errors = validateDraft({ title: 'T', trainingSection: { policyKey: 'p', sectionKey: '3.3', reason: 'Workshop' } } as any, { semesters: [] });
 	assert.deepEqual(errors, []);

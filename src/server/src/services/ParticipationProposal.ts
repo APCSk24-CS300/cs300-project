@@ -52,6 +52,11 @@ export function evaluateSavedParticipation(evidence: ProposalEvidence) {
 /** The comparison key omits the latest version to avoid changing when the same evidence is published. */
 export const participationEvidenceKey = (evidence: ProposalEvidence) => fingerprint(['uc21-evidence-v1', evidence]);
 
+export function matchesOfficialParticipationEvidence(evidence: ProposalEvidence, evidenceKey: string) {
+	return participationEvidenceKey(evidence) === evidenceKey && evaluateSavedParticipation(evidence).hasProposal &&
+		evidence.completion.length === 1 && !!evidence.completion[0].completedAt;
+}
+
 export function proposalDifferences(evaluated: ReturnType<typeof evaluateSavedParticipation>['evaluated'], confirmed: VersionParticipant[]) {
 	const previous = new Map(confirmed.map(row => [row.student.studentNumber, row]));
 	const counts = { participantCount: 0, addedCount: 0, removedCount: 0, unchangedCount: 0 };

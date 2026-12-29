@@ -1,4 +1,5 @@
 'use client';
+import { referenceDataService } from '@/features/reference-data/services/reference-data.service';
 import { INTL_TAG, type Locale } from "@/i18n/config";
 import { usePathname,useRouter,useSearchParams } from 'next/navigation';
 import { useEffect,useId,useMemo,useState } from 'react';
@@ -30,9 +31,12 @@ import { CategoryChips } from './components/CategoryChips';
 import { ScopeTabs,scopeTabId } from './components/ScopeTabs';
 import { FeaturedActivityCard } from './components/FeaturedActivityCard';
 import type { CardProps } from './components/parts';
-import { compareActivities,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
+import { compareActivities,isPast,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
+import { useCategoryLabel } from './lib/category-label';
 import { categoriesOf,hasActiveFilters,hasValue,matchesView,scopeCounts,scopesFor,type Scope } from './lib/filters';
-import type { DiscoveryFilters,DiscoverySummary } from './types';
+import type { DiscoveryFilters,DiscoverySummary,PublishedCriterion } from './types';
+import { CriterionSelect } from '../participation-shared/CriterionSelect';
+import { discoveryCriteria } from './discoveryCriteria';
 const format=(value:string|null,locale:Locale)=>value ? new Intl.DateTimeFormat(INTL_TAG[locale],{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)) : msg("discovery.toBeAnnounced");
 const input='h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text';
 const filtersEmpty:DiscoveryFilters={};
@@ -66,6 +70,7 @@ function CheckboxFilterGroup({label,options,selected,onToggle,emptyText,error}:{
 }
 export function ActivityDiscoveryView(){
  const t=useTranslations('discovery');
+ const categoryLabel=useCategoryLabel();
  const locale=useLocale();
  const tm=useMessage();
  const {user}=useAuth(); const isStudent=user?.role==='student'; const root=isStudent?'/student/activities':'/manager/activity-discovery';
@@ -78,7 +83,10 @@ export function ActivityDiscoveryView(){
  const [pending,setPending]=useState<{item:DiscoverySummary;detail:ActivityRegistrationDetail}|null>(null); const [busyId,setBusyId]=useState<string|null>(null);
  const [sessionIds,setSessionIds]=useState<string[]>([]);
  const [conflict,setConflict]=useState<{item:DiscoverySummary;detail:ActivityRegistrationDetail;sessionIds:string[];problem:RegistrationProblem}|null>(null);
- const [criteria,setCriteria]=useState<{value:string;label:string}[]>([]);
+ const [published,setCriteria]=useState<PublishedCriterion[]>([]);
+ const criteria=useMemo(()=>discoveryCriteria(published,locale),[published,locale]);
+ const [campuses,setCampuses]=useState<{value:string;label:string}[]>([]); const [terms,setTerms]=useState<{value:string;label:string}[]>([]);
+ useEffect(()=>{void referenceDataService.lookupLocations().then(rows=>setCampuses(rows.map(c=>({value:c.campusId,label:c.name})))).catch(()=>undefined);if(isStudent)void referenceDataService.myTerms().then(r=>setTerms(r.terms.filter(x=>x.type==='regular').map(x=>({value:x.termId,label:`${x.name} · ${x.academicYearCode}`})))).catch(()=>undefined);},[isStudent]);
  const [view,setView]=useState<'grid'|'list'>(initial.view);
  const [quick,setQuick]=useState<Scope>(initial.quick); const [category,setCategory]=useState(initial.category);
  const [categories,setCategories]=useState<string[]>([]); const [featuredId,setFeaturedId]=useState<string|null>(null); const [filtersOpen,setFiltersOpen]=useState(false);
@@ -89,10 +97,10 @@ export function ActivityDiscoveryView(){
  const idBase=useId(); const panelId=`${idBase}-results`;
  useEffect(()=>{const next=new URLSearchParams();if(view==='list')next.set('view','list');if(quick)next.set('status',quick);if(category)next.set('category',category);if(active.q)next.set('q',active.q);const text=next.toString();if(text!==params.toString())router.replace(text?`${pathname}?${text}`:pathname,{scroll:false});},[view,quick,category,active.q,params,pathname,router]);
  useEffect(()=>{const controller=new AbortController();
-   void listActivities(active,controller.signal).then(data=>{if(controller.signal.aborted)return;setItems(data.items);setFeaturedId(selectFeaturedActivity(data.items.map(toActivityCardModel),now)?.id??null);setPage(1);setHasMore(data.hasMore);remember(data.items);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));setFieldErrors({});setStatus('ready');}).catch(error=>{if(controller.signal.aborted)return;if(isApiError(error)&&error.status===400){setFieldErrors(error.fieldErrors);setStatus('ready');}else{setStatus('error');setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadFailed"));}});
+   void listActivities({...active,category:category||undefined},controller.signal).then(data=>{if(controller.signal.aborted)return;setItems(data.items);setFeaturedId(selectFeaturedActivity(data.items.map(toActivityCardModel),now)?.id??null);setPage(1);setHasMore(data.hasMore);remember(data.items);setCriteria(data.scoreCriteria ?? []);setFieldErrors({});setStatus('ready');}).catch(error=>{if(controller.signal.aborted)return;if(isApiError(error)&&error.status===400){setFieldErrors(error.fieldErrors);setStatus('ready');}else{setStatus('error');setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadFailed"));}});
    return()=>controller.abort();
- },[active,revision,now]);
- async function loadMore(){setLoadingMore(true);try{const data=await listActivities(active,undefined,page+1);setItems(current=>[...current,...data.items.filter(row=>!current.some(known=>known.id===row.id))]);setPage(page+1);setHasMore(data.hasMore);remember(data.items);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadMoreFailed"));}finally{setLoadingMore(false);}}
+ },[active,revision,now,category]);
+ async function loadMore(){setLoadingMore(true);try{const data=await listActivities({...active,category:category||undefined},undefined,page+1);setItems(current=>[...current,...data.items.filter(row=>!current.some(known=>known.id===row.id))]);setPage(page+1);setHasMore(data.hasMore);remember(data.items);}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadMoreFailed"));}finally{setLoadingMore(false);}}
  const change=(key:keyof DiscoveryFilters,value:string)=>setDraft(current=>({...current,[key]:value||undefined}));
  const toggle=(key:'topic'|'scoreCriterionId'|'registrationStatus',value:string)=>setDraft(current=>{
   const list=(current[key] as string[]|undefined)??[];
@@ -116,13 +124,15 @@ export function ActivityDiscoveryView(){
   finally{setBusyId(null);}
  }
  function register(){if(pending)void submitRegistration({...pending,sessionIds:[...sessionIds]});}
- const {visible,featured,rest}=useMemo(()=>{
+ const {visible,required,featured,rest}=useMemo(()=>{
   // Scope AND category AND "hide closed" (lib/filters); the server filters are already applied to the rows.
   const visible=items.filter(item=>matchesView(item,{scope:quick,category,hideClosed},now)).map(toActivityCardModel).sort(compareActivities(now));
+  const required=visible.filter(model=>model.hasMandatorySessions&&!isPast(model,now));
+  const regular=visible.filter(model=>!(model.hasMandatorySessions&&!isPast(model,now)));
   const browsing=!quick&&!category&&!hideClosed&&!Object.values(active).some(hasValue);
   // Chosen once from the first page, so "Load more" or registering never swaps the card at the top.
-  const featured=wide&&browsing?visible.find(model=>model.id===featuredId)??null:null;
-  return{visible,featured,rest:featured?visible.filter(model=>model.id!==featured.id):visible};
+  const featured=wide&&browsing?regular.find(model=>model.id===featuredId)??null:null;
+  return{visible,required,featured,rest:featured?regular.filter(model=>model.id!==featured.id):regular};
  },[items,hideClosed,quick,category,active,wide,now,featuredId]);
  const cardProps=(model:ActivityCardModel):CardProps=>{const item=items.find(row=>row.id===model.id)!;return{model,now,href:`${root}/${encodeURIComponent(model.id)}`,isStudent,busy:busyId===model.id,onRegister:()=>void openRegister(item),onFollow:()=>void follow(item)};};
  function filterValueLabel(
@@ -139,6 +149,10 @@ export function ActivityDiscoveryView(){
     if (value === "b") return "B";
   }
 
+  if (key === "campusId") return campuses.find(option => option.value === value)?.label ?? value;
+
+  if (key === "termId") return terms.find(option => option.value === value)?.label ?? value;
+
   if (key === "scoreCriterionId") {
     return criteria.find(
       option => option.value === value,
@@ -151,9 +165,14 @@ export function ActivityDiscoveryView(){
  <FormField label={t('facultyId')} hideRequirementBadge error={fieldErrors.facultyId}><input className={input} value={draft.facultyId??''} onChange={e=>change('facultyId',e.target.value)} /></FormField>
  <FormField label={t('sessionDate')} hideRequirementBadge error={fieldErrors.date}><input type="date" className={input} value={draft.date??''} onChange={e=>change('date',e.target.value)} /></FormField>
  <FormField label={t('location')} hideRequirementBadge><input className={input} value={draft.location??''} onChange={e=>change('location',e.target.value)} /></FormField>
+ {campuses.length>0&&<FormField label={t('campusFilter')} hideRequirementBadge error={fieldErrors.campusId}><Select value={draft.campusId??''} onChange={e=>change('campusId',e.target.value)} placeholder={t('allCampuses')} options={campuses} /></FormField>}
+ {terms.length>0&&<FormField label={t('termFilter')} hideRequirementBadge error={fieldErrors.termId}><Select value={draft.termId??''} onChange={e=>change('termId',e.target.value)} placeholder={t('allTerms')} options={terms} /></FormField>}
  <CheckboxFilterGroup label={t('topic')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} selected={draft.topic??[]} onToggle={value=>toggle('topic',value)} />
- <CheckboxFilterGroup label={t('criterion')} options={criteria} selected={draft.scoreCriterionId??[]} onToggle={value=>toggle('scoreCriterionId',value)} emptyText={t('allCriteria')} error={fieldErrors.scoreCriterionId} />
- {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:value}))} /></FormField>}
+ <FormField label={t('criterion')} hideRequirementBadge error={fieldErrors.scoreCriterionId}>
+  <CriterionSelect aria-label={t('criterion')} options={criteria} value={draft.scoreCriterionId??[]}
+   placeholder={t('allCriteria')} onValueChange={value=>toggle('scoreCriterionId',value)} />
+ </FormField>
+ {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:categoryLabel(value)}))} /></FormField>}
  <CheckboxFilterGroup label={t('registrationStatus')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} selected={draft.registrationStatus??[]} onToggle={value=>toggle('registrationStatus',value)} />
  </div>;
  return <div className="space-y-5">
@@ -170,10 +189,11 @@ export function ActivityDiscoveryView(){
  {status==='loading'&&<div aria-busy="true" className={GRID}><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-96 rounded-[20px] max-sm:h-36" />)}</div>}
  {status==='error'&&<ErrorState title={t('loadFailed').replace(/\.$/,'')} description={message} onRetry={()=>{setStatus('loading');setRevision(n=>n+1);}} />}
  {status==='ready'&&visible.length===0&&<EmptyState title={t('noMatch')} description={hideClosed&&items.length>0?t('allClosed'):t('tryOther')} action={<Button variant="activity" onClick={clearAll}>{t('clearFilters')}</Button>} />}
+ {status==='ready'&&required.length>0&&<section aria-label={t('card.requiredActivities')} className="space-y-3"><ul className="flex flex-col gap-4">{required.map(model=><li key={model.id} className="min-w-0"><ActivityRow variant={wide?'list':'compact'} {...cardProps(model)} /></li>)}</ul></section>}
  {status==='ready'&&featured&&<FeaturedActivityCard key={featured.id} {...cardProps(featured)} />}
  {status==='ready'&&rest.length>0&&<ul aria-label={t('activities')} data-view={wide?view:'compact'} className={wide&&view==='grid'?`stagger ${GRID}`:"stagger flex flex-col gap-4"}>{rest.map(model=><li key={model.id} className="min-w-0">{!wide?<ActivityRow variant="compact" {...cardProps(model)} />:view==='list'?<ActivityRow variant="list" {...cardProps(model)} />:<ActivityCard {...cardProps(model)} />}</li>)}</ul>}
  {status==='ready'&&hasMore&&<div className="flex justify-center"><Button variant="activity" onClick={()=>void loadMore()} isLoading={loadingMore} disabled={loadingMore}>{t('loadMore')}</Button></div>}
  </div>
- <ConfirmDialog open={pending!==null} title={pending?.item.registrationState==='full'?t('joinQuestion'):t('confirmTitle')} confirmLabel={pending?.item.registrationState==='full'?t('join'):t('register')} confirmDisabled={Boolean(pending?.detail.hasSelectableSessions&&sessionIds.length===0)} cancelLabel={t('keep')} confirmVariant="activity" cancelVariant="activity" onConfirm={()=>void register()} onCancel={()=>setPending(null)}><div className="space-y-3"><p>{pending?.item.title}</p>{pending?.detail.hasSelectableSessions&&<fieldset className="space-y-2"><legend className="font-semibold">{t('chooseSessions')}</legend>{pending.detail.sessions.map(session=><label key={session.id} className="flex gap-2 text-sm"><input type="checkbox" checked={sessionIds.includes(session.id)} disabled={session.isFull} onChange={()=>setSessionIds(current=>current.includes(session.id)?current.filter(id=>id!==session.id):[...current,session.id])} />{tm(format(session.startsAt.toISOString(),locale))} · {session.location}</label>)}</fieldset>}</div></ConfirmDialog>
+ <ConfirmDialog open={pending!==null} title={pending?.item.registrationState==='full'?t('joinQuestion'):t('confirmTitle')} confirmLabel={pending?.item.registrationState==='full'?t('join'):t('register')} confirmDisabled={Boolean(pending?.detail.hasSelectableSessions&&sessionIds.length===0)} cancelLabel={t('keep')} confirmVariant="primary" cancelVariant="outline" onConfirm={()=>void register()} onCancel={()=>setPending(null)}><div className="space-y-3"><p className="font-medium text-text">{pending?.item.title}</p>{pending?.detail.hasSelectableSessions&&<fieldset className="space-y-2"><legend className="font-semibold text-heading">{t('chooseSessions')}</legend>{pending.detail.sessions.map(session=><label key={session.id} className="flex gap-2 text-sm text-text"><input type="checkbox" checked={sessionIds.includes(session.id)} disabled={session.isFull} onChange={()=>setSessionIds(current=>current.includes(session.id)?current.filter(id=>id!==session.id):[...current,session.id])} />{tm(format(session.startsAt.toISOString(),locale))} · {session.location}</label>)}</fieldset>}</div></ConfirmDialog>
  </div>;
 }

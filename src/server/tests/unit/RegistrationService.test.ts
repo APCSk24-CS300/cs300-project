@@ -29,7 +29,7 @@ test('listOpenActivities shows published activities that have not closed, with s
 	assert.equal(list[2]!.availableSeats, 0);
 });
 
-test('getActivity hides drafts and cancelled activities and reports eligibility and the default deadline', async () => {
+test('getActivity hides drafts and never-published cancelled activities and reports eligibility and the default deadline', async () => {
 	const { service } = setup([
 		fakeActivity({ id: 'A', eligibleFacultyIds: ['MATH'] }),
 		fakeActivity({ id: 'D', status: 'draft' }),
@@ -50,6 +50,29 @@ test('year eligibility extends the existing faculty rule for detail and registra
  assert.equal((await service.getActivity('YEAR','student'))?.eligible,true);
  assert.equal((await service.getActivity('YEAR','student2'))?.eligible,false);
  assert.deepEqual(await service.register('student2','YEAR',{}),{kind:'not_eligible'});
+});
+
+test('UI-009: a program without a semester 3 blocks registering and joining the waiting list of a semester-3 activity', async () => {
+	const { store, service } = setup([
+		fakeActivity({ id: 'HK3' }),
+		fakeActivity({ id: 'HK3FULL', capacity: 1, waitlistEnabled: true })
+	]);
+	store.missingTerms.add('HK3/student').add('HK3FULL/student');
+	store.seed({ activityId: 'HK3FULL', userId: 'student2', status: 'confirmed' });
+
+	const detail = await service.getActivity('HK3', 'student');
+	assert.equal(detail?.eligible, false);
+	assert.equal(detail?.ineligibleReason, 'TERM_NOT_IN_PROGRAM');
+	assert.equal((await service.getActivity('HK3FULL', 'student'))?.waitlistAvailable, false);
+	assert.deepEqual(await service.register('student', 'HK3', {}), { kind: 'term_not_offered', termCode: 'HK3' });
+	assert.deepEqual(await service.register('student', 'HK3FULL', { joinWaitlist: true }), { kind: 'term_not_offered', termCode: 'HK3' });
+	assert.equal(store.registrations.filter((r) => r.userId === 'student').length, 0);
+
+	// A student whose calendar has the term (or cannot be resolved) is not affected.
+	const other = await service.getActivity('HK3', 'student3');
+	assert.equal(other?.eligible, true);
+	assert.equal(other?.ineligibleReason, null);
+	assert.equal((await service.register('student3', 'HK3', {})).kind, 'ok');
 });
 
 // ---------- UC-10: register ----------
@@ -75,6 +98,16 @@ test('A2: registration outside the window or for a non-published activity is clo
 	for (const id of ['EARLY', 'LATE', 'ONGOING']) {
 		assert.deepEqual(await service.register('student', id, {}), { kind: 'closed' }, id);
 	}
+});
+
+test('window boundaries: open from the exact opening time, closed at the exact closing time (opensAt <= now < closesAt)', async () => {
+	const { service } = setup([
+		fakeActivity({ id: 'OPENS_NOW', registrationOpensAt: at(0), registrationClosesAt: at(48) }),
+		fakeActivity({ id: 'CLOSES_NOW', registrationOpensAt: at(-48), registrationClosesAt: at(0) })
+	]);
+	assert.equal((await service.getActivity('OPENS_NOW', 'student'))?.registrationState, 'open');
+	assert.equal((await service.register('student', 'OPENS_NOW', {})).kind, 'ok');
+	assert.deepEqual(await service.register('student', 'CLOSES_NOW', {}), { kind: 'closed' });
 });
 
 test('unknown, draft and cancelled activities are not found', async () => {
@@ -121,6 +154,21 @@ test('A5 → UC-13: a full single-session activity with a waiting list offers it
 	assert.equal(first.kind === 'ok' && first.result.registration.canLeaveWaitlist, true);
 });
 
+test('UC-13 A4 (US4-4): a student already waiting who asks again sees the same entry; no second row', async () => {
+	const { store, service } = setup([fakeActivity({ id: 'A', capacity: 1, waitlistEnabled: true })]);
+	store.seed({ activityId: 'A', userId: 'student2', status: 'confirmed' });
+	const first = await service.register('student', 'A', { joinWaitlist: true });
+	assert.equal(first.kind === 'ok' && first.result.registration.status, 'waitlisted');
+	const rows = store.registrations.length;
+	for (const input of [{ joinWaitlist: true }, {}]) {
+		const again = await service.register('student', 'A', input);
+		assert.equal(again.kind, 'already_registered');
+		assert.equal(again.kind === 'already_registered' && again.registration.status, 'waitlisted');
+		assert.equal(again.kind === 'already_registered' && again.registration.queuePosition, 1);
+	}
+	assert.equal(store.registrations.length, rows, 'no duplicate entry');
+});
+
 test('UC-13 A5: asking for the waiting list while a seat is free confirms instead', async () => {
 	const { service } = setup([fakeActivity({ id: 'A', capacity: 2, waitlistEnabled: true })]);
 	const r = await service.register('student', 'A', { joinWaitlist: true });
@@ -134,7 +182,7 @@ test('BR-REG-26: multi-session activities never offer a waiting list', async () 
 	];
 	const { store, service } = setup([fakeActivity({ id: 'M', capacity: 1, waitlistEnabled: true, sessions })]);
 	store.seed({ activityId: 'M', userId: 'student2', status: 'confirmed', sessionIds: ['s1'] });
-	assert.deepEqual(await service.register('student', 'M', { sessionIds: ['s2'], joinWaitlist: true }), { kind: 'full' });
+	assert.equal((await service.register('student', 'M', { sessionIds: ['s2'], joinWaitlist: true })).kind, 'ok');
 	assert.equal((await service.getActivity('M', 'student'))?.waitlistAvailable, false);
 });
 
@@ -168,6 +216,12 @@ test('A14: a selected session at its own capacity is rejected while others stay 
 	assert.equal(r.kind, 'session_full');
 	assert.deepEqual(r.kind === 'session_full' && r.fullSessions.map((s) => s.id), ['s1']);
 	assert.equal((await service.register('student', 'M', { sessionIds: ['s2'] })).kind, 'ok');
+});
+
+test('session capacity is authoritative when legacy activity capacity is more restrictive', async () => {
+	const { store, service } = setup([fakeActivity({ id: 'SESSION_ONLY', capacity: 1, sessions: [{ id: 's1', startsAt: at(240), endsAt: at(242), location: 'A', capacity: 3 }] })]);
+	store.seed({ activityId: 'SESSION_ONLY', userId: 'student2', status: 'confirmed', sessionIds: ['s1'] });
+	assert.equal((await service.register('student', 'SESSION_ONLY', {})).kind, 'ok');
 });
 
 test('A6: a schedule conflict warns first and registers after acknowledgement', async () => {
@@ -264,6 +318,19 @@ test('UC-11 A2: after the deadline (configured or default) cancellation is refus
 	assert.equal((await service.cancelMine('student', a.id)).kind, 'cancellation_closed');
 	assert.equal((await service.cancelMine('student', b.id)).kind, 'cancellation_closed');
 	assert.equal(store.registrations.every((r) => r.status === 'confirmed'), true);
+});
+
+test('UC-11 deadline boundary: cancelling one millisecond before the deadline works, at the deadline it is refused', async () => {
+	const justAfterNow = new Date(NOW.getTime() + 1);
+	const { store, service } = setup([
+		fakeActivity({ id: 'JUST_BEFORE', cancellationDeadline: justAfterNow }),
+		fakeActivity({ id: 'AT_DEADLINE', cancellationDeadline: NOW })
+	]);
+	const before = store.seed({ activityId: 'JUST_BEFORE', userId: 'student', status: 'confirmed' });
+	const atDeadline = store.seed({ activityId: 'AT_DEADLINE', userId: 'student', status: 'confirmed' });
+	assert.equal((await service.cancelMine('student', before.id)).kind, 'ok');
+	assert.equal((await service.cancelMine('student', atDeadline.id)).kind, 'cancellation_closed');
+	assert.equal(store.registrations.find((r) => r.id === atDeadline.id)!.status, 'confirmed');
 });
 
 test('UC-11 A3/A4: already cancelled is an invalid state; another student is forbidden', async () => {
@@ -367,6 +434,18 @@ test('manager cancellation is audited, notifies the student and promotes the wai
 	assert.deepEqual(await service.cancelByManager('manager', confirmed.id, 'again'), { kind: 'invalid_state' });
 });
 
+test('UC-14 A4 (US5-6): a registration the student cancelled meanwhile is not overwritten by the manager', async () => {
+	const { store, service } = setup([fakeActivity({ id: 'A', capacity: 5 })]);
+	const row = store.seed({ activityId: 'A', userId: 'student', status: 'confirmed' });
+	const mine = await service.cancelMine('student', row.id);
+	assert.equal(mine.kind, 'ok');
+	const before = structuredClone(store.registrations.find((r) => r.id === row.id)!);
+	const audits = store.audit.length;
+	assert.deepEqual(await service.cancelByManager('manager', row.id, 'Late decision'), { kind: 'invalid_state' });
+	assert.deepEqual(store.registrations.find((r) => r.id === row.id), before, 'the student\'s cancellation stays as it was');
+	assert.equal(store.audit.length, audits, 'no audit row for a change that did not happen');
+});
+
 test('manager can remove a waiting entry, not after the activity ended', async () => {
 	const ended = fakeActivity({ id: 'E', status: 'completed',
 		sessions: [{ id: 'e1', startsAt: at(-10), endsAt: at(-8), location: 'X', capacity: null }] });
@@ -418,4 +497,54 @@ test('cancelled activity with wasPublished true stays readable in getActivity wh
 	assert.equal(pubCancelled?.registrationState, 'closed');
 	assert.deepEqual(await service.register('student', 'PUB-CANCEL', {}), { kind: 'not_found' });
 	assert.equal(await service.getActivity('DRAFT-CANCEL', 'student'), null);
+});
+
+test('program eligibility (specs/011) joins the faculty and year rules for detail and registration', async () => {
+	const { service } = setup([fakeActivity({ id: 'TT_ONLY', eligibleProgramIds: ['4'] }), fakeActivity({ id: 'ANY_PROGRAM', eligibleProgramIds: [] })]);
+	assert.equal((await service.getActivity('TT_ONLY', 'student'))?.eligible, true, 'the student is in program 4');
+	assert.equal((await service.getActivity('TT_ONLY', 'student2'))?.eligible, false, 'no program known yet');
+	assert.deepEqual(await service.register('student2', 'TT_ONLY', {}), { kind: 'not_eligible' });
+	assert.equal((await service.register('student', 'TT_ONLY', {})).kind, 'ok');
+	assert.equal((await service.getActivity('ANY_PROGRAM', 'student2'))?.eligible, true, 'empty means every program');
+});
+
+test('R25 uses the earliest valid session independently of selections and student deadlines', async () => {
+	const session = (id:string, start:number) => ({ id, startsAt:at(start), endsAt:at(start+1), location:null, capacity:null });
+	const later = session('2',24);
+	for (const [sessions,allowed] of [
+		[[later,session('1',1)],true], [[later,session('1',0)],false], [[later,session('1',-1)],false],
+		[[],false], [[later,session('1',NaN)],false], [[{...later,endsAt:later.startsAt}],false],
+	] as const) {
+		const {store,service}=setup([fakeActivity({id:'A',sessions:[...sessions],cancellationDeadline:at(48)})]);
+		const confirmed=store.seed({activityId:'A',userId:'student',status:'confirmed',sessionIds:['2']});
+		assert.equal((await service.cancelByManager('manager',confirmed.id,'fixture')).kind,allowed?'ok':'cancellation_closed');
+		assert.equal(store.audit.length,Number(allowed));
+		const other=store.seed({activityId:'A',userId:'student2',status:'confirmed',sessionIds:['2']});
+		assert.equal((await service.cancelMine('student2',other.id)).kind,allowed?'ok':'cancellation_closed');
+	}
+});
+
+test('R25 manager scope is checked again inside the serialized write', async () => {
+	const {store,service} = setup([fakeActivity({ id:'A' })]);
+	const row = store.seed({activityId:'A',userId:'student',status:'confirmed'});
+	let permitted = true;
+	store.isManager = async () => {
+		const granted = permitted;
+		permitted = false;
+		return granted;
+	};
+	assert.deepEqual(await service.cancelByManager('manager',row.id,'withdrawn scope'),{kind:'forbidden'});
+	assert.equal(store.registrations[0]?.status,'confirmed');
+	assert.deepEqual(store.audit,[]);
+});
+
+test('R25 keeps removal open after start while confirmed seats on an ongoing activity are protected',async () => {
+	const {store,service} = setup([fakeActivity({ id:'A',status:'ongoing',sessions:[
+		{id:'x',startsAt:at(-1),endsAt:at(3),location:null,capacity:1},
+	] })]);
+	const confirmed=store.seed({activityId:'A',userId:'student',status:'confirmed'});
+	const queued=store.seed({activityId:'A',userId:'student2',status:'waitlisted'});
+	assert.equal((await service.cancelByManager('manager',confirmed.id,'after first start')).kind,'cancellation_closed');
+	assert.equal((await service.cancelByManager('manager',queued.id,'leave queue')).kind,'ok');
+	assert.deepEqual(store.audit.map(item=>item.action),['registration.waitlist_remove']);
 });

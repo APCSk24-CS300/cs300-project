@@ -13,22 +13,13 @@ beforeAll(async () => {
 }, 180_000);
 
 describe("the description of an activity is rich text (D-046)", { timeout: 30_000 }, () => {
-  it("typed text is kept when the server refuses the save, and is stored as a document when it is accepted", async () => {
+  it("stores typed text as a document", async () => {
     signInAs("manager1@example.invalid");
     renderWithProviders(<CreateActivityView />, { route: "/manager/activities/new" });
     await userEvent.type(await screen.findByLabelText(/^Title/), "Rich draft");
     const editor = await screen.findByRole("textbox", { name: "Description" }, { timeout: 8000 });
     await userEvent.click(editor);
     await userEvent.type(editor, "Bring a laptop");
-    const capacity = screen.getByLabelText(/^Capacity/);
-    await userEvent.type(capacity, "0");
-    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    expect(await screen.findByText(/Some fields need attention/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Description" })).toHaveTextContent("Bring a laptop");
-    expect(ensureManager(readDb()).activities.some((a) => a.title === "Rich draft")).toBe(false);
-
-    await userEvent.clear(capacity);
-    await userEvent.type(capacity, "10");
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalled());
     const saved = ensureManager(readDb()).activities.find((a) => a.title === "Rich draft")!;

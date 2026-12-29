@@ -62,7 +62,7 @@ function LatestExport({ activityId, locale }: Props) {
   }
 
   return <div className="space-y-2">
-    <Button type="button" variant="outline" size="sm" className="max-w-full whitespace-normal" onClick={() => void download()} isLoading={state === "pending"}>
+    <Button type="button" variant="outline" size="sm" className="!rounded-md max-w-full whitespace-normal" onClick={() => void download()} isLoading={state === "pending"}>
       {state === "pending" ? m.preparing : m.export}
     </Button>
     {state === "success" && <p role="status" className="text-sm text-success">{m.saved}</p>}
@@ -139,8 +139,8 @@ function VersionHistory({ activityId, locale }: Props) {
 
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-2">
-      <Button variant="activity" size="sm" onClick={() => { first.retry(); if (historyPage > 1) other.retry(); }}>{m.refresh}</Button>
-      {pinned !== null && pinned !== latest && <Button variant="ghost" size="sm" onClick={() => {
+      <Button className="!rounded-md" variant="activity" size="sm" onClick={() => { first.retry(); if (historyPage > 1) other.retry(); }}>{m.refresh}</Button>
+      {pinned !== null && pinned !== latest && <Button className="!rounded-md" variant="ghost" size="sm" onClick={() => {
         setPinned(null); setHistoryPage(1);
       }}>{m.returnLatest}</Button>}
     </div>
@@ -167,11 +167,11 @@ export function OfficialParticipationList({ activityId, locale, hasOfficialVersi
   const m = copy[locale];
   const [open, setOpen] = useState(false);
   return <>
-    {hasOfficialVersion ? <Button type="button" variant="activity" onClick={() => setOpen(true)}>{m.view}</Button> :
+    {hasOfficialVersion ? <Button className="!rounded-md" type="button" variant="activity" onClick={() => setOpen(true)}>{m.view}</Button> :
       <p className="text-sm text-text-muted">{m.noVersion}</p>}
     <Dialog open={open} title={m.title} onClose={() => setOpen(false)} className="max-h-[90vh] overflow-y-auto sm:w-[min(92vw,52rem)]">
       <VersionHistory activityId={activityId} locale={locale} />
-      <div className="mt-5 flex justify-end"><Button variant="ghost" onClick={() => setOpen(false)}>{m.close}</Button></div>
+      <div className="mt-5 flex justify-end"><Button className="!rounded-md" variant="ghost" onClick={() => setOpen(false)}>{m.close}</Button></div>
     </Dialog>
   </>;
 }

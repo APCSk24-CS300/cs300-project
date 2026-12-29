@@ -126,13 +126,13 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		return { binding,evidence:[],links:new Map(),awards:[],context:undefined,unavailable:['evidence_reader_incomplete'],
 			activityVersions:new Map(),approved:{ effects:[] } };
 	}
-	const evidence: (CurrentTrainingEvidence & { recordedOn: string })[] = [];
+	let evidence: (CurrentTrainingEvidence & { recordedOn: string })[] = [];
 	const links = new Map<string, LinkedEvidence>();
 	if (can('TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence')) {
 		const { rows: terms } = await db.query<{ id: string }>(`
 			SELECT DISTINCT semester_id::text AS id FROM "TrainingEvidenceState" WHERE student_user_id=$1
 		`, [studentId]);
-		for (const term of terms) evidence.push(...await readEffectiveTrainingEvidence(db,studentId,term.id));
+		for (const term of terms) evidence.push(...await readEffectiveTrainingEvidence(db,studentId,term.id,true));
 		if (grants.some(relation => relation.protected && ['TrainingEvidenceState','TrainingEvidenceEvent'].includes(relation.name))) {
 			const proof = await readOwnedScoreProof(db,studentId);
 			if (!proof || BigInt(proof.evidence_count) !== BigInt(evidence.length)) {
@@ -140,6 +140,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 				unavailable.push('evidence_reader_incomplete');
 			}
 		}
+		evidence = evidence.filter(row => row.entry?.kind !== 'fact_attestation');
 		const { rows } = await db.query<LinkedEvidence>(`
 			SELECT payload.evidence_id::text AS id,student_user_id AS "studentId",semester_id::text AS "semesterId",
 				activity_id AS "activityId",payload.policy_key AS "policyKey",payload.rule_key AS "ruleKey",reviewed_points::text AS points,

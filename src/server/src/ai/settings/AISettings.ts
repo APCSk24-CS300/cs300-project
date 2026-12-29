@@ -23,7 +23,7 @@ export interface AISettingsSnapshot {
 
 // Used when a row is missing or invalid. Same values as db/ai_schema.sql.
 const DEFAULT_LIMITS: Record<string, { h5: number, week: number }> = {
-	student: { h5: 40_000, week: 200_000 },
+	student: { h5: 200_000, week: 1_000_000 },
 	manager: { h5: 80_000, week: 400_000 },
 	administrator: { h5: 80_000, week: 400_000 }
 };

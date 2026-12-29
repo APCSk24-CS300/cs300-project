@@ -48,7 +48,7 @@ export class NotificationFakeStore implements NotificationStore {
 		return {
 			deliveryId: item.delivery.deliveryId, notificationId: item.notificationId,
 			recipientUserId: item.recipientUserId, message: item.message,
-			attemptCount: item.delivery.attemptCount, claimToken
+			type: item.type, attemptCount: item.delivery.attemptCount, claimToken
 		};
 	}
 

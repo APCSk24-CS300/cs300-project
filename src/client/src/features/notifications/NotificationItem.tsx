@@ -18,23 +18,23 @@ export function NotificationRow({ item, selected, onSelect }: { item: Notificati
 			onClick={() => onSelect(item)}
 			aria-current={selected ? 'true' : undefined}
 			className={cn(
-				'flex w-full items-start gap-3.5 rounded-card border p-4 text-left transition-[background-color,box-shadow,border-color]',
-				unread ? 'border-divider bg-surface shadow-card' : 'border-divider bg-surface-muted/60',
-				selected && 'border-primary ring-[3px] ring-primary/15'
+				'flex w-full items-start gap-2.5 rounded-lg border border-l-[3px] px-3 py-2.5 text-left transition-[background-color,box-shadow,border-color]',
+				unread ? 'border-divider border-l-primary-bright bg-surface shadow-xs' : 'border-divider/80 border-l-transparent bg-surface-muted/45 hover:bg-surface-muted/75',
+				selected && 'border-primary/50 border-l-primary bg-info-surface/70 ring-1 ring-primary/20 hover:bg-info-surface/70'
 			)}
 		>
-			<span aria-hidden="true" className={cn('flex size-[2.625rem] shrink-0 items-center justify-center rounded-full', tint)}>
-				<Icon className="size-5" />
+			<span aria-hidden="true" className={cn('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full', tint)}>
+				<Icon className="size-4" />
 			</span>
 			<span className="min-w-0 flex-1">
 				<span className="flex items-start justify-between gap-2">
-					<span className={cn('text-[0.9375rem] leading-snug text-heading', unread ? 'font-bold' : 'font-semibold text-text-muted')}>{text.title(item)}</span>
-					{unread ? <><span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary-bright" /><span className="sr-only">{t('unread')}</span></> : null}
+					<span className={cn('text-[0.8125rem] leading-snug', unread ? 'font-bold text-heading' : 'font-medium text-text-muted')}>{text.title(item)}</span>
+					{unread ? <><span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-primary-bright" /><span className="sr-only">{t('unread')}</span></> : null}
 				</span>
-				<span className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-relaxed text-text-muted">{splitReason(item.message).body}</span>
-				<span className="mt-2 flex flex-wrap items-center gap-2">
-					<span className={cn('rounded-pill px-2.5 py-0.5 text-xs font-semibold', tint)}>{text.kindLabel(item)}</span>
-					<span className="text-xs text-text-muted">{text.listTime(item)}</span>
+				<span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-text-muted">{splitReason(item.message).body}</span>
+				<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+					<span className={cn('rounded-md px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none', tint)}>{text.kindLabel(item)}</span>
+					<span className="text-[0.6875rem] text-text-muted">{text.listTime(item)}</span>
 				</span>
 			</span>
 		</button>

@@ -200,7 +200,9 @@ test('003: signed history round-trips; tampered and cross-user signatures are re
  calls = [];
  const tampered = await post({ message: 'follow-up', history: [{ role: 'assistant', text: `${reply} `, signature }] }, auth003, '/api/ai/chat');
  assert.equal(tampered.status, 400);
- assert.deepEqual((await tampered.json() as any).payload.data.details, ['history[0].signature is invalid']);
+ const tamperedBody = await tampered.json() as any;
+ assert.deepEqual(tamperedBody.payload.data.details, ['history[0].signature is invalid']);
+ assert.equal(tamperedBody.payload.data.reason, 'stale_history', 'the client offers a new chat, not a shorter message');
  const other = { Authorization: `Bearer ${jwt.sign({ sub: 'student-other' }, 'integration-test-secret')}`, 'Content-Type': 'application/json' };
  const crossUser = await post({ message: 'follow-up', history: [{ role: 'assistant', text: reply, signature }] }, other, '/api/ai/chat');
  assert.equal(crossUser.status, 400);

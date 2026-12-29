@@ -1,3 +1,321 @@
+-- Default: original DB-01 baseline-only contract test (before Phase C/D grants).
+-- For a populated fully provisioned local database, use psql -X -v ON_ERROR_STOP=1
+-- -v db01_admin_regression=1 -f local-foundation-runtime_test.sql.
+-- Presence of db01_admin_regression selects the current Admin regression mode.
+\if :{?db01_waitlist_regression}
+-- BEGIN DB-01 WAITLIST REGRESSION TEST
+-- Disposable, freshly provisioned local database only. Fixture rows roll back;
+-- identity and queue sequence values can advance.
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '30s';
+SET LOCAL search_path = pg_catalog, public;
+DO $guard$
+BEGIN
+  IF current_database() <> 'myHCMUS' OR current_user <> 'postgres'
+     OR inet_server_addr() IS NOT NULL
+     OR NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime'
+       AND rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit))
+     OR EXISTS (SELECT FROM pg_auth_members WHERE member='app_runtime'::regrole)
+     OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."Registration"'::regclass
+       AND tgname='local_foundation_waitlist_delete_only' AND tgtype=11 AND tgenabled='O') THEN
+    RAISE EXCEPTION 'Unexpected waitlist test target or missing DELETE guard';
+  END IF;
+END
+$guard$;
+CREATE TEMP TABLE db01_waitlist_ids (status text PRIMARY KEY, id bigint NOT NULL);
+GRANT SELECT ON db01_waitlist_ids TO app_runtime;
+DO $fixture$
+DECLARE
+  pair record;
+  state text;
+  rid bigint;
+  i integer := 0;
+  fixture_at timestamptz := clock_timestamp();
+BEGIN
+  FOR pair IN
+    SELECT a.activity_id, s.user_id, sc.schedule_id
+    FROM public."Activity" a CROSS JOIN public."Student" s
+    CROSS JOIN LATERAL (SELECT schedule_id FROM public."ActivitySchedule"
+      WHERE activity_id=a.activity_id ORDER BY schedule_id LIMIT 1) sc
+    WHERE NOT EXISTS (SELECT FROM public."Registration" r
+      WHERE r.activity_id=a.activity_id AND r.user_id=s.user_id)
+    ORDER BY a.activity_id,s.user_id LIMIT 3
+  LOOP
+    i := i+1;
+    state := (ARRAY['waitlisted','confirmed','cancelled'])[i];
+    INSERT INTO public."Registration"(activity_id,user_id,attempt_number,status,registered_at,
+      waitlisted_at,queue_sequence,confirmed_at)
+    VALUES(pair.activity_id,pair.user_id,1,
+      CASE WHEN state='waitlisted' THEN 'waitlisted' ELSE 'confirmed' END,fixture_at,
+      CASE WHEN state='waitlisted' THEN fixture_at END,
+      CASE WHEN state='waitlisted' THEN nextval('public.registration_queue_seq') END,
+      CASE WHEN state<>'waitlisted' THEN fixture_at END)
+    RETURNING registration_id INTO rid;
+    IF state='cancelled' THEN
+      UPDATE public."Registration" SET status='cancelled' WHERE registration_id=rid;
+    END IF;
+    INSERT INTO db01_waitlist_ids VALUES(state,rid);
+    IF state='waitlisted' THEN
+      INSERT INTO public."RegistrationSession"(registration_id,activity_id,schedule_id)
+      VALUES(rid,pair.activity_id,pair.schedule_id);
+    END IF;
+  END LOOP;
+  IF i<>3 THEN RAISE EXCEPTION 'Expected three unused registration fixture pairs'; END IF;
+END
+$fixture$;
+SET LOCAL ROLE app_runtime;
+DO $waitlist$
+DECLARE
+  fixture record;
+  n integer;
+  waiting_id bigint;
+BEGIN
+  IF NOT has_table_privilege(current_user,'public."Registration"','DELETE')
+     OR has_table_privilege(current_user,'public."Registration"','TRUNCATE,TRIGGER') THEN
+    RAISE EXCEPTION 'Unexpected registration privileges';
+  END IF;
+  FOR fixture IN SELECT * FROM db01_waitlist_ids WHERE status IN ('confirmed','cancelled') LOOP
+    BEGIN
+      DELETE FROM public."Registration" WHERE registration_id=fixture.id;
+      RAISE EXCEPTION 'Protected registration DELETE unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN
+      IF SQLERRM <> 'Only waitlisted registrations may be deleted by app_runtime' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  SELECT id INTO STRICT waiting_id FROM db01_waitlist_ids WHERE status='waitlisted';
+  IF NOT EXISTS (SELECT FROM public."RegistrationSession" WHERE registration_id=waiting_id) THEN
+    RAISE EXCEPTION 'Missing waitlist session fixture';
+  END IF;
+  DELETE FROM public."Registration" WHERE registration_id=waiting_id AND status='waitlisted';
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 OR EXISTS (SELECT FROM public."Registration" WHERE registration_id=waiting_id)
+     OR EXISTS (SELECT FROM public."RegistrationSession" WHERE registration_id=waiting_id)
+     OR (SELECT count(*) FROM public."Registration" r JOIN db01_waitlist_ids f ON r.registration_id=f.id
+         WHERE r.status=f.status AND f.status IN ('confirmed','cancelled'))<>2 THEN
+    RAISE EXCEPTION 'Waitlist removal, cascade or protected history mismatch';
+  END IF;
+  RAISE NOTICE 'PASS: waitlist DELETE, session cascade, confirmed/cancelled DELETE denied';
+END
+$waitlist$;
+SET CONSTRAINTS ALL IMMEDIATE;
+RESET ROLE;
+ROLLBACK;
+-- END DB-01 WAITLIST REGRESSION TEST
+\elif :{?db01_admin_regression}
+-- BEGIN DB-01 ADMIN REGRESSION TEST
+-- Run on an isolated, populated local database as the migration owner.
+-- All changes are rolled back. Zero-row INSERT probes consume no sequence values.
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '15s';
+SET LOCAL search_path = pg_catalog, public;
+SET LOCAL ROLE app_runtime;
+DO $admin_regression$
+DECLARE
+  uid text;
+  mid bigint;
+  n integer;
+  item record;
+BEGIN
+  IF NOT has_column_privilege(current_user,'public."User"','is_active','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."User"','phone_number','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."User"','version','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."OrganizationMember"','ends_at','UPDATE') THEN
+    RAISE EXCEPTION 'Missing Admin update grants';
+  END IF;
+  SELECT u.user_id INTO STRICT uid FROM public."User" u JOIN public."UserRole" ur USING (user_id)
+    JOIN public."Role" r USING (role_id) WHERE r.code='student' ORDER BY u.user_id LIMIT 1 FOR UPDATE OF u;
+  UPDATE public."User" SET is_active=NOT COALESCE(is_active,true),version=version+1 WHERE user_id=uid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one student status update'; END IF;
+  UPDATE public."User" SET phone_number=phone_number,version=version+1 WHERE user_id=uid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one student profile update'; END IF;
+  SELECT membership_id INTO STRICT mid FROM public."OrganizationMember"
+    WHERE ends_at IS NULL ORDER BY membership_id LIMIT 1 FOR UPDATE;
+  UPDATE public."OrganizationMember" SET ends_at=starts_at+interval '1 second' WHERE membership_id=mid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one membership end update'; END IF;
+  -- These SQL statements must fail even with no matching rows. Statement-level
+  -- lock-only protection must survive the legitimate ends_at update.
+  BEGIN
+    UPDATE public."OrganizationMember" SET membership_id=DEFAULT WHERE false;
+    RAISE EXCEPTION 'Membership identity unexpectedly writable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- Backend RBAC authorizes ordinary role changes; only the account identity remains protected.
+  UPDATE public."UserRole" SET role_id=role_id WHERE false;
+  BEGIN
+    UPDATE public."UserRole" SET user_id=user_id WHERE false;
+    RAISE EXCEPTION 'Account role identity unexpectedly writable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."ScoringPolicyVersion" SET policy_version_id=DEFAULT WHERE false;
+    RAISE EXCEPTION 'Scoring policy identity unexpectedly writable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM public."AuditLog" WHERE false;
+    RAISE EXCEPTION 'AuditLog unexpectedly deletable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- Exact create statement shapes, with zero rows to avoid consuming sequence values.
+  INSERT INTO public."ActivityCategory" (name, description)
+    SELECT 'db01-regression', NULL::text WHERE false;
+  INSERT INTO public."ScoreCriterion" (code, name, description)
+    SELECT 'db01-regression', 'db01-regression', NULL::text WHERE false;
+  INSERT INTO public."ServiceLink" (name, url, description, display_order, is_active)
+    SELECT 'db01-regression', 'https://example.invalid', NULL::text, 0, true WHERE false;
+
+  FOR item IN SELECT * FROM (VALUES
+    ('ActivityCategory','category_id','name=name, description=description, is_active=is_active, version=version+1'),
+    ('ScoreCriterion','criterion_id','name=name, description=description, is_active=is_active, version=version+1'),
+    ('ServiceLink','service_id','name=name, url=url, description=description, display_order=display_order, is_active=is_active, version=version+1')
+  ) AS contract(relation_name, id_column, assignments) LOOP
+    IF NOT coalesce(has_sequence_privilege(current_user,
+        pg_get_serial_sequence(format('public.%I', item.relation_name), item.id_column), 'USAGE'), false)
+      OR has_column_privilege(current_user, format('public.%I', item.relation_name), item.id_column, 'INSERT')
+      OR has_column_privilege(current_user, format('public.%I', item.relation_name), item.id_column, 'UPDATE')
+      OR has_table_privilege(current_user, format('public.%I', item.relation_name), 'DELETE, TRUNCATE, TRIGGER') THEN
+      RAISE EXCEPTION 'Unexpected Admin access contract on %', item.relation_name;
+    END IF;
+    EXECUTE format('UPDATE public.%1$I SET %2$s WHERE %3$I =
+      (SELECT %3$I FROM public.%1$I ORDER BY %3$I LIMIT 1 FOR UPDATE)',
+      item.relation_name, item.assignments, item.id_column);
+    GET DIAGNOSTICS n=ROW_COUNT;
+    IF n=1 THEN
+      RAISE NOTICE 'PASS: % update and create statement permissions', item.relation_name;
+    ELSIF n=0 THEN
+      RAISE NOTICE 'SKIP populated % update: empty table; statement permissions checked', item.relation_name;
+    ELSE
+      RAISE EXCEPTION 'Unexpected update count on %', item.relation_name;
+    END IF;
+    BEGIN
+      EXECUTE format('UPDATE public.%I SET %I=DEFAULT WHERE false', item.relation_name, item.id_column);
+      RAISE EXCEPTION 'Identifier unexpectedly writable on %', item.relation_name;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      EXECUTE format('DELETE FROM public.%I WHERE false', item.relation_name);
+      RAISE EXCEPTION 'Unexpected DELETE on %', item.relation_name;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  IF has_column_privilege(current_user, 'public."ScoreCriterion"', 'code', 'UPDATE') THEN
+    RAISE EXCEPTION 'Existing criterion code unexpectedly writable';
+  END IF;
+  -- Profile row creation and member assignment: check the actual SQL column sets
+  -- without inserting records or consuming non-transactional sequence values.
+  INSERT INTO public."Manager" (user_id)
+    SELECT user_id FROM public."User" WHERE false ON CONFLICT DO NOTHING;
+  INSERT INTO public."Manager" (user_id, position_title)
+    SELECT user_id, position_title FROM public."Manager" WHERE false;
+  INSERT INTO public."Administrator" (user_id)
+    SELECT user_id FROM public."User" WHERE false ON CONFLICT DO NOTHING;
+  INSERT INTO public."Administrator" (user_id, office_name, position_title)
+    SELECT user_id, office_name, position_title FROM public."Administrator" WHERE false;
+  INSERT INTO public."OrganizationMember" (organization_id, user_id, responsibility, starts_at, scope_level)
+    SELECT organization_id, user_id, responsibility, starts_at, scope_level
+    FROM public."OrganizationMember" WHERE false RETURNING membership_id INTO mid;
+  IF NOT coalesce(has_sequence_privilege(current_user,
+      pg_get_serial_sequence('public."OrganizationMember"','membership_id'), 'USAGE'), false)
+    OR has_column_privilege(current_user,'public."OrganizationMember"','membership_id','INSERT')
+    OR has_column_privilege(current_user,'public."OrganizationMember"','ends_at','INSERT') THEN
+    RAISE EXCEPTION 'Unexpected member creation privileges';
+  END IF;
+  FOR item IN SELECT * FROM (VALUES ('Manager'), ('Administrator'), ('OrganizationMember')) AS contract(relation_name) LOOP
+    IF has_table_privilege(current_user,format('public.%I',item.relation_name),'DELETE,TRUNCATE,TRIGGER') THEN
+      RAISE EXCEPTION 'Unexpected destructive privileges on %', item.relation_name;
+    END IF;
+  END LOOP;
+  -- Migration 046: Manager identity UPDATE ACL is lock-only, never a profile write.
+  IF has_table_privilege(current_user,'public."Manager"','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."Manager"','user_id','UPDATE')
+    OR EXISTS (SELECT FROM pg_attribute a
+      WHERE a.attrelid='public."Manager"'::regclass AND a.attnum>0 AND NOT a.attisdropped
+        AND a.attname<>'user_id' AND has_column_privilege(current_user,a.attrelid,a.attnum,'UPDATE'))
+    OR has_any_column_privilege(current_user,'public."Administrator"','UPDATE') THEN
+    RAISE EXCEPTION 'Unexpected profile UPDATE privileges outside Manager lock-only key';
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_trigger
+      WHERE tgrelid='public."Manager"'::regclass
+        AND tgname='shared_requests_manager_key_lock_only'
+        AND tgenabled IN ('O','A')) THEN
+    RAISE EXCEPTION 'Missing Manager lock-only protection';
+  END IF;
+  PERFORM user_id FROM public."Manager" ORDER BY user_id LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Expected populated Manager row for lock test'; END IF;
+  BEGIN
+    UPDATE public."Manager" SET user_id=user_id WHERE false;
+    RAISE EXCEPTION 'Manager key UPDATE statement unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."Manager" SET user_id=user_id
+      WHERE user_id=(SELECT user_id FROM public."Manager" ORDER BY user_id LIMIT 1);
+    RAISE EXCEPTION 'Manager key UPDATE on populated row unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."Manager" SET position_title=position_title WHERE false;
+    RAISE EXCEPTION 'Manager profile UPDATE unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RAISE NOTICE 'PASS: Manager key lock-only ACL, populated row lock and denied UPDATE; Administrator UPDATE denied';
+  UPDATE public."User" SET avatar_url=avatar_url WHERE user_id=uid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one avatar update'; END IF;
+  RAISE NOTICE 'PASS: Manager/Admin profile INSERT statements, membership INSERT statement and sequence access, avatar UPDATE';
+  RAISE NOTICE 'PASS: Admin status/profile/member updates and protected writes';
+END
+$admin_regression$;
+-- Actual draft creation through the original repository column contract.
+-- The disposable row rolls back; the identity sequence can advance.
+DO $draft_regression$
+DECLARE
+  cid bigint;
+  sid integer;
+  pid bigint;
+  activated timestamptz;
+  existing jsonb;
+BEGIN
+  SELECT criterion_id INTO STRICT cid FROM public."ScoreCriterion" ORDER BY criterion_id LIMIT 1;
+  SELECT semester_id INTO STRICT sid FROM public."Semester" ORDER BY semester_id LIMIT 1;
+  SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.policy_version_id),'[]'::jsonb) INTO existing
+    FROM public."ScoringPolicyVersion" v;
+  INSERT INTO public."ScoringPolicyVersion"(criterion_id,semester_id,activation_at,weight,min_points,max_points,semester_cap)
+    VALUES(cid,sid,clock_timestamp()+interval '20 years',1,0,10,30)
+    RETURNING policy_version_id,activated_at INTO pid,activated;
+  IF pid IS NULL OR activated IS NOT NULL THEN
+    RAISE EXCEPTION 'Expected new unactivated scoring policy draft';
+  END IF;
+  IF NOT has_sequence_privilege(current_user,'public."ScoringPolicyVersion_policy_version_id_seq"','USAGE')
+     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','INSERT')
+     OR NOT has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','UPDATE')
+     OR NOT has_column_privilege(current_user,'public."ScoringPolicyVersion"','version','UPDATE')
+     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','weight','UPDATE')
+     OR has_table_privilege(current_user,'public."ScoringPolicyVersion"','DELETE,TRUNCATE,TRIGGER') THEN
+    RAISE EXCEPTION 'Unexpected scoring policy draft access contract';
+  END IF;
+  UPDATE public."ScoringPolicyVersion" SET activated_at=CURRENT_TIMESTAMP,version=version+1 WHERE policy_version_id=pid;
+  IF NOT EXISTS (SELECT FROM public."ScoringPolicyVersion"
+      WHERE policy_version_id=pid AND activated_at IS NOT NULL AND version=2) THEN
+    RAISE EXCEPTION 'Expected draft activation and version bump';
+  END IF;
+  IF existing IS DISTINCT FROM (SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.policy_version_id),'[]'::jsonb)
+    FROM public."ScoringPolicyVersion" v WHERE v.policy_version_id<>pid) THEN
+    RAISE EXCEPTION 'Existing scoring versions changed during draft creation or activation';
+  END IF;
+  RAISE NOTICE 'PASS: scoring policy draft INSERT, sequence access, activation and unchanged existing versions';
+END
+$draft_regression$;
+SET CONSTRAINTS ALL IMMEDIATE;
+RESET ROLE;
+ROLLBACK;
+-- END DB-01 ADMIN REGRESSION TEST
+\else
 -- Run as the local migration owner with psql -X -v ON_ERROR_STOP=1.
 -- All fixture rows and role changes are transaction-local.
 BEGIN ISOLATION LEVEL REPEATABLE READ;
@@ -98,7 +416,7 @@ BEGIN
   -- Activity and account scope guards use these locks. UPDATE remains denied on lock-only columns.
   FOR item IN SELECT * FROM (VALUES
     ('Organization','organization_id'), ('OrganizationMember','membership_id'),
-    ('UserRole','role_id'), ('UserPermission','permission_id'), ('Role','role_id'),
+    ('UserPermission','permission_id'), ('Role','role_id'),
     ('Permission','permission_id'), ('RoleAllowedPermission','permission_code'), ('ActivityManage','user_id')
   ) AS scope(relation_name, column_name) LOOP
     EXECUTE format('SELECT 1 FROM public.%I ORDER BY %I LIMIT 1 FOR SHARE', item.relation_name, item.column_name);
@@ -109,6 +427,8 @@ BEGIN
       IF SQLERRM <> 'This local grant is for row locks only' THEN RAISE; END IF;
     END;
   END LOOP;
+  PERFORM 1 FROM "UserRole" ORDER BY role_id LIMIT 1 FOR SHARE;
+  UPDATE public."UserRole" SET role_id=role_id WHERE false;
   PERFORM 1 FROM "User" ORDER BY user_id LIMIT 1 FOR SHARE;
   PERFORM 1 FROM "Activity" ORDER BY activity_id LIMIT 1 FOR SHARE;
   PERFORM 1 FROM "Registration" ORDER BY registration_id LIMIT 1 FOR SHARE;
@@ -183,3 +503,4 @@ BEGIN
 END
 $ai$;
 ROLLBACK;
+\endif

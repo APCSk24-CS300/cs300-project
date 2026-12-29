@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { readRequestActor, requestNotFound, requireRequestActor, requireScopedGrant, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { readRequestActor, RequestError, requestNotFound, requireRequestActor, requireScopedGrant, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
 import { withFacultyReviewSnapshot } from '../repositories/FacultyAuthorityRepository.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { currentRequestAssignment, parseRequestId, readManagedRequest, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
@@ -8,28 +8,45 @@ import { invalidRequest, optionalRequestText, requestBody, requestIdList, reques
 import { mutationReceipt } from './StudentRequestMutationService.ts';
 import type { RequestAction, RequestWorkflowService } from './RequestWorkflowService.ts';
 import type { ActivityAppealApproval } from './ActivityAppealApproval.ts';
-import type { NonActivityAppealApproval } from './NonActivityAppealApproval.ts';
-import type { RecognitionApproval, RecognitionCommand } from './RecognitionApproval.ts';
+import type { NonActivityAppealApproval, NonActivityProofReview } from './NonActivityAppealApproval.ts';
+import type { RecognitionApproval, RecognitionCommand, RecognitionReview } from './RecognitionApproval.ts';
 import type { bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
+import { isHandbookAssessmentStatus } from './TrainingAssessmentPublisher.ts';
 
 type OpenSnapshot = RequestSchemas['OpenSnapshot'];
 
 function readRecordChange(payload: unknown): RequestSchemas['UC22RecordChange'] {
-	const body = requestBody(payload,['operation','value','occurrenceBasis','occurrenceReference','requiredSessionsMet','firstRoundCompleted']);
+	const body = requestBody(payload,['operation','value','occurrenceBasis','occurrenceReference','requiredSessionsMet','firstRoundCompleted','policyProof']);
+	let policyProof:RequestSchemas['NonActivityProof']|undefined;
+	if (body.policyProof !== undefined) {
+		const proof = requestBody(body.policyProof,['evidenceId','eligible','occurredAt','achievementReference','facts']);
+		if (proof.eligible !== true || !proof.facts || typeof proof.facts !== 'object' || Array.isArray(proof.facts)) return invalidRequest();
+		policyProof = { evidenceId:requestText(proof.evidenceId,19),eligible:true,occurredAt:optionalRequestText(proof.occurredAt,40),
+			achievementReference:optionalRequestText(proof.achievementReference,200),facts:proof.facts as RequestSchemas['NonActivityProof']['facts'] };
+	}
 	if (body.operation === 'revoke') {
-		requestBody(payload,['operation']);
-		return { operation:'revoke' };
+		requestBody(payload,['operation','policyProof']);
+		return { operation:'revoke',...(policyProof && { policyProof }) };
 	}
 	if (body.operation !== 'record_missing' && body.operation !== 'correct') return invalidRequest('Choose a record change');
 	if (body.requiredSessionsMet !== undefined && typeof body.requiredSessionsMet !== 'boolean') return invalidRequest();
 	if (body.firstRoundCompleted !== undefined && typeof body.firstRoundCompleted !== 'boolean') return invalidRequest();
-	const value = requestBody(body.value,['kind','rule','requestedPoints','statusValueRef']);
+	const value = requestBody(body.value,['kind','rule','requestedPoints','statusValueRef','facts']);
 	const result = { operation:body.operation,occurrenceBasis:optionalRequestText(body.occurrenceBasis,16_000),
 		occurrenceReference:optionalRequestText(body.occurrenceReference,200),requiredSessionsMet:body.requiredSessionsMet,
-		firstRoundCompleted:body.firstRoundCompleted } as const;
+		firstRoundCompleted:body.firstRoundCompleted,...(policyProof && { policyProof }) } as const;
 	if (value.kind === 'status') {
+		if (policyProof) return invalidRequest('Select an approved status');
 		requestBody(body.value,['kind','statusValueRef']);
 		return { ...result,value:{ kind:'status',statusValueRef:requestText(value.statusValueRef,256) } };
+	}
+	if (value.kind === 'assessment_context' && body.operation === 'correct' && policyProof) {
+		requestBody(body.value,['kind','facts']);
+		const { discipline,disability,suspended,expelled,handbookStatus } = requestBody(value.facts,
+			['discipline','disability','suspended','expelled','handbookStatus']);
+		if ((discipline !== 'none' && discipline !== 'reprimand' && discipline !== 'warning') || typeof disability !== 'boolean' ||
+			typeof suspended !== 'boolean' || typeof expelled !== 'boolean' || handbookStatus === undefined || !isHandbookAssessmentStatus(handbookStatus)) return invalidRequest();
+		return { ...result,value:{ kind:'assessment_context',facts:{ discipline,disability,suspended,expelled,handbookStatus } } };
 	}
 	if (value.kind !== 'rule') return invalidRequest('Choose an applicable value');
 	requestBody(body.value,['kind','rule','requestedPoints']);
@@ -42,26 +59,48 @@ function readRecordChange(payload: unknown): RequestSchemas['UC22RecordChange'] 
 		requestedPoints:points } };
 }
 
-function readRecognitionCommand(payload: unknown): RecognitionCommand {
-	const body = requestBody(payload,['action','type','decisionToken','verificationBasis','evidenceIds','rule','ruleSelectionBasis',
-		'occurrenceVerification','entitlementBasis','requestedPoints','note']);
+function readNonActivityProofReview(payload:unknown):NonActivityProofReview {
+	const body = requestBody(payload,['recordChange','verificationBasis','evidenceIds']);
+	return { recordChange:readRecordChange(body.recordChange),verificationBasis:requestText(body.verificationBasis),
+		evidenceIds:requestIdList(body.evidenceIds,'numeric') };
+}
+
+const recognitionSelection = ['evidenceIds','rule','occurrenceVerification','recognitionProof'];
+
+function readRecognitionReview(body: Record<string,unknown>): RecognitionReview {
 	const rule = requestBody(body.rule,['policyKey','ruleKey']);
 	const occurrence = requestBody(body.occurrenceVerification,['occurredAt','verificationBasis','sourceReference','requiredSessionsMet','firstRoundCompleted']);
 	if (occurrence.requiredSessionsMet !== undefined && typeof occurrence.requiredSessionsMet !== 'boolean') return invalidRequest();
 	if (occurrence.firstRoundCompleted !== undefined && typeof occurrence.firstRoundCompleted !== 'boolean') return invalidRequest();
 	const evidenceIds = requestIdList(body.evidenceIds,'numeric');
 	if (!evidenceIds.length) return invalidRequest('Select evidence from the reviewed revision');
-	const points = body.requestedPoints;
-	if (points !== undefined && (typeof points !== 'number' || !Number.isSafeInteger(points))) return invalidRequest('Provide a permitted integer value');
+	let recognitionProof:RecognitionCommand['recognitionProof'];
+	if (body.recognitionProof !== undefined) {
+		const proof = requestBody(body.recognitionProof,['evidenceId','externalSubjectVerified','eligible','facts','achievementReference']);
+		if (proof.externalSubjectVerified !== true || proof.eligible !== true || !proof.facts ||
+			typeof proof.facts !== 'object' || Array.isArray(proof.facts)) return invalidRequest();
+		recognitionProof = { evidenceId:requestText(proof.evidenceId,19),externalSubjectVerified:true,eligible:true,
+			facts:proof.facts as NonNullable<RecognitionCommand['recognitionProof']>['facts'],
+			achievementReference:optionalRequestText(proof.achievementReference,200) };
+	}
 	return {
-		kind:'approve',recognition:true,decisionToken:requestText(body.decisionToken,512),evidenceIds,
-		verificationBasis:requestText(body.verificationBasis),ruleSelectionBasis:requestText(body.ruleSelectionBasis),
-		entitlementBasis:requestText(body.entitlementBasis),note:optionalRequestText(body.note,16_000),requestedPoints:points,
+		evidenceIds,
+		...(recognitionProof && { recognitionProof }),
 		rule:{ policyKey:requestText(rule.policyKey,256),ruleKey:requestText(rule.ruleKey,256) },
 		occurrenceVerification:{ occurredAt:optionalRequestText(occurrence.occurredAt),
 			verificationBasis:requestText(occurrence.verificationBasis),sourceReference:optionalRequestText(occurrence.sourceReference),
 			requiredSessionsMet:occurrence.requiredSessionsMet,firstRoundCompleted:occurrence.firstRoundCompleted },
 	};
+}
+
+function readRecognitionCommand(payload: unknown): RecognitionCommand {
+	const body = requestBody(payload,[...recognitionSelection,'action','type','decisionToken','verificationBasis','ruleSelectionBasis',
+		'entitlementBasis','requestedPoints','note']);
+	const points = body.requestedPoints;
+	if (points !== undefined && (typeof points !== 'number' || !Number.isSafeInteger(points))) return invalidRequest('Provide a permitted integer value');
+	return { ...readRecognitionReview(body),kind:'approve',recognition:true,decisionToken:requestText(body.decisionToken,512),
+		verificationBasis:requestText(body.verificationBasis),ruleSelectionBasis:requestText(body.ruleSelectionBasis),
+		entitlementBasis:requestText(body.entitlementBasis),note:optionalRequestText(body.note,16_000),requestedPoints:points };
 }
 
 export class RequestReviewService {
@@ -168,7 +207,8 @@ export class RequestReviewService {
 			? await this.recognition.review(db,head,assignment,false) : undefined;
 		const actions: RequestSchemas['ManagerDetail']['actions'] = head.status === 'under_review' ? ['ask','reject']
 			: head.status === 'additional_information_required' ? ['reject'] : [];
-		if (scoring?.decisionToken && scoring.relatedSourceState === 'missing' || nonActivity?.canApprove || recognition?.decisionToken) actions.push('approve');
+		if (scoring?.decisionToken && scoring.relatedSourceState === 'missing' || nonActivity?.canApprove ||
+			recognition?.decisionToken || recognition?.recognitionProofRequired && recognition.policyChoices?.length) actions.push('approve');
 		return { request:await this.card(db,head),description:base.description,revisions:base.revisions,
 			prompts:await this.reads.managerPrompts(db,head),subjectDetails:base.subjectDetails,
 			...(base.decision ? { decision:base.decision } : {}),
@@ -181,6 +221,23 @@ export class RequestReviewService {
 				...(row.actor && row.actorLabel ? { assignedBy:{id:row.actor,label:row.actorLabel} } : {}),
 				...(row.reason ? { endedReason:row.reason } : {}),
 			})) };
+	}
+	async previewProof(actor:string,id:string,version:number,payload:unknown) {
+		const { recognition,nonActivityApproval,bindScoringScope } = this;
+		if (!bindScoringScope) return requestNotFound();
+		return withFacultyReviewSnapshot(this.pool,async db => {
+			requireRequestActor(await readRequestActor(db,actor),'manager','appeal.review');
+			const { head,assignment } = await this.assigned(db,actor,id);
+			if (head.version !== version) throw new RequestError(412,'PRECONDITION_FAILED','Reload the current request');
+			if (!await bindScoringScope(db,head,assignment,true)) return requestNotFound();
+			if (head.kind === 'external_recognition' && recognition) {
+				return recognition.preview(db,head,assignment,readRecognitionReview(requestBody(payload,recognitionSelection)));
+			}
+			if (head.kind === 'non_activity_score_appeal' && nonActivityApproval) {
+				return nonActivityApproval.preview(db,head,assignment,readNonActivityProofReview(payload));
+			}
+			return requestNotFound();
+		});
 	}
 }
 

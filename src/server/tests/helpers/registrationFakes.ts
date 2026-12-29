@@ -12,7 +12,9 @@ export interface FakeActivity {
 	registrationOpensAt: Date, registrationClosesAt: Date,
 	waitlistEnabled: boolean, cancellationDeadline: Date | null, minSessionsRequired: number | null,
 	sessions: { id: string, startsAt: Date, endsAt: Date, location: string | null, capacity: number | null }[],
-	eligibleFacultyIds: string[], eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, eligibleYears?: number[], managers: string[]
+	eligibleFacultyIds: string[], eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, eligibleYears?: number[], managers: string[],
+	/** specs/011: program ids that may register (absent or empty: every program). */
+	eligibleProgramIds?: string[]
 }
 
 export interface FakeRegistration {
@@ -50,7 +52,7 @@ export function fakeActivity(overrides: Partial<FakeActivity> & { id: string }):
 		waitlistEnabled: false,
 		cancellationDeadline: null,
 		minSessionsRequired: null,
-		sessions: [{ id: String(sessionSeq++), startsAt: at(24 * 10), endsAt: at(24 * 10 + 3), location: 'Hall A', capacity: null }],
+		sessions: [{ id: String(sessionSeq++), startsAt: at(24 * 10), endsAt: at(24 * 10 + 3), location: 'Hall A', capacity: overrides.capacity === undefined ? 10 : overrides.capacity }],
 		eligibleFacultyIds: [],
 		managers: ['manager'],
 		...overrides
@@ -58,7 +60,7 @@ export function fakeActivity(overrides: Partial<FakeActivity> & { id: string }):
 }
 
 export const STUDENTS: StudentRecord[] = [
-	{ userId: 'student', fullName: 'Nguyen Van An', email: 'an@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2024 },
+	{ userId: 'student', fullName: 'Nguyen Van An', email: 'an@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2024, programId: '4' },
 	{ userId: 'student2', fullName: 'Tran Thi Binh', email: 'binh@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2023 },
 	{ userId: 'student3', fullName: 'Le Van Cuong', email: 'cuong@student.hcmus.edu.vn', facultyId: 'MATH', facultyName: 'Mathematics', enrollmentYear: 2024 },
 	{ userId: 'student4', fullName: 'Pham Thi Dung', email: 'dung@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2025 }
@@ -69,6 +71,8 @@ export class FakeRegistrationStore implements RegistrationStore {
 	students: StudentRecord[];
 	state: State = { registrations: [], notifications: [], audit: [], nextId: 1, nextQueue: 1 };
 	fail = false;
+	/** UI-009: `activityId/userId` pairs whose student program has no HK3 while the activity runs only in one. */
+	missingTerms = new Set<string>();
 	/** Fails the next write inside a transaction (simulates a save failure mid-transaction). */
 	failNextWrite = false;
 	private queue: Promise<unknown> = Promise.resolve();
@@ -117,7 +121,8 @@ export class FakeRegistrationStore implements RegistrationStore {
 			sessions: [...a.sessions].sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime()).map((s) => ({
 				...s, confirmedCount: confirmed.filter((r) => r.sessionIds.includes(s.id)).length
 			})),
-			eligibleFaculties: a.eligibleFacultyIds.map((id) => ({ id, name: `Faculty ${id}` }))
+			eligibleFaculties: a.eligibleFacultyIds.map((id) => ({ id, name: `Faculty ${id}` })),
+			eligiblePrograms: (a.eligibleProgramIds ?? []).map((id) => ({ id, name: `Program ${id}` }))
 		};
 	}
 
@@ -150,6 +155,10 @@ export class FakeRegistrationStore implements RegistrationStore {
 		this.check();
 		const s = this.students.find((x) => x.userId === userId);
 		return s ? { ...s } : null;
+	}
+	async missingTerm(activityId: string, userId: string): Promise<'HK3' | null> {
+		this.check();
+		return this.missingTerms.has(`${activityId}/${userId}`) ? 'HK3' : null;
 	}
 	async isManager(managerId: string, activityId: string) {
 		this.check();
@@ -200,8 +209,10 @@ export class FakeRegistrationStore implements RegistrationStore {
 		const store = this;
 		const find = (id: string) => store.state.registrations.find((r) => r.id === id);
 		return {
+			async isManager(id) { return store.isManager(id, activityId); },
 			async activity() { return store.findActivity(activityId); },
 			async student(userId: string) { return store.findStudent(userId); },
+			async missingTerm(userId: string) { return store.missingTerm(activityId, userId); },
 			async activeRegistration(userId: string) {
 				const r = store.state.registrations.find((x) => x.activityId === activityId && x.userId === userId && ACTIVE_STATUSES.includes(x.status));
 				return r ? store.toRecord(r) : null;

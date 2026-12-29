@@ -56,7 +56,21 @@ export function useRegisterAction({
   const [conflict, setConflict] = useState<{ joinWaitlist: boolean; problem: RegistrationProblem } | null>(null);
   const [busy, setBusy] = useState(false);
 
+
   const choose = decision.kind === "register" && decision.chooseSessions;
+
+  // Remove selected sessions that are no longer available.
+  if (model !== null) {
+    const availableSessionIds = sessionIds.filter((id) =>
+      model.sessions.some((session) => session.id === id && !session.isFull),
+    );
+
+    if (availableSessionIds.length !== sessionIds.length) {
+      setSessionIds(availableSessionIds);
+      setConfirming(null);
+      setConflict(null);
+    }
+  }
 
   function describe(result: RegisterResult): string {
     const { status, queuePosition } = result.registration;

@@ -25,14 +25,16 @@ let closed = false;
 let hidden = false;
 let wasPublished = true;
 let extraCatalogItems: ActivityDiscoverySummary[] = [];
+// Topic, score criterion and registration status are multi-value filters (arrays); the others stay single values.
+const oneOf = (wanted: unknown, actual: unknown) => wanted === undefined || (Array.isArray(wanted) ? wanted.includes(actual) : wanted === actual);
 const store = {
-	list: async (userId: string, filters: Record<string,string>, _activityId?: string, paging?: { offset: number; limit: number }) => {
+	list: async (userId: string, filters: Record<string,any>, _activityId?: string, paging?: { offset: number; limit: number }) => {
 		if (fail) throw new Error('db unavailable');
 		if (filters.facultyId === 'UNKNOWN') throw new InvalidDiscoveryFilter('facultyId', 'Unknown faculty');
 		const capacity=activity.capacity;
 		const isVisible=activity.activityStatus==='published'||activity.activityStatus==='ongoing'||activity.activityStatus==='completed';
 		const matchesSemester=!filters.semester||activity.semesters.some(s=>String(s.id)===filters.semester||s.name===filters.semester);
-		const primary = isVisible && (!filters.q || activity.title.toLowerCase().includes(filters.q.toLowerCase()) || activity.organization.toLowerCase().includes(filters.q.toLowerCase())) && (!filters.category || activity.category === filters.category) && matchesSemester && (!filters.facultyId || filters.facultyId==='F1') && (!filters.date || filters.date==='2026-12-10') && (!filters.location || activity.location===filters.location) && (!filters.topic || activity.topic===filters.topic) && (!filters.scoreCriterionId || activity.score.criterionId===filters.scoreCriterionId) && (!filters.registrationStatus || (closed?'closed':activity.registrationState)===filters.registrationStatus) ? [{ ...activity, capacity, availableSeats:capacity===null?null:Math.max(0,capacity-activity.confirmedCount),isFollowed: userId==='student'?followed:null }] : [];
+		const primary = isVisible && (!filters.q || activity.title.toLowerCase().includes(filters.q.toLowerCase()) || activity.organization.toLowerCase().includes(filters.q.toLowerCase())) && (!filters.category || activity.category === filters.category) && matchesSemester && (!filters.facultyId || filters.facultyId==='F1') && (!filters.date || filters.date==='2026-12-10') && (!filters.location || activity.location===filters.location) && oneOf(filters.topic,activity.topic) && oneOf(filters.scoreCriterionId,activity.score.criterionId) && oneOf(filters.registrationStatus,closed?'closed':activity.registrationState) ? [{ ...activity, capacity, availableSeats:capacity===null?null:Math.max(0,capacity-activity.confirmedCount),isFollowed: userId==='student'?followed:null }] : [];
 		const all = [...primary, ...extraCatalogItems];
 		return paging ? all.slice(paging.offset, paging.offset + paging.limit) : all;
 	},

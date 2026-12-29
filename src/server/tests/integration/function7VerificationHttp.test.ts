@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deadline } from '../helpers/function7Fixtures.ts';
-import { databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
+import { databaseUrl, disposableFunction7Database, disposableFunction7ActivityDatabase } from '../helpers/function7Postgres.ts';
 import { function7Http } from '../helpers/function7Http.ts';
 import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
 import { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
@@ -112,7 +112,7 @@ test('UC-21 export stays authorized, latest-only and immutable through reconfirm
 });
 
 test('revised proposal waits for every saved list and evaluates the complete Confirmed population', { skip: !databaseUrl }, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	const http = await function7Http(db.pool);
 	t.after(() => http.close());
@@ -149,7 +149,7 @@ test('revised proposal waits for every saved list and evaluates the complete Con
 });
 
 test('whole-activity digest changes on off-page identity, links, threshold, configuration, policy and award evidence', { skip: !databaseUrl }, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	const http = await function7Http(db.pool);
 	t.after(() => http.close());
@@ -299,7 +299,7 @@ test('single-session and flexible-window activities use actual saved lists and o
 });
 
 test('real review requires activity completion, counts only valid Confirmed evidence and preserves the original instant', { skip: !databaseUrl }, async () => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	let now = deadline;
 	const http = await function7Http(db.pool, () => now);
 	try {

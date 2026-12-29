@@ -262,4 +262,17 @@ describe("SettingsPage: planned items (US5)", () => {
     const links = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["#appearance", "#language", "#date-time", "#notifications", "#security", "#restore", "#planned"]);
   });
+
+  it("hides every coming-soon item from the administrator's settings", async () => {
+    setup("admin@example.invalid");
+    await screen.findByRole("region", { name: "Security" });
+    expect(screen.queryByRole("region", { name: "Planned" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+    const dateTime = screen.getByRole("region", { name: "Date and time" });
+    expect(within(dateTime).queryByText("Date format")).not.toBeInTheDocument();
+    expect(within(dateTime).queryByText("Time format")).not.toBeInTheDocument();
+    expect(dateTime).toHaveTextContent("First day of week");
+    const links = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).not.toContain("#planned");
+  });
 });

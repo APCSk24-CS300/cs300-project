@@ -4,6 +4,17 @@ import { MAX_ATTACHMENT_BYTES, sniffMime } from '../helper/fileSignature.ts';
 import { readRequestActor, requestNotFound, RequestError, requireRequestActor, requireRequestEvidence, requireRequestOwner,
 	requireRequestSession, type ScopedGrant } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
+import { bindSharedEvidenceScope } from '../repositories/PrivateScoringScope.ts';
+async function bindEvidenceStage(db: PoolClient, actor: string) {
+ const { rows:[mode] }=await db.query<{ shared:boolean }>("SELECT current_user='app_runtime' AS shared");
+ if (mode.shared) {
+  if (!await bindSharedEvidenceScope(db,{operation:'evidence_stage',actor}))
+   throw new RequestError(503,'SERVICE_UNAVAILABLE','Evidence scope is unavailable');
+ } else {
+  // Compatibility for legacy owner-only fixtures; normal runtime uses signed scope.
+  await db.query("SELECT set_config('myhcmus.request_stage_owner',$1,true)",[actor]);
+ }
+}
 import { currentRequestAssignment, lockRequestReplay, outstandingRequestPrompt, parseRequestId, readManagedRequest,
 	requestFingerprint, requestIsTerminal, saveRequestReplay, type ManagedRequest,
 	type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
@@ -89,7 +100,7 @@ export class RequestEvidenceService {
 		return withTransaction(this.pool, async db => {
 			const actor = await readRequestActor(db, actorId);
 			requireRequestActor(actor, 'student', 'appeal.submit');
-			await db.query("SELECT set_config('myhcmus.request_stage_owner',$1,true)",[actorId]);
+			await bindEvidenceStage(db,actorId);
 			let head: ManagedRequest | undefined;
 			if (target.operation !== 'create') {
 				head = await readManagedRequest(db, target.requestId, true) ?? requestNotFound();
@@ -164,7 +175,13 @@ export class RequestEvidenceService {
 				: undefined;
 			requireRequestEvidence(actor, { actorId, ownerId: head.ownerId, currentAssignee: assignment?.managerId ?? null,
 				terminalOrHistorical: historical, scope: grant, historicalGrant: historical ? grant : undefined });
-			const { rows: [file] } = await db.query<FileMetadata & { available: boolean; payload: Buffer | null }>(
+			if (this.scopedPayload && input.bytes) {
+    const { rows:[mode] }=await db.query<{ shared:boolean }>("SELECT current_user='app_runtime' AS shared");
+    if (mode.shared && !await bindSharedEvidenceScope(db,{operation:'evidence_read',actor:actorId,
+      request:head.id,revision,evidence:identity.id}))
+      throw new RequestError(503,'SERVICE_UNAVAILABLE','Evidence scope is unavailable');
+   }
+   const { rows: [file] } = await db.query<FileMetadata & { available: boolean; payload: Buffer | null }>(
 				`SELECT m.file_name AS "fileName",m.mime_type AS "mimeType",m.size_bytes AS "sizeBytes",
 				 p.evidence_id IS NOT NULL AS available,
 				 CASE WHEN $4 THEN ${this.scopedPayload ? 'public.phase_c_request_payload($5,$1,$2,$3)' : 'p.payload'} END AS payload
@@ -209,7 +226,7 @@ export async function promoteRequestEvidence(db: PoolClient, head: ManagedReques
 		keep.some(id => parseRequestId(id)?.namespace !== 'appeal') || (target.operation === 'create' && keep.length > 0)) {
 		throw new RequestError(422, 'VALIDATION_FAILED', 'Select valid, distinct evidence for the revision');
 	}
-	await db.query("SELECT set_config('myhcmus.request_stage_owner',$1,true)",[head.ownerId]);
+	await bindEvidenceStage(db,head.ownerId);
 	if (keep.length) {
 		const retained = await db.query(`INSERT INTO "ManagedRequestRevisionEvidence"(request_id,revision,evidence_id)
 			SELECT request_id,$3,evidence_id FROM "ManagedRequestRevisionEvidence"

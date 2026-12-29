@@ -69,3 +69,16 @@ export async function attendanceAccess(db: Queryable, actor: string, activityId:
 	if (!assignment.rowCount && !scope.office) return missing();
 	return { ...head, officeOverride: !assignment.rowCount };
 }
+
+export async function hasVerificationNoticeAccess(db: Queryable, actor: string, activityId: string, lock: boolean) {
+	try {
+		const head = await attendanceAccess(db, actor, activityId, lock);
+		if (head.officeOverride || head.status !== 'completed') return false;
+		const { rowCount } = await db.query(`SELECT FROM "Manager" m JOIN "User" u USING (user_id)
+			WHERE m.user_id=$1 AND u.is_active IS TRUE`, [actor]);
+		return rowCount === 1;
+	} catch (error) {
+		if (error instanceof Function7Error && [401, 403, 404].includes(error.status)) return false;
+		throw error;
+	}
+}

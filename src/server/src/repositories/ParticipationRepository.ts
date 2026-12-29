@@ -1,11 +1,11 @@
 import type { PoolClient } from 'pg';
 import { claimActivityAward, inspectActivityAwards, type ActivityAward } from './ActivityAwardRepository.ts';
-import type { VersionParticipant } from './ParticipationListVersionRepository.ts';
+import type { BaseScoreDecision, VersionParticipant } from './ParticipationListVersionRepository.ts';
 import type { PublishedActivityPolicy } from '../services/Function7Policy.ts';
-import { hasActivityBaseRuleLink, recordActivityBaseRuleLink, type ActivityBaseConfiguration } from './ActivityTrainingPolicyRepository.ts';
+import { hasActivityBaseRuleLink, recordActivityBaseRuleLink, type ActivityBaseConfiguration, type DeclarativeActivityConfiguration } from './ActivityTrainingPolicyRepository.ts';
 import { participationCreditEffect } from '../services/ParticipationCredit.ts';
 
-type ConfirmationScoring = ActivityBaseConfiguration |
+type ConfirmationScoring = ActivityBaseConfiguration | DeclarativeActivityConfiguration |
 	{ mode: 'legacy_numeric'; semesterId: string; legacy: PublishedActivityPolicy };
 type Participation = { id: string; registrationId: string; studentId: string; invalidated: boolean };
 export type CreditDisposition = { participationId: string; scoreId: string; origin: 'participation' | 'internal_appeal';
@@ -16,6 +16,7 @@ type Reconciliation = {
 	participation: Participation | undefined;
 	previous: boolean;
 	eligible: boolean;
+	scoreEligible: boolean;
 	award: ActivityAward;
 	credit: ReturnType<typeof participationCreditEffect>;
 };
@@ -38,7 +39,7 @@ export async function hasConsistentAdjustments(db: Pick<PoolClient,'query'>, awa
 }
 
 export async function planParticipationReconciliation(db: PoolClient, activityId: string, scoring: ConfirmationScoring,
-	eligible: VersionParticipant[], previous: VersionParticipant[]): Promise<Reconciliation[] | null> {
+	eligible: VersionParticipant[], previous: VersionParticipant[], scores?: BaseScoreDecision[], priorScores?: BaseScoreDecision[]): Promise<Reconciliation[] | null> {
 	const { rows } = await db.query<Participation>(`SELECT p.participation_id::text AS id,
 		p.registration_id::text AS "registrationId", r.user_id AS "studentId", p.invalidated_at IS NOT NULL AS invalidated
 		FROM "Participation" p JOIN "Registration" r USING (registration_id) WHERE r.activity_id=$1`, [activityId]);
@@ -54,33 +55,42 @@ export async function planParticipationReconciliation(db: PoolClient, activityId
 	const previousByStudent = new Map(previous.map(row => [row.student.studentNumber, row.student.registrationId]));
 	const studentIds = [...new Set([...eligibleByStudent.keys(), ...previousByStudent.keys(), ...activeByStudent.keys()])].sort();
 	const policy = scoring.legacy;
-	const awards = await inspectActivityAwards(db, activityId, studentIds, policy);
+	const declarative = scoring.mode === 'declarative_activity';
+	const effective = new Set(scores?.filter(item => item.state === 'effective' && Number(item.points) > 0).map(item => item.studentId));
+	const previouslyEffective = new Set(priorScores?.filter(item => item.state === 'effective' && Number(item.points) > 0).map(item => item.studentId));
+	const awards = await inspectActivityAwards(db, activityId, studentIds, policy ?? undefined);
 	const plan: Reconciliation[] = [];
 	for (const studentId of studentIds) {
 		const next = eligibleByStudent.get(studentId);
 		const prior = previousByStudent.get(studentId);
 		const award = awards.get(studentId)!;
-		if (award.kind === 'unattributed' || award.kind === 'quarantined') return null;
+		const opaque = award.kind === 'unattributed' || award.kind === 'quarantined';
+		if (!declarative && opaque) return null;
 		const registrationId = next ?? prior;
 		const active = activeByStudent.get(studentId) ?? [];
 		// An active legacy participation outside the official version needs independent provenance.
 		if (!registrationId) {
+			if (declarative && opaque) continue;
 			if (award.kind !== 'claimed' || award.origin !== 'internal_appeal' || active.some(row => row.registrationId !== award.registrationId)) return null;
 			continue;
 		}
 		const participation = byRegistration.get(registrationId);
-		if ((prior && (prior !== registrationId || !participation || participation.invalidated || (policy && award.kind !== 'claimed'))) ||
-			(award.kind === 'unclaimed' && participation && (policy || (!prior && !participation.invalidated))) ||
+		if ((prior && (prior !== registrationId || !participation || participation.invalidated || (!declarative && policy && award.kind !== 'claimed'))) ||
+			(award.kind === 'unclaimed' && participation && (!declarative && policy || (!prior && !participation.invalidated))) ||
 			(award.kind === 'claimed' && award.origin === 'participation' && award.registrationId !== registrationId) ||
 			active.some(row => row.registrationId !== registrationId &&
 				(award.kind !== 'claimed' || award.origin !== 'internal_appeal' || row.registrationId !== award.registrationId))) return null;
-		if (!policy && award.kind === 'claimed' && award.origin === 'participation') return null;
+		if (!declarative && !policy && award.kind === 'claimed' && award.origin === 'participation') return null;
 		if (scoring.mode === 'required_numeric_base' && award.kind === 'claimed' && award.origin === 'participation' &&
 			!await hasActivityBaseRuleLink(db, award.scoreId, scoring)) return null;
-		const credit = participationCreditEffect(award, next !== undefined);
+		const scoreEligible = next !== undefined && (!declarative || effective.has(studentId));
+		let credit = participationCreditEffect(award,scoreEligible,declarative ? previouslyEffective.has(studentId) : undefined);
 		if (credit.kind === 'blocked' || (award.kind === 'claimed' && award.hasScoreChanges &&
-			!await hasConsistentAdjustments(db, award.scoreId, activityId, studentId, policy?.fixedPoints))) return null;
-		plan.push({ studentId, registrationId, participation, previous: prior !== undefined, eligible: next !== undefined, award, credit });
+			!await hasConsistentAdjustments(db, award.scoreId, activityId, studentId, policy?.fixedPoints))) {
+			if (!declarative || scoreEligible) return null;
+			credit = { kind:'none' };
+		}
+		plan.push({ studentId, registrationId, participation, previous: prior !== undefined, eligible: next !== undefined, scoreEligible, award, credit });
 	}
 	return plan;
 }
@@ -91,11 +101,12 @@ export async function applyParticipationReconciliation(db: PoolClient, activityI
 	const counts = { addedParticipants: 0, removedParticipants: 0, unchangedParticipants: 0,
 		awardedCredits: 0, reactivatedCredits: 0, excludedDependentCredits: 0, retainedIndependentCredits: 0 };
 	const credits: CreditDisposition[] = [];
-	for (const { studentId, registrationId, participation, previous, eligible, award, credit } of plan) {
+	for (const { studentId, registrationId, participation, previous, eligible, scoreEligible, award, credit } of plan) {
 		if (award.kind === 'claimed' && award.origin === 'internal_appeal') counts.retainedIndependentCredits++;
 		if (credit.kind === 'reactivate') counts.reactivatedCredits++;
 		if (!eligible) {
-			if (!participation || (credit.kind !== 'invalidate' && credit.kind !== 'retain' && (policy || credit.kind !== 'none'))) {
+			if (!participation || (credit.kind !== 'invalidate' && credit.kind !== 'retain' &&
+				(scoring.mode !== 'declarative_activity' && policy || credit.kind !== 'none'))) {
 				throw new Error('The official participant or credit is missing');
 			}
 			await db.query(`UPDATE "Participation" SET invalidated_at=$2 WHERE participation_id=$1`, [participation.id, confirmedAt]);
@@ -117,11 +128,12 @@ export async function applyParticipationReconciliation(db: PoolClient, activityI
 			participationId = created.id;
 		}
 		if (!participationId) throw new Error('The planned participation was not stored');
-		if (award.kind === 'claimed' && (credit.kind === 'retain' || credit.kind === 'reactivate')) {
+		if (award.kind === 'claimed' && (credit.kind === 'retain' || credit.kind === 'reactivate' || credit.kind === 'invalidate')) {
 			credits.push({ participationId, scoreId: award.scoreId, origin: award.origin, effect: credit.kind });
+			if (credit.kind === 'invalidate') counts.excludedDependentCredits++;
 			continue;
 		}
-		if (!policy) continue;
+		if (!policy || !scoreEligible) continue;
 		if (award.kind !== 'unclaimed') throw new Error('The planned credit effect is unavailable');
 		const claimed = await claimActivityAward(db, { activityId, studentId }, policy, { origin: 'participation' }, async client => {
 			const { rows: [score] } = await client.query<{ id: string }>(`INSERT INTO "TrainingScore" (participation_id,
@@ -133,7 +145,7 @@ export async function applyParticipationReconciliation(db: PoolClient, activityI
 		if (claimed.kind !== 'claimed' || claimed.origin !== 'participation' || claimed.registrationId !== registrationId) {
 			throw new Error('The planned activity credit could not be claimed');
 		}
-		if (scoring.mode === 'required_numeric_base') await recordActivityBaseRuleLink(db, claimed.scoreId, scoring);
+		if (scoring.mode === 'required_numeric_base' || scoring.mode === 'declarative_activity') await recordActivityBaseRuleLink(db, claimed.scoreId, scoring);
 		credits.push({ participationId, scoreId: claimed.scoreId, origin: claimed.origin, effect: 'awarded' });
 		counts.awardedCredits++;
 	}

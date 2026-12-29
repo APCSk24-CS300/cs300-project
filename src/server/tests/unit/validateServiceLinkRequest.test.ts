@@ -49,6 +49,14 @@ test('length and range limits', () => {
 	assert.deepEqual(codes(validateCreateServiceLink({ name: 'n'.repeat(100), url: 'https://a.edu', displayOrder: -1 })), ['displayOrder:OUT_OF_RANGE']);
 });
 
+test('values exactly at the limits are accepted; a URL one character over is TOO_LONG', () => {
+	const url2048 = `https://a.edu/${'x'.repeat(2048 - 'https://a.edu/'.length)}`;
+	assert.equal(url2048.length, 2048);
+	const r = validateCreateServiceLink({ name: 'n'.repeat(100), url: url2048, description: 'd'.repeat(500), displayOrder: 9999, reason: 'r'.repeat(200) });
+	assert.ok(r.ok, JSON.stringify(codes(r)));
+	assert.deepEqual(codes(validateCreateServiceLink({ name: 'A', url: `${url2048}x` })), ['url:TOO_LONG']);
+});
+
 test('body must be an object', () => {
 	for (const body of [null, [], 'x', 3]) assert.deepEqual(codes(validateCreateServiceLink(body)), ['(body):INVALID_TYPE']);
 });
@@ -59,6 +67,7 @@ test('update needs at least one field', () => {
 	assert.equal(r.errors[0]!.code, 'EMPTY_UPDATE');
 	const onlyReason = validateUpdateServiceLink({ reason: 'x' });
 	assert.ok(!onlyReason.ok);
+	assert.equal(onlyReason.errors[0]!.code, 'EMPTY_UPDATE', 'a reason alone changes nothing');
 });
 
 test('update validates only the fields sent', () => {

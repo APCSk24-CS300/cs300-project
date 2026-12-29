@@ -41,6 +41,7 @@ export async function participationEvidence(db: PoolClient, activityId: string) 
 type Student = { registrationId: string; studentNumber: string; studentName: string };
 
 export interface ProposalEvidence {
+	baseScoreFence?: string;
 	ownerEligibility?: { revision: string; required: { registrationId: string; sessionIds: string[]; met: boolean }[] };
 	activity: { activityId: string; minimum: number | null; scoringSemesterId: string | null };
 	completion: { auditId: string; completedAt: string | null }[];

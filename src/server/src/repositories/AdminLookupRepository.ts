@@ -1,3 +1,4 @@
+import { localizedName } from '../helper/localizedName.ts';
 import type { Pool } from 'pg';
 import type { AdminLookupStore, AdminOrganization, AdminSemester, OrganizationQuery, OrganizationType } from '../types/AdminLookup.ts';
 import { semesterContainsToday } from './SemesterRepository.ts';
@@ -42,14 +43,20 @@ export class AdminLookupRepository implements AdminLookupStore {
 		const params: unknown[] = [];
 		const where: string[] = [];
 		const bind = (v: unknown) => { params.push(v); return `$${params.length}`; };
-		if (q.search) where.push(`name ILIKE ${bind(likePattern(q.search))} ESCAPE '\\'`);
+		if (q.search) { const p = bind(likePattern(q.search)); where.push(`(name ILIKE ${p} ESCAPE '\\' OR name_vi ILIKE ${p} ESCAPE '\\' OR name_en ILIKE ${p} ESCAPE '\\' OR code ILIKE ${p} ESCAPE '\\')`); }
 		if (q.type) where.push(`type = ${bind(q.type)}`);
 		if (q.isActive !== undefined) where.push(`is_active = ${bind(q.isActive)}`);
 		const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
 		const total = await this.pool.query<{ n: string }>(`SELECT COUNT(*) AS n FROM "Organization" ${clause}`, [...params]);
-		const { rows } = await this.pool.query<{ id: string, name: string, type: string, active: boolean, parent: string | null }>(
-			`SELECT organization_id::text AS id, name, type, is_active AS active, parent_organization_id::text AS parent FROM "Organization" ${clause}
+		const { rows } = await this.pool.query<{ id: string, name: string, type: string, active: boolean, parent: string | null, code: string | null,
+			name_vi: string | null, name_en: string | null, faculty_id: string | null, version: number, updated_at: Date }>(
+			`SELECT organization_id::text AS id, name, type, is_active AS active, parent_organization_id::text AS parent, code, name_vi, name_en, faculty_id,
+			        version, updated_at FROM "Organization" ${clause}
 			 ORDER BY lower(name), organization_id LIMIT ${bind(q.limit)} OFFSET ${bind((q.page - 1) * q.limit)}`, params);
-		return { items: rows.map(r => ({ id: r.id, name: r.name, type: r.type as OrganizationType, isActive: r.active, parentOrganizationId: r.parent ?? null })), totalItems: Number(total.rows[0].n) };
+		return { items: rows.map(r => ({
+			id: r.id, name: localizedName({ vi: r.name_vi, en: r.name_en }, q.locale ?? 'vi', null, r.name), type: r.type as OrganizationType, isActive: r.active,
+			parentOrganizationId: r.parent ?? null, code: r.code, nameVi: r.name_vi, nameEn: r.name_en, facultyId: r.faculty_id, version: r.version,
+			updatedAt: r.updated_at?.toISOString()
+		})), totalItems: Number(total.rows[0].n) };
 	}
 }

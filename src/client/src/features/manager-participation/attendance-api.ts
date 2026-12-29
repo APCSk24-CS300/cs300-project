@@ -28,6 +28,7 @@ type PreviewView = AttendancePreviewData["view"];
 const root = "/manager/attendance-result";
 const activities = root + "/activities";
 const activityPath = (id: string) => activities + "/" + encodeURIComponent(id);
+const scoringPath = (id: string) => `/manager/activities/${encodeURIComponent(id)}/training-policy`;
 const sessionPath = (id: string, session: string) => activityPath(id) + "/sessions/" + encodeURIComponent(session);
 const previewPath = (id: string) => root + "/previews/" + encodeURIComponent(id);
 const query = (values: Record<string, string | number | boolean | undefined>) => {
@@ -64,6 +65,8 @@ export const attendanceApi = {
     unwrap(await api.get<Envelope<AttendanceActivity>>(activityPath(activityId))),
   proposal: (activityId: string, page: number) =>
     tagged<Schema["UC21Proposal"]>(activityPath(activityId) + "/proposal" + query({ page, limit: 10 })),
+  scoringOptions: async (activityId: string) =>
+    unwrap(await api.get<Envelope<Schema["ActivityTrainingPolicyOptions"]>>(scoringPath(activityId))),
   versions: async (activityId: string, page: number) =>
     unwrap(await api.get<Envelope<Schema["UC21Versions"]>>(activityPath(activityId) + "/versions" + query({ page, limit: 10 }))),
   version: async (activityId: string, version: number, page: number) =>

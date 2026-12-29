@@ -18,6 +18,8 @@ export interface ActivitySession extends SelectedSession {
   confirmedCount: number;
   isFull: boolean;
   accessMode?: "online"|"offline"|"hybrid"; accessLink?: string|null;
+  /** specs/011: the structured room; `location` stays the composed label. */
+  roomId?: string|null; room?: import("@/features/reference-data/types/reference-data").SessionRoom|null;
 }
 
 export interface MyRegistrationRef {
@@ -53,6 +55,8 @@ export interface ActivityRegistrationDetail extends OpenActivity {
   /** Empty means every faculty may register. */
   eligibleFaculties: { id: string; name: string }[];
   eligible: boolean | null;
+  /** UI-009: why `eligible` is false when it is not a participation filter of the activity. */
+  ineligibleReason?: "TERM_NOT_IN_PROGRAM" | null;
   sessions: ActivitySession[];
   /** Sessions can be chosen when there is more than one. */
   hasSelectableSessions: boolean;
@@ -63,10 +67,15 @@ export interface ActivityRegistrationDetail extends OpenActivity {
   semester?: {id:number;name:string;startsAt:Date;endsAt:Date};
   semesters?: {id:number;name:string;startsAt:Date;endsAt:Date}[];
   scoringSemester?: {id:number;name:string}|null;
+  /** specs/011: empty or absent = every program; the scoring term of the signed-in student, or why it is unknown. */
+  eligiblePrograms?: { id: string; name: string }[];
+  scoringTerm?: import("@/features/reference-data/types/reference-data").ResolvedTerm|null;
+  scoringTermReason?: import("@/features/reference-data/types/reference-data").ScoringTermReason|null;
   topic?: "a"|"b"|"neither"; eligibleEnrollmentYears?: number[];
   minAttendedSessions?: number|null;
   score?: {basePoints:number;criterionId:string;criterion:string}|null;
   announcements?: {id:string;title:string;body:string;publishedAt:Date}[]; isFollowed?: boolean|null;
+  files?: {attachmentId:string;fileName:string;sizeBytes:number}[];
 }
 
 export interface MyRegistration {

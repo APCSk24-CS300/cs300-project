@@ -6,10 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "test": "node --test \"tests/**/*.test.ts\"",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "start": "tsx src/index.ts",
     "start:handbook-demo": "tsx src/localHandbookDemo.ts",
     "ai:index": "tsx scripts/indexKnowledge.ts",
+    "redteam": "tsx scripts/redteamLive.ts",
+    "ai:tool-eval": "tsx scripts/toolChoiceEval.ts",
     "generate-docs": "typedoc"
   },
   "keywords": [],
@@ -22,7 +24,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/pdfkit": "^0.17.7",
-    "ajv": "8.20.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "yaml": "2.9.1"
@@ -30,6 +31,7 @@
   "dependencies": {
     "@google/genai": "3.7.0",
     "@types/pg": "^8.23.1",
+    "ajv": "8.20.0",
     "bcrypt": "^6.0.0",
     "body-parser": "^2.3.0",
     "busboy": "1.6.0",

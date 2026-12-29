@@ -1,11 +1,17 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/libs/api-client";
+import { pickCriterion } from "../participation-shared/criterion-test-utils";
 import { RecognitionForm } from "./RecognitionForm";
+import { StudentRequestList } from "./StudentRequestList";
+import { StudentRequestDetail } from "./StudentRequestDetail";
 import { StudentRequestActions } from "./StudentRequestActions";
 import { ManagerRequestReview } from "./ManagerRequestReview";
 import { requestsApi, type RequestDetail, type RequestReceipt, type RequestSchemas } from "./requests-api";
+import { workflowCopy } from "./workflow-copy";
+import { refreshTestLocale } from "../../../tests/intl";
+function changeLanguage(locale: "vi" | "en") { document.cookie = `locale=${locale}; Path=/`; act(() => refreshTestLocale()); }
 
 const recordedAt = "2026-12-08T12:00:00Z";
 const detail: RequestDetail = {
@@ -40,13 +46,95 @@ it("localizes a reviewed Recognition rule while retaining the Handbook identifie
   await user.click(await screen.findByRole("button",{name:"Open for review"}));
   const approve=await screen.findByRole("option",{name:"Approve scoring"});
   await user.selectOptions(approve.closest("select")!,approve.getAttribute("value")!);
-  const choice=await screen.findByRole("option",{name:"First round"});
-  const select=choice.closest("select")!;
-  await user.selectOptions(select,rule.ruleKey);
-  await user.selectOptions(screen.getByLabelText("Language"),"vi");
-  expect(within(select).getByRole("option",{name:"Vòng đầu"})).toBeVisible();
-  expect(select).toHaveValue(rule.ruleKey);
+  await pickCriterion(screen,workflowCopy.en.policyRule,rule.ruleKey);
+  expect(screen.getByLabelText(workflowCopy.en.policyRule)).toHaveTextContent("1.6 – First round");
+  expect(screen.queryByLabelText("Language")).not.toBeInTheDocument();
+  changeLanguage("vi");
+  expect(screen.getByLabelText(workflowCopy.vi.policyRule)).toHaveTextContent("1.6 – Vòng đầu");
   expect(context).toHaveBeenCalledTimes(1);
+});
+
+it("previews explicit Recognition proof before approval and clears the token when a fact changes", async () => {
+  const user=userEvent.setup();
+  const d=workflowCopy.en;
+  const rule={policyKey:"fixture-policy",ruleKey:"3.1.university-or-higher"};
+  const assigned:RequestSchemas["ManagerDetail"]={...detail,request:{...detail.request,status:"under_review",
+    student:{id:"student",label:"Fixture student"},requestEtag:'"1"'},actions:["approve","reject"],assignmentHistory:[],prompts:[],
+    revisions:[{revisionId:"1",number:1,kind:"initial",description:"External competition",recordedAt,proposedRule:null,
+      evidence:[{evidenceId:"20",availability:"available",file:{fileName:"proof.pdf",sizeBytes:200,mimeType:"application/pdf"}}]}]};
+  vi.spyOn(requestsApi,"reviewVersion").mockResolvedValue({view:"open",requestVersion:1});
+  vi.spyOn(requestsApi,"open").mockResolvedValue({kind:"detail",detail:assigned,receipt});
+  vi.spyOn(requestsApi,"reviewContext").mockResolvedValue({view:"review",requestVersion:1,reviewRevisionId:"1",
+    recognitionProofRequired:true,blockerCodes:[],potentialMatches:[],relatedSourceState:"missing",nextCursor:null,
+    duplicateReview:{priorResults:[],comparators:"essential_unavailable"},
+    policyChoices:[{rule,semesterId:"1",label:"Competition",proofFacts:[{id:"competition.firstRoundCompleted",type:"boolean"}]}]});
+  const preview=vi.spyOn(requestsApi,"previewRecognition").mockResolvedValue({decisionToken:"verified-proof",points:10});
+  const act=vi.spyOn(requestsApi,"reviewAction").mockResolvedValue({...receipt,current:{...result,status:"approved"}});
+  render(<ManagerRequestReview requestId="m-1"/>);
+  await user.click(await screen.findByRole("button",{name:"Open for review"}));
+  await user.selectOptions(screen.getByLabelText(d.decision),await screen.findByRole("option",{name:d.approve}));
+  await pickCriterion(screen,d.policyRule,rule.ruleKey);
+  await user.type(screen.getByLabelText(d.basis),"Current attachment checked");
+  await user.type(screen.getByLabelText(d.occurrenceBasis),"Published official results");
+  await user.type(screen.getByLabelText(d.occurrenceReference),"issuer and event");
+  await user.type(screen.getByLabelText(d.occurrenceTime),"2026-09-14T09:00:00+07:00");
+  await user.type(screen.getByLabelText(d.ruleBasis),"University competition");
+  await user.type(screen.getByLabelText(d.entitlementBasis),"Independent eligible award");
+  await user.click(screen.getByRole("checkbox",{name:"proof.pdf"}));
+  await user.click(screen.getByRole("checkbox",{name:d.verifiedExternalSubject}));
+  await user.selectOptions(screen.getByLabelText(d.proofEvidence),"20");
+  const firstRound=screen.getByLabelText(d.firstRoundCompleted);
+  await user.selectOptions(firstRound,"true");
+  const confirm=screen.getByRole("button",{name:"Confirm submission"});
+  expect(confirm).toBeDisabled();
+  const verify=screen.getByRole("button",{name:d.verifyProof});
+  await user.click(verify);
+  expect(await screen.findByText(`${d.policyAward} 10`)).toBeVisible();
+  expect(preview).toHaveBeenCalledWith("m-1",expect.objectContaining({rule,recognitionProof:{evidenceId:"20",externalSubjectVerified:true,eligible:true,
+    achievementReference:undefined,facts:{"competition.firstRoundCompleted":{status:"verified",value:true}}}}),1);
+  await user.selectOptions(firstRound,"false");
+  expect(confirm).toBeDisabled();
+  await user.selectOptions(firstRound,"true");
+  await user.click(confirm);
+  expect(act).toHaveBeenCalledWith("m-1",expect.objectContaining({action:"approve",decisionToken:"verified-proof",requestedPoints:undefined}),expect.any(String),1);
+});
+
+it("previews explicit Non-Activity Appeal proof before sending an exact already-reflected decision", async () => {
+  const user=userEvent.setup();
+  const d=workflowCopy.en;
+  const rule={policyKey:"fixture-policy",ruleKey:"1.1.compliance"};
+  const assigned:RequestSchemas["ManagerDetail"]={...detail,request:{...detail.request,type:"non_activity_score_appeal",status:"under_review",
+    student:{id:"student",label:"Fixture student"},requestEtag:'"1"'},actions:["reject"],assignmentHistory:[],prompts:[],
+    subjectDetails:{type:"non_activity_score_appeal",claim:"missing",policySubject:{subjectRef:"assessment:1.1",kind:"semester_assessment",label:"Compliance"}},
+    revisions:[{revisionId:"1",number:1,kind:"initial",description:"Missing compliance credit",recordedAt,proposedRule:null,
+      evidence:[{evidenceId:"20",availability:"available",file:{fileName:"proof.pdf",sizeBytes:200,mimeType:"application/pdf"}}]}]};
+  vi.spyOn(requestsApi,"reviewVersion").mockResolvedValue({view:"open",requestVersion:1});
+  vi.spyOn(requestsApi,"open").mockResolvedValue({kind:"detail",detail:assigned,receipt});
+  vi.spyOn(requestsApi,"reviewContext").mockResolvedValue({view:"review",requestVersion:1,reviewRevisionId:"1",
+    nonActivityProofRequired:true,blockerCodes:[],potentialMatches:[],relatedSourceState:"recorded",nextCursor:null,
+    duplicateReview:{priorResults:[],comparators:"available"},policyChoices:[{rule,semesterId:"1",label:"Compliance",
+      proofFacts:[{id:"compliance.academicSatisfied",type:"boolean"}]}]});
+  const check=vi.spyOn(requestsApi,"previewScoringProof").mockResolvedValue({decisionToken:"verified-proof",points:15,relatedResultRef:"training-evidence:fixture"});
+  const act=vi.spyOn(requestsApi,"reviewAction").mockResolvedValue({...receipt,current:{...result,status:"rejected"}});
+  render(<ManagerRequestReview requestId="m-1"/>);
+  await user.click(await screen.findByRole("button",{name:"Open for review"}));
+  await user.selectOptions(screen.getByLabelText(d.decision),await screen.findByRole("option",{name:d.alreadyReflected}));
+  await pickCriterion(screen,d.policyRule,rule.ruleKey);
+  await user.type(screen.getByLabelText(d.reason),"A current effective record matches");
+  await user.type(screen.getByLabelText(d.basis),"Verified the current attachment");
+  await user.click(screen.getByRole("checkbox",{name:"proof.pdf"}));
+  await user.click(screen.getByRole("checkbox",{name:d.verifiedAppealEligibility}));
+  await user.selectOptions(screen.getByLabelText(d.proofEvidence),"20");
+  await user.selectOptions(screen.getByLabelText("Academic requirements satisfied"),"true");
+  const confirm=screen.getByRole("button",{name:"Confirm submission"});
+  expect(confirm).toBeDisabled();
+  await user.click(screen.getByRole("button",{name:d.verifyProof}));
+  expect(await screen.findByText(`${d.policyAward} 15`)).toBeVisible();
+  expect(check).toHaveBeenCalledWith("m-1",expect.objectContaining({recordChange:expect.objectContaining({operation:"record_missing",
+    value:{kind:"rule",rule},policyProof:expect.objectContaining({evidenceId:"20",eligible:true})})}),1);
+  await user.click(confirm);
+  expect(act).toHaveBeenCalledWith("m-1",expect.objectContaining({disposition:"already_reflected",decisionToken:"verified-proof",
+    relatedResultRef:"training-evidence:fixture"}),expect.any(String),1);
 });
 
 it("shows a closed activity appeal window with bilingual submission controls held disabled", async () => {
@@ -62,9 +150,11 @@ it("shows a closed activity appeal window with bilingual submission controls hel
   expect(await screen.findByText(/Published ineligible result/)).toBeVisible();
   expect(screen.getByText("The appeal window is closed")).toBeVisible();
   expect(screen.getByRole("button",{name:"Review request"})).toBeDisabled();
-  await user.selectOptions(screen.getByLabelText("Language"),"vi");
+  expect(screen.queryByLabelText("Language")).not.toBeInTheDocument();
+  changeLanguage("vi");
   expect(document.cookie).toContain("locale=vi");
   expect(screen.getByText("Đã đóng thời gian khiếu nại")).toBeVisible();
+  expect(screen.getByRole("button",{name:"Kiểm tra đề nghị"})).toBeDisabled();
 });
 
 it("retries an owner edit with its original precondition, key and consumed upload handle", async () => {
@@ -136,4 +226,28 @@ it("submits a missing Activity base award with the reviewed token and selected e
     action:"approve",type:"activity_score_appeal",note:undefined,decisionToken:"verified-token",
     verificationBasis:"Official participation is verified",evidenceIds:["20"],
   },expect.any(String),2);
+});
+
+
+it("uses the owned appeal criterion display in both global locales without a detail fetch per card", async () => {
+  const display = { en:{label:"Research award",description:null},vi:{label:"Giải thưởng nghiên cứu",description:null} };
+  const fetchDetail = vi.spyOn(requestsApi,"detail");
+  vi.spyOn(requestsApi,"list").mockResolvedValue({items:[{...detail.request,type:"non_activity_score_appeal",subjectLabel:"achievement:5.3",subjectDisplay:display}],nextCursor:null});
+  render(<StudentRequestList />);
+  expect(await screen.findByRole("link",{name:"Appeal for criterion 5.3 – Research award"})).toHaveAttribute("href","/student/requests/m-1");
+  changeLanguage("vi");
+  expect(screen.getByRole("link",{name:"Khiếu nại tiêu chí 5.3 – Giải thưởng nghiên cứu"})).toBeVisible();
+  expect(fetchDetail).not.toHaveBeenCalled();
+});
+
+it("renders the recorded revision rule label in both global locales", async () => {
+  vi.spyOn(requestsApi,"detail").mockResolvedValue({...detail,request:{...detail.request,semesterId:null},actions:[],revisions:[{
+    revisionId:"1",number:1,kind:"initial",recordedAt,description:detail.description,
+    proposedRule:{policyKey:"fixture-policy",ruleKey:"5.3.team-or-award"},
+    proposedRuleDisplay:{en:{label:"Research award",description:null},vi:{label:"Giải thưởng nghiên cứu",description:null}},evidence:[]
+  }]});
+  render(<StudentRequestDetail requestId="m-1" />);
+  expect(await screen.findByText(/Suggested criterion · Research award/)).toBeVisible();
+  changeLanguage("vi");
+  expect(screen.getByText(/Giải thưởng nghiên cứu/)).toBeVisible();
 });

@@ -1,8 +1,17 @@
 import { categoryCaps, distinctEntitlementRevision, type ConfiguredAssessment, type PolicyInterpretation, type Rule } from './TrainingPolicyInterpretation.ts';
 import { conflictsOnPolicyOccurrence } from './TrainingPolicyOccurrence.ts';
+import type { PolicyProof } from './TrainingEvidenceProof.ts';
+
+export { boundDeclarativePolicyCategories, classifyDeclarativePolicyScore, evaluateDeclarativeAssessmentCoverage,
+	validateDeclarativePolicyEntry } from './TrainingPolicyDeclarativeEvaluation.ts';
+export type { DeclarativeCandidateContext, DeclarativeEntryResult, DeclarativePolicyEntry, ExactPolicyScore,
+	PolicyUnit, ScopedPolicyAttestation } from './TrainingPolicyDeclarativeEvaluation.ts';
+export { evaluatePolicyPredicates } from './TrainingPolicyFacts.ts';
+export type { PolicyFactId, ScopedPolicyFacts } from './TrainingPolicyFacts.ts';
 
 export type PolicyEntry =
-	| { kind: 'rule'; ruleKey: string; points?: number }
+	| { kind: 'rule'; ruleKey: string; points?: number; policyProof?: PolicyProof; measurement?: string }
+	| { kind: 'fact_attestation'; policyProof: PolicyProof; outcome: import('./TrainingPolicyDeclarativeEvaluation.ts').DeclarativeEntryResult['status'] }
 	| { kind: 'points'; group: string; points: number }
 	| { kind: 'measurement'; group: string; measurement: number }
 	| { kind: 'unknown'; group: string }
@@ -13,6 +22,9 @@ type AcceptedEntry = { kind: 'accepted'; group: string; rule?: Rule; points: num
 type EntryResult = AcceptedEntry | { kind: 'invalid' | 'unsupported'; reason: string };
 
 export function validateTrainingPolicyEntry(policy: PolicyInterpretation, entry: PolicyEntry): EntryResult {
+	if (entry.kind === 'fact_attestation' || entry.kind === 'rule' && entry.policyProof) {
+		return { kind: 'unsupported', reason: 'declarative_proof' };
+	}
 	if (entry.kind === 'orientation') {
 		return policy.assessments.has('orientation') ? { kind: 'accepted', group: 'orientation',
 			points: null, orientation: entry.status } : { kind: 'unsupported', reason: 'orientation' };
@@ -66,6 +78,27 @@ function acceptRule(rule: Rule, supplied?: number): EntryResult {
 }
 
 export type Orientation = 'not_applicable' | 'completed' | 'mandatory_not_completed' | 'unknown';
+
+/**
+ * Calculate the upstream Topic A/B deduction from supplied completion inputs.
+ * Posting rule 6.4 requires reviewed evidence for the specific orientation round.
+ */
+export function civicOrientationDeduction(status: {
+	topicACompleted: boolean;
+	topicBCompletedCount: number;
+	postASubmitted: boolean;
+	requiredTopicBCount?: number;
+}): { ruleKey: '6.4.incomplete-attendance' | '6.4.failed-assessment'; category: 6; points: -20 | -10 } | null {
+	const requiredTopicBCount = status.requiredTopicBCount ?? 2;
+	const missingA = !status.topicACompleted;
+	const missingB = status.topicBCompletedCount < requiredTopicBCount;
+	const missingAssessment = !status.postASubmitted;
+	if (!missingA && !missingB && !missingAssessment) return null;
+	if (missingA && missingB) {
+		return { ruleKey: '6.4.incomplete-attendance', category: 6, points: -20 };
+	}
+	return { ruleKey: '6.4.failed-assessment', category: 6, points: -10 };
+}
 export interface ClassificationContext {
 	discipline: 'none' | 'reprimand' | 'warning';
 	disability: boolean;
@@ -372,7 +405,10 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 			: notAssessed ? 'not_assessed'
 				: fixed || valid.some(effect => effect.points !== null) ? 'available' : valid.length ? 'incomplete' : 'no_records';
 	const total = status === 'available' ? fixed ? assessment!.fixedSemesterPoints : bounded.total : null;
-	return { status, total, categories: bounded.categories, semesterCapExcess: total === null ? null : bounded.semesterCapExcess,
+	const verifiedSubtotal = status === 'incomplete' && valid.some(effect => effect.points !== null) &&
+		issues.every(issue => issue.reason === 'unknown_assessment' || issue.reason.startsWith('missing_assessment:'))
+		? bounded.total : null;
+	return { status, total, verifiedSubtotal, categories: bounded.categories, semesterCapExcess: total === null ? null : bounded.semesterCapExcess,
 		classification: requiresReview ? { status: 'requires_review' as const }
 			: classifyTrainingPolicyScore(total, context, assessment), orientation, issues, breakdown,
 		assessmentStates: new Map(valid.filter(effect => !effect.value.rule || effect.value.rule.scope === 'semester')

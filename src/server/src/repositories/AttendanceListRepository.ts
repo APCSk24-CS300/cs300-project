@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { paged, type PageParams } from '../helper/adminResponses.ts';
 import { completedTransition, reliableCompletion, savedParticipationEvidence } from './ParticipationReviewRepository.ts';
 import { verificationDeadlineInterval } from '../helper/verificationTime.ts';
-import { evaluateSavedParticipation, participationEvidenceKey } from '../services/ParticipationProposal.ts';
+import { matchesOfficialParticipationEvidence } from '../services/ParticipationProposal.ts';
 import { writeAudit } from './AdminAudit.ts';
 import { missing } from '../services/Function7Access.ts';
 
@@ -94,8 +94,7 @@ async function matchingOfficialActivities(db: PoolClient, scope: string, values:
 	const verified: string[] = [];
 	for (const { activity_id, evidence_key } of rows) {
 		const evidence = await savedParticipationEvidence(db, activity_id);
-		if (participationEvidenceKey(evidence) === evidence_key && evaluateSavedParticipation(evidence).hasProposal
-			&& evidence.completion.length === 1 && evidence.completion[0].completedAt) verified.push(activity_id);
+		if (matchesOfficialParticipationEvidence(evidence, evidence_key)) verified.push(activity_id);
 	}
 	return verified;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readDb, updateDb } from "@/mocks/db/store";
-import { ensureManager } from "@/mocks/db/manager-activities";
+import { readDb } from "@/mocks/db/store";
+import { resetAttendanceListMock } from "./function7-attendance-lists";
 import { issueToken } from "@/mocks/utils/token";
 import { assertMatchesContract } from "../../../tests/contract";
 
@@ -19,51 +19,57 @@ async function call(method: string, path: string, status: number, data?: unknown
   return { headers: result.headers, body, etag: result.headers.get("ETag") ?? undefined };
 }
 
-describe("Function 7 mock attendance contract", () => {
-  it("mirrors scope, unavailable evidence, CSV repairs, all precondition outcomes and replay", async () => {
+describe("Function 7 attendance contract after writer cutover", () => {
+  it("maps recorded and missing attendance to the three roster states", async () => {
+    const recorded = (await call("GET", "/manager/activities/ACT-1/sessions/s-ACT-1/attendance", 200)).body.data;
+    expect(recorded.roster.items.map((row: { attendanceState: string }) => row.attendanceState).sort())
+      .toEqual(["absent", "attended", "attended"]);
+    const unrecorded = (await call("GET", roster, 200)).body.data;
+    expect(unrecorded.roster.items.map((row: { attendanceState: string }) => row.attendanceState))
+      .toEqual(["no_information", "no_information"]);
+  });
+
+  it("retains scoped legacy roster reads but rejects retired writers without changing attendance", async () => {
     await call("GET", roster, 403, undefined, undefined, false);
     const blocked = await call("GET", "/manager/activities/ACT-RESTRICTED/sessions/s-ACT-RESTRICTED/attendance", 200);
     expect(blocked.body.data.evidenceStatus).toBe("unavailable");
-    const data = (await call("GET", roster, 200)).body.data;
-    const row = data.roster.items[0];
-    const upload = new FormData();
-    upload.set("file", new File([`studentNumber,attendanceState,sessionId\n${row.studentNumber},attended,wrong\n`], "rows.csv"));
-    await call("POST", `${roster}/previews`, 400, upload);
-    upload.set("intent", "record");
-    const csv = await call("POST", `${roster}/previews`, 201, upload);
-    const path = `/manager/attendance-previews/${csv.body.data.previewId}`;
-    expect(csv.headers.get("Location")).toBe(`/api/v1${path}`);
-    expect(csv.body.data.rows.items[0].issues[0].code).toBe("SESSION_MISMATCH");
-    const request = { rowIds: ["1"] };
-    await call("POST", `${path}/confirm`, 428, request);
-    const repair = await call("PATCH", path, 200, {
-      edits: [{ rowId: "1", registrationId: row.registrationId, attendanceState: "attended" }],
-    }, csv.etag);
-    await call("POST", `${path}/confirm`, 412, request, csv.etag);
-    const other = await call("POST", `${roster}/previews`, 201, {
-      intent: "record", rows: [{ registrationId: row.registrationId, attendanceState: "absent" }],
+    const before = (await call("GET", roster, 200)).body.data;
+    const row = before.roster.items[0];
+    const rejected = await call("POST", `${roster}/previews`, 409, {
+      intent: "record", rows: [{ registrationId: row.registrationId, attendanceState: "attended" }],
     });
-    const saved = await call("POST", `${path}/confirm`, 200, request, repair.etag);
-    expect((await call("POST", `${path}/confirm`, 200, request, repair.etag)).body).toEqual(saved.body);
-    const stale = await call("POST", `/manager/attendance-previews/${other.body.data.previewId}/confirm`, 409, request, other.etag);
-    expect(stale.body.code).toBe("STALE_PREVIEW");
+    expect(rejected.body.code).toBe("INVALID_STATE");
+    const upload = new FormData();
+    upload.set("file", new File([`studentNumber,attendanceState\n${row.studentNumber},attended\n`], "rows.csv"));
+    upload.set("intent", "record");
+    expect((await call("POST", `${roster}/previews`, 409, upload)).body.code).toBe("INVALID_STATE");
+    await call("POST", `${roster}/previews`, 403, {}, undefined, false);
+    await call("POST", "/manager/activities/UNKNOWN/sessions/1/attendance/previews", 404, {});
+    expect((await call("GET", roster, 200)).body.data).toEqual(before);
   });
 
-  it("requires a fresh review after an activity transition and rejects ambiguous identifiers", async () => {
-    const registration = (await call("GET", roster, 200)).body.data.roster.items[0];
-    const row = { registrationId: registration.registrationId, attendanceState: "absent" };
-    await call("POST", `${roster}/previews`, 400, { intent: "record", rows: [{ ...row, studentNumber: "other" }] });
-    const before = await call("POST", `${roster}/previews`, 201, { intent: "record", rows: [row] });
-    const path = `/manager/attendance-previews/${before.body.data.previewId}`;
-    await call("PATCH", path, 400, { edits: [{ rowId: "1", ...row, studentNumber: "other" }] }, before.etag);
-    updateDb(db => {
-      const activity = ensureManager(db).activities.find(item => item.activityId === "ACT-2")!;
-      activity.status = "completed";
-      activity.version++;
-    });
-    const stale = await call("POST", `${path}/confirm`, 409, { rowIds: ["1"] }, before.etag);
-    expect(stale.body.code).toBe("STALE_PREVIEW");
-    const fresh = await call("POST", `${roster}/previews`, 201, { intent: "record", rows: [row] });
-    await call("POST", `/manager/attendance-previews/${fresh.body.data.previewId}/confirm`, 200, { rowIds: ["1"] }, fresh.etag);
+  it("uses the revised list endpoint and rejects missing or stale preconditions before saving", async () => {
+    resetAttendanceListMock();
+    try {
+      const session = "/manager/attendance-result/activities/UC21-B2-OUTREACH/sessions/810";
+      const created = await call("POST", `${session}/previews`, 201, { operation: "create", registrationIds: ["1"] });
+      const path = `/manager/attendance-result/previews/${created.body.data.previewId}`;
+      expect(created.headers.get("Location")).toBe(`/api/v1${path}`);
+      expect(created.etag).toBeTruthy();
+      const command = { confirmed: true };
+      await call("POST", `${path}/confirm`, 428, command);
+      await call("POST", `${path}/confirm`, 412, command, '"stale"');
+      expect((await call("GET", session + "?view=attendees", 200)).body.data.session.listState).toBe("missing");
+      const saved = await call("POST", `${path}/confirm`, 200, command, created.etag);
+      expect((await call("POST", `${path}/confirm`, 200, command, created.etag)).body).toEqual(saved.body);
+      const current = (await call("GET", session + "?view=attendees", 200)).body.data;
+      expect(current.session.listState).toBe("saved_nonempty");
+      expect(current.items.map((item: { student: { registrationId: string } }) => item.student.registrationId)).toEqual(["1"]);
+      const unknown = "/manager/attendance-previews/00000000-0000-4000-8000-000000000001";
+      await call("POST", `${unknown}/confirm`, 404, { rowIds: ["1"] });
+      await call("PATCH", unknown, 404, { edits: [] });
+    } finally {
+      resetAttendanceListMock();
+    }
   });
 });

@@ -9,10 +9,19 @@ class Scope {
 	readonly clauses: string[] = [];
 	private bind(value: unknown): string { this.params.push(value); return `$${this.params.length}`; }
 
-	semester(column: string, f: ReportFilters): this {
+	semester(column: string, f: ReportFilters, conductYear = false): this {
 		if (f.semesterId) this.clauses.push(`${column} = ${this.bind(f.semesterId)}::int`);
 		if (f.academicYear) {
-			this.clauses.push(`${column} IN (SELECT semester_id FROM "Semester" WHERE starts_at >= make_date(${this.bind(f.academicYear.from)}::int, 8, 1) AND starts_at < make_date(${this.bind(f.academicYear.to)}::int, 8, 1))`);
+			const from = this.bind(f.academicYear.from), to = this.bind(f.academicYear.to);
+			const dateRange = `starts_at >= make_date(${from}::int, 8, 1) AND starts_at < make_date(${to}::int, 8, 1)`;
+			// Conduct Semester codes carry the academic year; preserve the legacy date fallback.
+			// Other report types keep their existing activity-calendar semantics.
+			const yearFilter = conductYear
+				? `CASE WHEN btrim(quarter_academic_year) ~ '^[123][0-9]{4}$'
+					THEN substring(btrim(quarter_academic_year) from 2 for 4)::int = ${from}::int
+					ELSE (${dateRange}) END`
+				: dateRange;
+			this.clauses.push(`${column} IN (SELECT semester_id FROM "Semester" WHERE ${yearFilter})`);
 		}
 		return this;
 	}
@@ -110,7 +119,7 @@ export class AdminReportRepository implements AdminReportStore {
 	}
 
 	async trainingScores(f: ReportFilters): Promise<TrainingScoreReport> {
-		const scope = new Scope().semester('semester_id',f);
+		const scope = new Scope().semester('semester_id',f,true);
 		return withTransaction(this.pool,async db => {
 			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
 			const { rows } = await db.query<{ studentId: string; semesterId: string | null }>(`

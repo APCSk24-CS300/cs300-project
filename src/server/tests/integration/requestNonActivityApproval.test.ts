@@ -51,6 +51,7 @@ async function fixture(t: TestContext, handbook = false) {
 			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
 		END $$`);
 		await pool.query(readFileSync(new URL('../../../db/migrations/037_handbook_training_policy.sql',import.meta.url),'utf8'));
+		await pool.query(readFileSync(new URL('../../../db/migrations/038_handbook_policy_localization.sql',import.meta.url),'utf8'));
 	}
 	await pool.query(`INSERT INTO "SemesterTrainingPolicy" VALUES
 		(1,$1,$2,'f7-manager','historical','historical','2026-04-01','2026-05-01')`,
@@ -156,7 +157,7 @@ const reflected = (command: ReturnType<typeof approve>, relatedResultRef: string
 });
 
 test('handbook UC-33 approves a signed deduction in the existing evidence ledger', { skip:!requestsDatabaseUrl }, async t => {
-	const { pool,file } = await fixture(t,true);
+	const { pool,file,snapshot } = await fixture(t,true);
 	const request = await file('donation');
 	const review = await request.context();
 	const etag = review.response.headers.get('etag');
@@ -164,8 +165,12 @@ test('handbook UC-33 approves a signed deduction in the existing evidence ledger
 		value:{ kind:'rule',rule:{ policyKey:handbookPolicyKey,ruleKey:'6.4.failed-assessment' },requestedPoints:-10 },
 	} as const;
 	const command = write(approve(review.data,request.evidenceId,change),etag);
-	await request.act(200,command);
-	assert.equal((await request.act(200,command)).data.replayed,true);
+	const first = await request.act(200,command);
+	const committed = await snapshot();
+	const replay = await request.act(200,command);
+	assert.equal(replay.data.replayed,true);
+	assert.deepEqual(replay.data.original,first.data.original);
+	assert.deepEqual(await snapshot(),committed);
 	const persisted = await readEffectiveTrainingEvidence(pool,student,'1');
 	assert.equal(persisted.length,1);
 	assert.equal(persisted[0].points,-10);

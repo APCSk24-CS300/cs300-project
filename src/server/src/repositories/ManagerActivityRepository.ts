@@ -1,3 +1,7 @@
+import { publishActivityWithScoring, type ActivityScoringPublication } from '../services/ActivityPolicyPublisher.ts';
+import type { PublicationCheck, PublicationOutcome } from '../types/ManagerActivity.ts';
+import { SESSION_ROOM_COLUMNS, SESSION_ROOM_JOINS, sessionRoom } from '../helper/sessionRoom.ts';
+import type { SessionRoomRow } from '../helper/sessionRoom.ts';
 import { randomUUID } from 'node:crypto';
 import { TrainingPolicyTextRepository } from './TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
@@ -8,6 +12,7 @@ import type {
 	ActivityTrainingSection, TrainingSectionInput
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { completedTransition } from './ParticipationReviewRepository.ts';
 import { originForActivity } from './ChangeOriginQuery.ts';
 import { toHistoryEntry } from '../helper/activityHistory.ts';
 import { textToDoc } from '../helper/richDocument.ts';
@@ -28,7 +33,7 @@ interface ActivityRow {
 	training_policy_key: string | null, training_section_key: string | null, section_classification: 'unclassified' | 'proposed' | 'confirmed',
 	section_classification_reason: string | null, training_section_title: string | null
 }
-interface SessionRow {
+interface SessionRow extends SessionRoomRow {
 	schedule_id: string, starts_at: Date, ends_at: Date, location: string | null, access_mode: 'online' | 'offline' | 'hybrid',
 	access_link: string | null, capacity: number | null, is_mandatory: boolean | null
 }
@@ -54,7 +59,7 @@ const isNumericId = (v: unknown): v is string => typeof v === 'string' && /^[0-9
 function toSession(r: SessionRow): Session {
 	return {
 		sessionId: r.schedule_id, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString(), accessMode: r.access_mode,
-		location: r.location, accessLink: r.access_link, capacity: r.capacity,
+		location: r.location, accessLink: r.access_link, capacity: r.capacity, roomId: r.room_id ?? null, room: sessionRoom(r, 'vi'),
 		...(r.is_mandatory !== null && { mandatory: r.is_mandatory })
 	};
 }
@@ -68,8 +73,8 @@ function comparable(a: Activity): Record<string, unknown> {
 		title: a.title, description: a.description, categoryId: a.categoryId, topic: a.topic, semesterId: a.semesterId, secondSemesterId: a.secondSemesterId,
 		scoringSemesterId: a.scoringSemesterId, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
 		waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
-		eligibility: { enrollmentYears: [...a.eligibility.enrollmentYears].sort(), facultyIds: [...a.eligibility.facultyIds].sort() },
-		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location,
+		eligibility: { enrollmentYears: [...a.eligibility.enrollmentYears].sort(), facultyIds: [...a.eligibility.facultyIds].sort(), programIds: [...(a.eligibility.programIds ?? [])].sort() },
+		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, roomId: s.roomId ?? null,
 			accessLink: s.accessLink, capacity: s.capacity, mandatory: s.mandatory })),
 		trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, classification: a.trainingSection.classification, reason: a.trainingSection.reason } : null
 	};
@@ -116,8 +121,46 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		this.pool = pool;
 	}
 
-	async semesters(): Promise<SemesterRef[]> {
-		const { rows } = await this.pool.query<{ id: string, starts_at: string }>(`SELECT semester_id::text AS id, to_char(starts_at, 'YYYY-MM-DD') AS starts_at FROM "Semester" ORDER BY starts_at`);
+	// The scan is advisory. Recheck the locked row and schedule in the same transaction as both audits.
+	async completeElapsed(afterId = '') {
+		const { rows } = await this.pool.query<{ activity_id: string }>(`
+			SELECT a.activity_id FROM "Activity" a
+			JOIN "ActivitySchedule" s USING (activity_id)
+			WHERE a.status IN ('published','ongoing') AND a.activity_id > $1
+			GROUP BY a.activity_id HAVING max(s.ends_at) <= statement_timestamp()
+				AND bool_and(isfinite(s.starts_at) AND isfinite(s.ends_at) AND s.starts_at < s.ends_at)
+			ORDER BY a.activity_id LIMIT 50`, [afterId]);
+		for (const { activity_id: id } of rows) {
+			try {
+				await withTransaction(this.pool, async client => {
+					const { rows: [head] } = await client.query(
+						'SELECT status FROM "Activity" WHERE activity_id=$1 FOR UPDATE SKIP LOCKED', [id]);
+					if (!head || !['published','ongoing'].includes(head.status)) return;
+					if (head.status === 'published') {
+						const started = await this.transitionIn(client,id,'ongoing',null,null);
+						if (started.kind !== 'ok') throw new Error('Activity start failed');
+					}
+					const completed = await this.transitionIn(client,id,'completed',null,null);
+					if (completed.kind !== 'ok') throw new Error('Activity completion failed');
+				});
+			} catch (error) {
+				console.error('[ACTIVITY] Automatic completion failed', id, error instanceof Error ? error.name : 'unknown');
+			}
+		}
+		return rows.length === 50 ? rows[rows.length - 1]!.activity_id : '';
+	}
+
+	private async elapsed(client: PoolClient, id: string): Promise<boolean> {
+		const { rows: [schedule] } = await client.query(`
+			SELECT NOT EXISTS (SELECT FROM "AuditLog" WHERE entity_id=$1 AND ${completedTransition})
+				AND bool_and(isfinite(starts_at) AND isfinite(ends_at) AND starts_at < ends_at
+				AND ends_at <= clock_timestamp()) AS elapsed
+			FROM (SELECT starts_at,ends_at FROM "ActivitySchedule" WHERE activity_id=$1 FOR UPDATE) sessions`, [id]);
+		return schedule.elapsed === true;
+	}
+
+	async semesters(db: Queryable = this.pool): Promise<SemesterRef[]> {
+		const { rows } = await db.query<{ id: string, starts_at: string }>(`SELECT semester_id::text AS id, to_char(starts_at, 'YYYY-MM-DD') AS starts_at FROM "Semester" ORDER BY starts_at`);
 		return rows.map(r => ({ id: r.id, startsAt: r.starts_at }));
 	}
 
@@ -139,6 +182,20 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			const ok = (await this.pool.query('SELECT 1 FROM "TrainingPolicySection" WHERE policy_key = $1 AND section_key = $2',
 				[section.policyKey, section.sectionKey])).rowCount === 1;
 			if (!ok) bad('trainingSection.sectionKey', 'This training policy section does not exist');
+		}
+		const programs = draft.eligibility?.programIds ?? [];
+		if (programs.length > 0) {
+			const { rows } = await this.pool.query<{ id: string }>('SELECT program_id::text AS id FROM "Program" WHERE is_active AND program_id = ANY($1::int[])',
+				[programs.filter(p => /^[1-9][0-9]{0,8}$/.test(p)).map(Number)]);
+			const known = new Set(rows.map(r => r.id));
+			programs.forEach((p, i) => { if (!known.has(p)) bad(`eligibility.programIds[${i}]`, 'This program does not exist or is inactive'); });
+		}
+		const rooms = (draft.sessions ?? []).map((s, i) => ({ i, id: s.roomId, sessionId: (s as { sessionId?: string }).sessionId })).filter(r => typeof r.id === 'string' && /^[1-9][0-9]{0,8}$/.test(r.id));
+		for (const r of rooms) {
+			// An active room, or the inactive room the session already uses (inactive rooms stay on old records).
+			const ok = (await this.pool.query(`SELECT 1 FROM "Room" WHERE room_id = $1 AND (is_active OR EXISTS (
+				SELECT 1 FROM "ActivitySchedule" s WHERE s.room_id = $1 AND s.schedule_id::text = $2))`, [Number(r.id), r.sessionId ?? ''])).rowCount === 1;
+			if (!ok) bad(`sessions[${r.i}].roomId`, 'This room does not exist or is inactive');
 		}
 		const faculties = draft.eligibility?.facultyIds ?? [];
 		if (faculties.length > 0) {
@@ -241,24 +298,25 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		};
 	}
 
-	private async load(db: Queryable, activityId: string, viewerId: string, lock = false): Promise<Activity | null> {
+	private async load(db: Queryable, activityId: string, viewerId: string | null, lock = false): Promise<Activity | null> {
 		const head = await db.query<ActivityRow>(`${ACTIVITY_SELECT} WHERE a.activity_id = $1${lock ? ' FOR UPDATE OF a' : ''}`, [activityId, viewerId]);
 		const r = head.rows[0];
 		if (!r) return null;
-		const [sessions, years, faculties, attachments] = await Promise.all([
+		const [sessions, years, faculties, attachments, programs] = await Promise.all([
 			db.query<SessionRow>(
-				`SELECT schedule_id::text AS schedule_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory
-				 FROM "ActivitySchedule" WHERE activity_id = $1 ORDER BY starts_at, schedule_id`, [activityId]),
+				`SELECT s.schedule_id::text AS schedule_id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity, s.is_mandatory, ${SESSION_ROOM_COLUMNS}
+				 FROM "ActivitySchedule" s ${SESSION_ROOM_JOINS} WHERE s.activity_id = $1 ORDER BY s.starts_at, s.schedule_id`, [activityId]),
 			db.query<{ y: number }>('SELECT enrollment_year AS y FROM "ActivityEligibleYear" WHERE activity_id = $1 ORDER BY enrollment_year', [activityId]),
 			db.query<{ f: string }>('SELECT faculty_id AS f FROM "ActivityEligibility" WHERE activity_id = $1 ORDER BY faculty_id', [activityId]),
-			db.query(`${ATTACHMENT_SELECT} WHERE t.activity_id = $1 AND t.deleted_at IS NULL ORDER BY t.created_at, t.attachment_id`, [activityId])
+			db.query(`${ATTACHMENT_SELECT} WHERE t.activity_id = $1 AND t.deleted_at IS NULL ORDER BY t.created_at, t.attachment_id`, [activityId]),
+			db.query<{ p: string }>('SELECT program_id::text AS p FROM "ActivityEligibleProgram" WHERE activity_id = $1 ORDER BY program_id', [activityId])
 		]);
 		const views = attachments.rows.map(a => ({ inline: a.is_inline as boolean, view: toView(a) }));
 		return {
 			activityId: r.activity_id, title: r.title, description: r.description, descriptionDoc: r.description_doc ?? (r.description ? textToDoc(r.description) : null),
 			files: views.filter(v => !v.inline).map(v => v.view), inlineImages: views.filter(v => v.inline).map(v => v.view), status: r.status, organizationId: r.organization_id, categoryId: r.category_id,
 			topic: r.topic, semesterId: r.semester_id, secondSemesterId: r.second_semester_id, scoringSemesterId: r.scoring_semester_id,
-			eligibility: { enrollmentYears: years.rows.map(x => x.y), facultyIds: faculties.rows.map(x => x.f) },
+			eligibility: { enrollmentYears: years.rows.map(x => x.y), facultyIds: faculties.rows.map(x => x.f), programIds: programs.rows.map(x => x.p) },
 			registrationOpensAt: iso(r.registration_opens_at), registrationClosesAt: iso(r.registration_closes_at), cancellationDeadline: iso(r.cancellation_deadline),
 			waitlistEnabled: r.waitlist_enabled, capacity: r.capacity, minAttendedSessions: r.min_attended_sessions, sessions: sessions.rows.map(toSession),
 			confirmedCount: Number(r.confirmed_count), canManage: r.can_manage, allowedTransitions: allowedTransitions(r.status), version: r.version,
@@ -280,19 +338,25 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		const existing = await client.query<{ id: string }>('SELECT schedule_id::text AS id FROM "ActivitySchedule" WHERE activity_id = $1', [activityId]);
 		const have = new Set(existing.rows.map(r => r.id));
 		const keep = new Set<string>();
-		for (const s of incoming as (SessionInput & { sessionId?: string })[]) {
+		for (const raw of incoming as (SessionInput & { sessionId?: string })[]) {
+			// specs/011: a session in a room stores the room and its composed label; otherwise the free text and no room.
+			const roomId = raw.roomId ? Number(raw.roomId) : null;
+			const label = roomId === null ? null : (await client.query<{ label: string }>(
+				`SELECT concat_ws(' · ', r.name_vi, b.name_vi, c.name_vi) AS label FROM "Room" r JOIN "Building" b ON b.building_id = r.building_id
+				 JOIN "Campus" c ON c.campus_id = b.campus_id WHERE r.room_id = $1`, [roomId])).rows[0]?.label ?? null;
+			const s = { ...raw, location: label ?? raw.location };
 			if (s.sessionId && have.has(s.sessionId)) {
 				keep.add(s.sessionId);
 				await client.query(
 					`UPDATE "ActivitySchedule" SET starts_at = $3, ends_at = $4, location = $5, access_mode = $6, access_link = $7, capacity = $8,
-					  is_mandatory = COALESCE($9, is_mandatory)
+					  is_mandatory = COALESCE($9, is_mandatory), room_id = $10
 					 WHERE activity_id = $1 AND schedule_id = $2`,
-					[activityId, Number(s.sessionId), s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? null]);
+					[activityId, Number(s.sessionId), s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? null, label === null ? null : roomId]);
 			} else {
 				await client.query(
-					`INSERT INTO "ActivitySchedule" (activity_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory)
-					 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-					[activityId, s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? false]);
+					`INSERT INTO "ActivitySchedule" (activity_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory, room_id)
+					 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+					[activityId, s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? false, label === null ? null : roomId]);
 			}
 		}
 		for (const id of have) {
@@ -304,11 +368,47 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		return 'ok';
 	}
 
-	private async writeEligibility(client: Queryable, activityId: string, years: number[], faculties: string[]): Promise<void> {
+	private async writeEligibility(client: Queryable, activityId: string, years: number[], faculties: string[], programs?: string[]): Promise<void> {
+		if (programs !== undefined) {
+			await client.query('DELETE FROM "ActivityEligibleProgram" WHERE activity_id = $1', [activityId]);
+			for (const p of new Set(programs)) await client.query('INSERT INTO "ActivityEligibleProgram" (activity_id, program_id) VALUES ($1, $2)', [activityId, Number(p)]);
+		}
 		await client.query('DELETE FROM "ActivityEligibleYear" WHERE activity_id = $1', [activityId]);
 		await client.query('DELETE FROM "ActivityEligibility" WHERE activity_id = $1', [activityId]);
 		for (const y of new Set(years)) await client.query('INSERT INTO "ActivityEligibleYear" (activity_id, enrollment_year) VALUES ($1, $2)', [activityId, y]);
 		for (const f of new Set(faculties)) await client.query('INSERT INTO "ActivityEligibility" (activity_id, faculty_id) VALUES ($1, $2)', [activityId, f]);
+	}
+
+	private async promoteAfterCapacityIncrease(client: Queryable, activity: Activity): Promise<{ userId: string, registrationId: string }[]> {
+		if (!activity.waitlistEnabled || activity.sessions.length !== 1) return [];
+		const session = activity.sessions[0]!;
+		const { rows } = await client.query<{ registration_id: string, user_id: string }>(
+			`SELECT r.registration_id::text, r.user_id
+			 FROM "Registration" r
+			 JOIN "Student" st ON st.user_id = r.user_id
+			 WHERE r.activity_id = $1 AND r.status = 'waitlisted'
+			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id = r.activity_id)
+			        OR EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id = r.activity_id AND e.faculty_id = st.faculty_id))
+			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id = r.activity_id)
+			        OR EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id = r.activity_id AND y.enrollment_year = st.enrollment_year))
+			 ORDER BY r.queue_sequence, r.registration_id`, [activity.activityId]);
+		const promoted: { userId: string, registrationId: string }[] = [];
+		for (const row of rows) {
+			const activityCount = Number((await client.query<{ n: string }>(
+				`SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status = 'confirmed'`, [activity.activityId])).rows[0]!.n);
+			if (activity.capacity !== null && activityCount >= activity.capacity) break;
+			if (session.capacity !== null) {
+				const sessionCount = Number((await client.query<{ n: string }>(
+					`SELECT COUNT(*) AS n FROM "RegistrationSession" rs JOIN "Registration" r ON r.registration_id = rs.registration_id
+					 WHERE rs.schedule_id = $1 AND r.status = 'confirmed'`, [Number(session.sessionId)])).rows[0]!.n);
+				if (sessionCount >= session.capacity) break;
+			}
+			await client.query(
+				`UPDATE "Registration" SET status = 'confirmed', confirmed_at = CURRENT_TIMESTAMP, queue_sequence = NULL
+				 WHERE registration_id = $1::bigint AND status = 'waitlisted'`, [Number(row.registration_id)]);
+			promoted.push({ userId: row.user_id, registrationId: row.registration_id });
+		}
+		return promoted;
 	}
 
 	async create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity> {
@@ -333,7 +433,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				jsonOrNull(draft.descriptionDoc !== undefined ? draft.descriptionDoc : draft.description?.trim() ? textToDoc(draft.description.trim()) : null),
 				...sectionColumns(draft.trainingSection ?? null, null)]);
 		await this.writeSessions(client, id, draft.sessions ?? []);
-		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? []);
+		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? [], draft.eligibility?.programIds ?? []);
 		await client.query('INSERT INTO "ActivityManage" (activity_id, user_id) VALUES ($1, $2)', [id, actorUserId]);
 		const created = (await this.load(client, id, actorUserId))!;
 		const origin = await originForActivity(client, actorUserId, id);
@@ -349,11 +449,29 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (!before) return { kind: 'not_found' };
 			if (input.expectedVersion !== null && input.expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
 			if (before.status === 'completed' || before.status === 'cancelled') return { kind: 'closed', status: before.status };
+			if (next.scoringSemesterId !== undefined && next.scoringSemesterId !== before.scoringSemesterId) {
+				const { rows: [storage] } = await client.query<{ available: boolean }>(
+					`SELECT has_table_privilege(to_regclass('"ActivityTrainingPolicy"'),'SELECT') AS available`);
+				if (storage.available && (await client.query('SELECT FROM "ActivityTrainingPolicy" WHERE activity_id=$1', [activityId])).rowCount) {
+					return { kind: 'scoring_semester_bound' };
+				}
+			}
 
 			const confirmed = Number((await client.query<{ n: string }>('SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status = \'confirmed\'', [activityId])).rows[0]!.n);
 			const capacity = next.capacity === undefined ? before.capacity : next.capacity;
 			const excess = capacity !== null && confirmed > capacity ? confirmed - capacity : 0;
 			if (excess > 0 && !input.confirmCapacityReduction) return { kind: 'capacity_confirmation_required', confirmedCount: confirmed, excessCount: excess };
+
+			const eligibilityChanged = next.eligibility !== undefined && (
+				JSON.stringify([...new Set(next.eligibility.enrollmentYears)].sort()) !== JSON.stringify([...new Set(before.eligibility.enrollmentYears)].sort()) ||
+				JSON.stringify([...new Set(next.eligibility.facultyIds)].sort()) !== JSON.stringify([...new Set(before.eligibility.facultyIds)].sort())
+			);
+			if (eligibilityChanged) {
+				const active = await client.query<{ n: string }>(
+					`SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status IN ('confirmed', 'waitlisted', 'pending_approval')`, [activityId]);
+				const activeRegistrationCount = Number(active.rows[0]!.n);
+				if (activeRegistrationCount > 0) return { kind: 'eligibility_change_blocked', activeRegistrationCount };
+			}
 
 			const waitlist = next.waitlistEnabled === undefined ? before.waitlistEnabled : next.waitlistEnabled;
 			await client.query(
@@ -375,7 +493,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				const result = await this.writeSessions(client, activityId, next.sessions);
 				if (result === 'in_use') throw new SessionInUse();
 			}
-			if (next.eligibility !== undefined) await this.writeEligibility(client, activityId, next.eligibility.enrollmentYears, next.eligibility.facultyIds);
+			if (next.eligibility !== undefined) await this.writeEligibility(client, activityId, next.eligibility.enrollmentYears, next.eligibility.facultyIds, next.eligibility.programIds);
 
 			const displaced: Displaced[] = [];
 			if (excess > 0) {
@@ -400,6 +518,16 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				}
 			}
 
+			const beforePromotion = (await this.load(client, activityId, actorUserId))!;
+			const activityCapacityIncreased = before.capacity !== null && beforePromotion.capacity === null ||
+				before.capacity !== null && beforePromotion.capacity !== null && beforePromotion.capacity > before.capacity;
+			const sessionCapacityIncreased = before.sessions.some(previous => {
+				const current = beforePromotion.sessions.find(session => session.sessionId === previous.sessionId);
+				return current && (previous.capacity !== null && current.capacity === null || previous.capacity !== null && current.capacity !== null && current.capacity > previous.capacity);
+			});
+			const promoted = activityCapacityIncreased || sessionCapacityIncreased
+				? await this.promoteAfterCapacityIncrease(client, beforePromotion)
+				: [];
 			const after = (await this.load(client, activityId, actorUserId))!;
 			const d = diff(before, after);
 			const origin = await originForActivity(client, actorUserId, activityId);
@@ -410,32 +538,62 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 					before: { capacity: before.capacity, confirmed }, after: { capacity, displaced: displaced.map(x => ({ registrationId: x.registrationId, to: x.to })), ...origin }
 				});
 			}
-			return { kind: 'ok', activity: after, displaced, changed: d.changed, scheduleChanged: scheduleKey(before.sessions) !== scheduleKey(after.sessions) };
+			return { kind: 'ok', activity: after, displaced, promoted, changed: d.changed, scheduleChanged: scheduleKey(before.sessions) !== scheduleKey(after.sessions) };
 		}).catch(err => {
 			if (err instanceof SessionInUse) return { kind: 'session_in_use' } as UpdateOutcome;
 			throw err;
 		});
 	}
 
-	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
-		return withTransaction(this.pool, async (client): Promise<TransitionOutcome> => {
-			const before = await this.load(client, activityId, actorUserId, true);
-			if (!before) return { kind: 'not_found' };
-			if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
-			if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
-			const transition = await client.query<{ transitioned_at: string }>(
-				`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
-				 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
-				[activityId, to]);
-			const after = (await this.load(client, activityId, actorUserId))!;
-			const origin = await originForActivity(client, actorUserId, activityId);
-			await writeAudit(client, {
-				actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
-				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin,
-					...(to === 'completed' ? { completedAt: transition.rows[0].transitioned_at } : {}) }
+	async publish(input: ActivityScoringPublication, check: PublicationCheck): Promise<PublicationOutcome> {
+		const { activityId, actor, expectedActivityVersion } = input;
+		return withTransaction(this.pool, async (client): Promise<PublicationOutcome> => {
+			const current = await this.load(client, activityId, actor, true);
+			if (!current) return { kind: 'not_found' };
+			const scope = await ManagerActivityRepository.readScope(client, actor);
+			if (!scope.organizationIds.includes(current.organizationId)) return { kind: 'not_found' };
+			if (!current.canManage) return { kind: 'forbidden' };
+			if (current.status === 'draft') {
+				if (current.version !== expectedActivityVersion) return { kind: 'precondition_failed', current };
+				const errors = check(current, await this.semesters(client));
+				if (errors.length) return { kind: 'not_publishable', errors };
+			}
+			// Exact retries skip the callback. Read the current representation under the same lock.
+			await publishActivityWithScoring(client, input, async db => {
+				const result = await this.transitionIn(db, activityId, 'published', expectedActivityVersion, actor);
+				if (result.kind !== 'ok') throw new Error('Locked Activity transition failed');
 			});
-			return { kind: 'ok', activity: after, previous: before.status };
+			return { kind: 'ok', activity: (await this.load(client, activityId, actor))!, previous: 'draft' };
 		});
+	}
+
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
+		if (to === 'published') {
+			const current = await this.find(activityId, actorUserId);
+			return current ? { kind: 'invalid_transition', status: current.status } : { kind: 'not_found' };
+		}
+		return withTransaction(this.pool, client => this.transitionIn(client, activityId, to, expectedVersion, actorUserId));
+	}
+
+	private async transitionIn(client: PoolClient, activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string | null): Promise<TransitionOutcome> {
+		const before = await this.load(client, activityId, actorUserId, true);
+		if (!before) return { kind: 'not_found' };
+		if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
+		// An automatic start is part of the same catch-up transaction as completion.
+		const needsElapsedSchedule = to === 'completed' || (to === 'ongoing' && actorUserId === null);
+		if (!canTransition(before.status, to) || (needsElapsedSchedule && !await this.elapsed(client, activityId))) return { kind: 'invalid_transition', status: before.status };
+		const transition = await client.query<{ transitioned_at: string }>(
+			`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
+			 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
+			[activityId, to]);
+		const after = (await this.load(client, activityId, actorUserId))!;
+		const origin = actorUserId === null ? { producer: 'activity_clock' } : await originForActivity(client, actorUserId, activityId);
+		await writeAudit(client, {
+			actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
+			reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin,
+				...(to === 'completed' ? { completedAt: transition.rows[0].transitioned_at } : {}) }
+		});
+		return { kind: 'ok', activity: after, previous: before.status };
 	}
 
 	async recipients(activityId: string): Promise<string[]> {

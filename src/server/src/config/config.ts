@@ -28,6 +28,9 @@ const config: any = {
 	server: {
 		port: Number(process.env.PORT || process.env.BACKEND_PORT || 8080)
 	},
+	notifications: {
+		reminderSweepMs: positiveInt(process.env.ACTIVITY_REMINDER_SWEEP_INTERVAL_MS, 10 * 60_000)
+	},
 	thirdparty: {},
 	gemini: {
 		apiKey: process.env.GEMINI_API_KEY,
@@ -64,7 +67,12 @@ const config: any = {
 		},
 		// Input classifier on the Gemini Decisions API (design 4.2). Empty or "off" turns the check off.
 		classifierModel: process.env.GEMINI_DECISION_MODEL ?? 'gemini-decision-1',
-		embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001'
+		embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001',
+		// Requests per minute per client address on /api/ai (design 7.5 layer A). Raise it when many users share one
+		// address (for example a campus network behind NAT).
+		ipLimitPerMinute: Math.max(1, Number(process.env.AI_IP_LIMIT_PER_MINUTE) || 30),
+		// Public proxies between the client and this server (1 when the Next.js forwarder is hosted on a public address).
+		trustedProxyHops: Math.min(5, Math.max(0, Math.trunc(Number(process.env.AI_TRUSTED_PROXY_HOPS) || 0)))
 	},
 	jwt: {
 		secret: process.env.JWT_SECRET

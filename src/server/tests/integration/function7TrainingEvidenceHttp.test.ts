@@ -118,7 +118,7 @@ test('F2b real UC-22 HTTP and OpenAPI contract on isolated PostgreSQL', { skip:!
 			{ 'If-Match':draft.etag!, 'Idempotency-Key':'no-production-writer' });
 	});
 	await t.test('L01/L02/L08/L20 equivalent manual, CSV and XLSX ready rows and real receipts',async()=>{
-		const csv=[evidenceHeaders,['student','4.1.blood','','csv-donation','record','','','rule','4.1.blood','','','','']]
+		const csv=[evidenceHeaders,['student','4.1.blood','','csv-donation','record','','','rule','4.1.blood','','','','','']]
 			.map(row => row.join(',')).join('\n');
 		const workbook=readFileSync(new URL('../fixtures/function7-training-evidence.xlsx',import.meta.url));
 		const inputs=[
@@ -162,7 +162,7 @@ test('F2b real UC-22 HTTP and OpenAPI contract on isolated PostgreSQL', { skip:!
 		await confirm(edited,['2'],422);
 		const stable=randomUUID();
 		const first=await confirm(edited,['1','3'],200,stable);
-		assert.equal(first.data.items.length,2);
+		assert.deepEqual(first.data.items.map((item:{rowId:string})=>item.rowId).sort(),['1','3']);
 		assert.deepEqual((await confirm(edited,['3','1'],200,stable)).data,first.data);
 		await confirm(edited,['1'],409,stable);
 		assert.equal((await call('GET',path,200)).data.status,'confirmed');

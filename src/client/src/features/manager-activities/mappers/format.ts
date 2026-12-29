@@ -1,13 +1,12 @@
 import { DEFAULT_LOCALE, INTL_TAG, type Locale } from "@/i18n/config";
 import { msg } from "@/i18n/message";
-const OPTIONS: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" };
-const FORMATS: Record<Locale, Intl.DateTimeFormat> = { en: new Intl.DateTimeFormat(INTL_TAG.en, OPTIONS), vi: new Intl.DateTimeFormat(INTL_TAG.vi, OPTIONS) };
+import { formatVietnamDateTime } from "@/libs/format";
 
 /** A date and time in Vietnam time for display, or an em dash when there is none. */
 export function vnDateTime(iso: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
   if (!iso) return "—";
   const t = Date.parse(iso);
-  return Number.isNaN(t) ? "—" : FORMATS[locale].format(new Date(t));
+  return Number.isNaN(t) ? "—" : formatVietnamDateTime(new Date(t), INTL_TAG[locale]);
 }
 
 /** `3 / 30`, or `3 / unlimited`. */

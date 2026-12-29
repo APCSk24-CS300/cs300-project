@@ -14,26 +14,29 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { ActivityDetailSkeleton } from "@/components/ui/skeletons/PageSkeletons";
 import { BookmarkIcon, CalendarPlusIcon } from "@/features/activity-discovery/components/Icons";
 import { useDateParts } from "@/features/activity-discovery/components/parts";
-import { getRelativeTime } from "@/features/activity-discovery/lib/card-model";
+import { useCategoryLabel } from "@/features/activity-discovery/lib/category-label";
 import { setActivityFollow } from "@/features/activity-discovery/service";
 import { ActivityAbout, CARD_HEADING, DetailCard } from "@/features/activities/components/detail/ActivityAbout";
 import { ActivityDetailHero, HeroPill } from "@/features/activities/components/detail/ActivityDetailHero";
+import { ActivityFiles, type ActivityFile } from "@/features/activities/components/detail/ActivityFiles";
 import { ExtraInfoAccordion } from "@/features/activities/components/detail/ExtraInfoAccordion";
-import { FactChip, FactLink, KeyFactsStrip, type FactCell } from "@/features/activities/components/detail/KeyFactsStrip";
+import { KeyFactsStrip } from "@/features/activities/components/detail/KeyFactsStrip";
 import { SECONDARY_ACTION } from "@/features/activities/components/detail/RegistrationCard";
 import { SessionList, type SessionRowView } from "@/features/activities/components/detail/SessionList";
-import { DetailStatusPill, MobileRegistrationBar, StudentRegistrationCard, useRelativeDay } from "@/features/registrations/components/detail/RegistrationControls";
+import { useExtraFacts, useKeyFacts, useSessionRow, useSpan } from "@/features/registrations/components/detail/DetailFacts";
+import { DetailStatusPill, MobileRegistrationBar, StudentRegistrationCard } from "@/features/registrations/components/detail/RegistrationControls";
 import { useActivityDetail } from "@/features/registrations/hooks/useActivityDetail";
 import { useRegisterAction } from "@/features/registrations/hooks/useRegisterAction";
-import { closingSoonDays, decideRegistration, deriveDetailStatus, mapsUrl, toActivityDetailModel, type ActivityDetailPageModel, type DetailSession } from "@/features/registrations/lib/activity-detail";
+import { closingSoonDays, decideRegistration, deriveDetailStatus, toActivityDetailModel, type ActivityDetailPageModel } from "@/features/registrations/lib/activity-detail";
 import { downloadSessionIcs } from "@/features/registrations/lib/session-ics";
-import { durationMinutes, formatDateTime, formatDay, formatDayMonth, formatTime, formatYear } from "@/features/registrations/mappers/registration.format";
+import { formatDateTime, formatDay } from "@/features/registrations/mappers/registration.format";
 import { registrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
 import { useAuth } from "@/hooks/useAuth";
 import type { Locale } from "@/i18n/config";
 import { useMessage } from "@/i18n/useMessage";
 import { api, isApiError } from "@/libs/api-client";
 import { cn } from "@/libs/cn";
+import { saveDownloadedFile } from "@/libs/downloadFile";
 import { getDashboardPath } from "@/libs/navigation";
 import type { RoleCode } from "@/libs/roles";
 
@@ -45,26 +48,6 @@ function defaultBack(role: RoleCode | null | undefined): string {
   if (role === "student") return STUDENT_BACK;
   if (role === "manager") return MANAGER_BACK;
   return role ? getDashboardPath(role) : "/";
-}
-
-/** "14:00 – 16:00", or "14:00 – 16 Dec 10:00" when the span runs into another day. */
-function useSpan() {
-  const locale = useLocale() as Locale;
-  return (start: Date, end: Date) => {
-    const sameDay = formatDay(start, locale) === formatDay(end, locale);
-    return `${formatTime(start, locale)} – ${sameDay ? "" : `${formatDayMonth(end, locale)} `}${formatTime(end, locale)}`;
-  };
-}
-
-function useDuration() {
-  const t = useTranslations("activityDetail.facts");
-  return (minutes: number): string | null => {
-    if (minutes <= 0) return null;
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    if (hours === 0) return t("minutes", { minutes: rest });
-    return rest === 0 ? t("hours", { hours }) : t("hoursMinutes", { hours, minutes: rest });
-  };
 }
 
 /** The back link: an app bar on a phone, a pill on desktop. Managers get an Edit shortcut when the route gives one. */
@@ -103,25 +86,6 @@ function Frame({ children }: { children: ReactNode }) {
   return <div className="@container/detail mx-auto w-full max-w-[65rem]">{children}</div>;
 }
 
-/** Facts for "Extra information", built on the client as before (the API has no extraInformation field). */
-function useExtraFacts(model: ActivityDetailPageModel): { label: string; value: string }[] {
-  const t = useTranslations("registrations.detail");
-  const locale = useLocale() as Locale;
-  const facts: { label: string; value: string }[] = [
-    { label: t("opens"), value: formatDateTime(model.opensAt, locale) },
-    { label: t("cancelBefore"), value: formatDateTime(model.cancellationDeadline, locale) },
-    { label: t("whoCanJoin"), value: model.eligibleFaculties.length ? model.eligibleFaculties.join(", ") : t("allFaculties") },
-    { label: t("waitingList"), value: model.waitlistEnabled ? (model.registrationState === "full" ? t("waitingAvailable") : t("waitingEnabled")) : t("notAvailable") },
-  ];
-  if (model.semesters.length) facts.push({ label: model.semesters.length > 1 ? t("semesters") : t("semester"), value: model.semesters.join(", ") });
-  if (model.scoringSemester) facts.push({ label: t("scoringSemester"), value: model.scoringSemester });
-  if (model.topic) facts.push({ label: t("topic"), value: model.topic });
-  facts.push({ label: t("years"), value: model.eligibleYears.length ? model.eligibleYears.join(", ") : t("allYears") });
-  if (model.score) facts.push({ label: t("score"), value: `${model.score.basePoints} · ${model.score.criterion}` });
-  if (model.minSessionsRequired) facts.push({ label: t("scoreCredit"), value: t("attendAtLeast", { count: String(model.minSessionsRequired) }) });
-  return facts;
-}
-
 /** UC-10 / UC-13: one activity, its sessions and the registration action (desktop card or phone bar). */
 export function ActivityRegistrationView({
   activityId,
@@ -140,14 +104,15 @@ export function ActivityRegistrationView({
   const t = useTranslations("activityDetail");
   const tDetail = useTranslations("registrations.detail");
   const tPanel = useTranslations("registrations.panel");
-  const tAccess = useTranslations("registrations.accessMode");
+  const tFiles = useTranslations("activities.detail");
   const tCard = useTranslations("discovery.card");
+  const categoryLabel = useCategoryLabel();
   const tm = useMessage();
   const content = useMessages().registrations.content;
   const dates = useDateParts();
   const span = useSpan();
-  const duration = useDuration();
-  const relativeDay = useRelativeDay();
+  const keyFacts = useKeyFacts();
+  const sessionRow = useSessionRow();
   const hintId = useId();
   const state = useActivityDetail(activityId, service);
   const { user } = useAuth();
@@ -204,6 +169,15 @@ export function ActivityRegistrationView({
     }
   }
 
+  async function downloadFile(file: ActivityFile) {
+    try {
+      const data = await api.blob(`/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(file.id)}`);
+      saveDownloadedFile({ data, headers: new Headers() }, file.name);
+    } catch (error) {
+      setToast(isApiError(error) && error.status === 401 ? tDetail("sessionExpired") : tFiles("downloadFailed"));
+    }
+  }
+
   // ---------- hero ----------
   const heroFollow = model.canFollow ? (
     <button
@@ -212,7 +186,7 @@ export function ActivityRegistrationView({
       aria-label={isFollowing ? tCard("followingLabel", { title: model.title }) : followLocked ? tDetail("followClosed") : tCard("followLabel", { title: model.title })}
       disabled={followLocked}
       onClick={() => void toggleFollow()}
-      className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-on-primary/60 bg-overlay/45 text-sm font-semibold text-on-primary hover:bg-overlay/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:bg-on-primary aria-pressed:text-primary-dark @4xl/detail:h-11 @4xl/detail:w-auto @4xl/detail:px-4.5"
+      className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-on-primary/60 bg-overlay/45 text-sm font-semibold text-on-primary hover:bg-overlay/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-on-primary aria-pressed:bg-on-primary aria-pressed:font-bold aria-pressed:text-primary-navy aria-pressed:hover:bg-on-primary/90 @4xl/detail:h-11 @4xl/detail:w-auto @4xl/detail:px-4.5"
     >
       <BookmarkIcon filled={isFollowing} className="size-4.5 shrink-0" />
       <span className="sr-only @4xl/detail:not-sr-only">{isFollowing ? t("follow.following") : followLocked ? t("follow.closed") : t("follow.follow")}</span>
@@ -229,49 +203,13 @@ export function ActivityRegistrationView({
   );
 
   // ---------- key facts ----------
-  const first: DetailSession | undefined = model.sessions[0];
-  const firstPlace = first ? first.location ?? (first.accessMode === "online" ? t("facts.online") : null) : null;
-  const relative = model.start ? getRelativeTime({ start: model.start, end: model.end }, now) : null;
-  const when: FactCell = model.start
-    ? {
-        label: t("facts.dateTime"),
-        primary: formatDay(model.start, locale),
-        secondary: model.end ? [span(model.start, model.end), model.sessions.length <= 1 ? duration(durationMinutes(model.start, model.end)) : null].filter(Boolean).join(" · ") : formatTime(model.start, locale),
-        accent: relative ? tCard(`relative.${relative.key}`, { days: relative.days }) : null,
-      }
-    : { label: t("facts.dateTime"), primary: t("facts.dateTba") };
-  const where: FactCell = {
-    label: t("facts.location"),
-    primary: firstPlace ?? t("facts.locationTba"),
-    extra:
-      model.sessions.length > 1 || first?.location || first?.accessLink ? (
-        <>
-          {model.sessions.length > 1 ? <FactChip>{t("facts.sessions", { count: model.sessions.length })}</FactChip> : null}
-          {first?.location ? <FactLink href={mapsUrl(first.location)}>{t("facts.openInMaps")}</FactLink> : null}
-          {first?.accessLink && first.accessMode !== "offline" ? <FactLink href={first.accessLink}>{tDetail("join")}</FactLink> : null}
-        </>
-      ) : null,
-  };
-  const closesPassed = model.closesAt.getTime() <= now.getTime();
-  const closes: FactCell = {
-    label: t("facts.closes"),
-    primary: formatDay(model.closesAt, locale, false),
-    secondary: `${formatTime(model.closesAt, locale)} · ${formatYear(model.closesAt, locale)}`,
-    accent: closesPassed ? t("facts.closed") : relativeDay(model.closesAt, now),
-  };
+  const { when, where, closes } = keyFacts(model, now);
 
   // ---------- sessions ----------
   const rows: SessionRowView[] = model.sessions.map((s) => {
-    const place = s.location ?? (s.accessMode === "online" ? t("facts.online") : t("facts.locationTba"));
     const timeSpan = span(s.start, s.end);
     return {
-      key: s.id,
-      tile: { month: dates.month(s.start), day: dates.day(s.start) },
-      title: t("sessions.title", { number: s.number, time: timeSpan }),
-      detail: `${place} · ${tAccess(s.accessMode)}`,
-      meta: s.capacity !== null ? t("sessions.places", { confirmed: s.confirmedCount, capacity: s.capacity }) : null,
-      fullLabel: s.isFull ? t("sessions.full") : null,
-      link: s.accessLink && s.accessMode !== "offline" ? { href: s.accessLink, label: tDetail("join") } : null,
+      ...sessionRow(s),
       action: (
         <button
           type="button"
@@ -323,7 +261,7 @@ export function ActivityRegistrationView({
         title={model.title}
         organizerLine={[model.organizer, model.semesters.join(", ")].filter(Boolean).join(" · ")}
         category={model.category}
-        categoryLabel={model.category}
+        categoryLabel={model.category ? categoryLabel(model.category) : ""}
         gray={gray}
         date={model.start ? { weekday: dates.weekday(model.start), day: dates.day(model.start), month: dates.month(model.start) } : null}
         tbaLabel={tCard("tba")}
@@ -350,8 +288,12 @@ export function ActivityRegistrationView({
       ) : null}
       {decision.kind === "ineligible" ? (
         <Alert variant="warning" className="mt-5" title={t("ineligible.title")}>
-          {model.eligibilityNotes ?? (model.eligibleFaculties.length > 0 ? t("ineligible.openTo", { faculties: model.eligibleFaculties.join(", ") }) : t("ineligible.requirements"))}
-          {model.eligibleYears.length > 0 ? ` ${t("ineligible.years", { years: model.eligibleYears.join(", ") })}` : ""}
+          {model.termNotInProgram ? t("ineligible.termNotInProgram") : (
+            <>
+              {model.eligibilityNotes ?? (model.eligibleFaculties.length > 0 ? t("ineligible.openTo", { faculties: model.eligibleFaculties.join(", ") }) : t("ineligible.requirements"))}
+              {model.eligibleYears.length > 0 ? ` ${t("ineligible.years", { years: model.eligibleYears.join(", ") })}` : ""}
+            </>
+          )}
         </Alert>
       ) : null}
 
@@ -375,6 +317,7 @@ export function ActivityRegistrationView({
             intro={sessionIntro}
             tbaLabel={tCard("tba")}
           />
+          {user ? <ActivityFiles files={model.files} onDownload={(file) => void downloadFile(file)} /> : null}
           <DetailCard>
             <h2 className={CARD_HEADING}>{tDetail("announcements")}</h2>
             {model.announcements.length ? (
@@ -405,8 +348,8 @@ export function ActivityRegistrationView({
         open={action.confirming !== null}
         title={action.confirming?.joinWaitlist ? tPanel("joinQuestion") : tPanel("confirmTitle")}
         confirmLabel={action.confirming?.joinWaitlist ? tPanel("join") : tPanel("register")}
-        confirmVariant="activity"
-        cancelVariant="activity"
+        confirmVariant="primary"
+        cancelVariant="outline"
         onConfirm={action.confirm}
         onCancel={action.cancel}
       >
@@ -428,6 +371,9 @@ const EMPTY_MODEL: ActivityDetailPageModel = {
   organizer: "",
   semesters: [],
   scoringSemester: null,
+  scoringTerm: null,
+  scoringTermUnknown: false,
+  eligiblePrograms: [],
   category: "",
   start: null,
   end: null,
@@ -449,6 +395,7 @@ const EMPTY_MODEL: ActivityDetailPageModel = {
   canFollow: false,
   followLocked: true,
   eligible: null,
+  termNotInProgram: false,
   eligibilityNotes: null,
   eligibleFaculties: [],
   eligibleYears: [],
@@ -457,4 +404,5 @@ const EMPTY_MODEL: ActivityDetailPageModel = {
   topic: null,
   score: null,
   announcements: [],
+  files: [],
 };

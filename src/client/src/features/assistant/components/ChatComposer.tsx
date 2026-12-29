@@ -9,12 +9,14 @@ import { cn } from "@/libs/cn";
 
 type ChatComposerProps = {
   onSend: (text: string) => void;
+  /** Optional smaller cap when the caller adds trusted context to the outgoing message. */
+  maxLength?: number;
   /** An answer is on its way: typing stays possible, sending waits. */
   busy: boolean;
 };
 
 /** The question box. Enter sends, Shift + Enter adds a line; IME composition (Vietnamese input) is never cut off. */
-export function ChatComposer({ onSend, busy }: ChatComposerProps) {
+export function ChatComposer({ onSend, busy, maxLength = CHAT_LIMITS.maxMessageLength }: ChatComposerProps) {
   const content = useMessages().assistant.content;
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -55,7 +57,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
           aria-label={content.inputLabel}
           rows={1}
           value={text}
-          maxLength={CHAT_LIMITS.maxMessageLength}
+          maxLength={maxLength}
           placeholder={content.inputPlaceholder}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}

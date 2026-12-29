@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { boundPolicyCategories, classifyTrainingPolicyScore, evaluateTrainingPolicy, aggregateAssessedSemesters, validateTrainingPolicyEntry,
+import { boundPolicyCategories, civicOrientationDeduction, classifyTrainingPolicyScore, evaluateTrainingPolicy, aggregateAssessedSemesters, validateTrainingPolicyEntry,
 	type EffectivePolicyInput, type PolicyEvaluationInput } from '../../src/services/TrainingPolicyEvaluator.ts';
 import { configuredPolicyRevision, handbookPolicyKey, loadTrainingPolicy, type PolicyMetadata } from '../../src/services/TrainingPolicyInterpretation.ts';
 
@@ -153,4 +153,32 @@ test('fractional scores select continuous grades before any presentation roundin
 	assert.deepEqual(classifyTrainingPolicyScore(94.5,{ ...context,discipline:'warning' },assessment),
 		{ status:'classified',grade:'average' });
 	assert.equal(classifyTrainingPolicyScore(89.99,context).status,'requires_review');
+});
+
+test('the Topic A/B helper calculates separate -20 and -10 outcomes', () => {
+	assert.equal(civicOrientationDeduction({ topicACompleted:true,topicBCompletedCount:2,postASubmitted:true }),null);
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:false,topicBCompletedCount:1,postASubmitted:false }),
+		{ ruleKey:'6.4.incomplete-attendance',category:6,points:-20 });
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:true,topicBCompletedCount:2,postASubmitted:false }),
+		{ ruleKey:'6.4.failed-assessment',category:6,points:-10 });
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:false,topicBCompletedCount:2,postASubmitted:true }),
+		{ ruleKey:'6.4.failed-assessment',category:6,points:-10 });
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:true,topicBCompletedCount:1,postASubmitted:true }),
+		{ ruleKey:'6.4.failed-assessment',category:6,points:-10 });
+});
+
+test('a generic orientation status leaves Handbook deductions to reviewed round evidence', () => {
+	const entries = [entry('1.1.compliance'),entry('1.2.gpa-9')];
+	const options = { orientation:'mandatory_not_completed' } as const;
+	const statusOnly = evaluate(entries,options);
+	assert.equal(statusOnly.status,'available');
+	assert.deepEqual(statusOnly.categories[5],{ raw:'0',maximum:null,effective:0,overridden:false });
+	assert.equal(statusOnly.total,30);
+	assert.equal(statusOnly.categories[1].overridden,false);
+	assert.equal(statusOnly.breakdown.has('6.4.incomplete-attendance'),false);
+	assert.equal(evaluate([],options).status,'no_records');
+	const withEvidence = evaluate([...entries,entry('6.4.failed-assessment','reviewed-round')],options);
+	assert.equal(withEvidence.total,20);
+	assert.deepEqual(withEvidence.breakdown.get('6.4.failed-assessment'),{ raw:'-10',effective:'-10' });
+	assert.equal(withEvidence.breakdown.has('6.4.incomplete-attendance'),false);
 });

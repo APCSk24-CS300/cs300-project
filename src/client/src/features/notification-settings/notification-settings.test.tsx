@@ -43,7 +43,7 @@ describe('NotificationSettingsSection', () => {
 	it('shows skeleton rows, then the table with captions, headers and a Coming soon push column', async () => {
 		get.mockReturnValue(new Promise(() => {}));
 		renderSection();
-		expect(screen.getByRole('status', { name: 'Loading notification settings' })).toBeTruthy();
+		expect(screen.getByRole('status', { name: 'Loading notification settings' })).toBeInTheDocument();
 	});
 
 	it('renders the matrix with table semantics and the stored values', async () => {
@@ -52,7 +52,7 @@ describe('NotificationSettingsSection', () => {
 		const table = await screen.findByRole('table', { name: 'Notification types by channel' });
 		expect(within(table).getAllByRole('columnheader')).toHaveLength(4);
 		expect(within(table).getAllByRole('rowheader')).toHaveLength(6);
-		expect(within(table).getByText('Coming soon')).toBeTruthy();
+		expect(within(table).getByText('Coming soon')).toBeInTheDocument();
 		expect(cell('Activity reminders', 'Email')).toHaveAttribute('aria-checked', 'true');
 		expect(cell('Activity reminders', 'Push')).toHaveAttribute('aria-checked', 'false');
 		expect(cell('Activity reminders', 'Push')).toBeDisabled();
@@ -121,8 +121,8 @@ describe('NotificationSettingsSection', () => {
 	it('shows an error with Retry when the settings cannot be loaded', async () => {
 		get.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(defaultPreferences());
 		renderSection();
-		expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
+		expect(await screen.findByText(/could not be loaded/)).toBeInTheDocument();
 		fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-		expect(await screen.findByRole('table')).toBeTruthy();
+		expect(await screen.findByRole('table')).toBeInTheDocument();
 	});
 });

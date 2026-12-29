@@ -50,14 +50,14 @@ describe('activity-discovery service', () => {
     });
 
     const page = await listActivities(
-      { q: 'clean', facultyId: undefined, topic: [...topic], location: '' },
+      { q: 'clean', category: 'Community Service', termId: '7', facultyId: undefined, topic: [...topic], location: '' },
       controller.signal,
       2,
     );
 
     expect(getSpy).toHaveBeenCalledTimes(1);
     const [url, options] = getSpy.mock.calls[0]!;
-    expect(url).toBe(`/activities?q=clean&topic=${encoded}&page=2&limit=${DISCOVERY_PAGE_SIZE}`);
+    expect(url).toBe(`/activities?q=clean&category=Community+Service&termId=7&topic=${encoded}&page=2&limit=${DISCOVERY_PAGE_SIZE}`);
     expect(options).toEqual({ signal: controller.signal });
     expect(page).toEqual({ items: [summary('ACT-1')], hasMore: true });
   });

@@ -31,7 +31,8 @@ export async function hasCompleteScoringInventory(db: Query, students: readonly 
 	if (!proof) return true;
 	const { rows:[access] } = await db.query<{ complete:boolean }>(`
 		SELECT NOT EXISTS (SELECT FROM unnest($1::text[]) AS subject(student)
-			WHERE public.phase_d_score_inventory(student) IS DISTINCT FROM public.phase_d_score_inventory_reference(student)) AS complete
+			CROSS JOIN LATERAL (SELECT public.phase_d_score_inventory_reference(student) AS counts) reference
+			WHERE reference.counts IS NULL OR public.phase_d_score_inventory(student) IS DISTINCT FROM reference.counts) AS complete
 	`,[[...new Set(students)]]);
 	return access.complete;
 }

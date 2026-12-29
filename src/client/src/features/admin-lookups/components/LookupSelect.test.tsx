@@ -47,7 +47,7 @@ describe("SemesterSelect", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("empty: a disabled select that says there are none", async () => {
+  it("SemesterSelect empty: a disabled select that says there are none", async () => {
     server.use(http.get(`${BASE}/admin/semesters`, () => HttpResponse.json({ success: true, data: [] })));
     const { container } = setup("semester");
     expect(await screen.findByRole("option", { name: "No semesters available" })).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("SemesterSelect", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("error: says so, offers a retry, and has no typed fallback", async () => {
+  it("SemesterSelect error: says so, offers a retry, and has no typed fallback", async () => {
     setMockFailures(["listLookups"]);
     const { container } = setup("semester");
     expect(await screen.findByRole("alert")).toHaveTextContent("The semesters could not be loaded");
@@ -75,7 +75,7 @@ describe("SemesterSelect", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("401: an invalid session sends the user to sign in", async () => {
+  it("SemesterSelect 401: an invalid session sends the user to sign in", async () => {
     signInAs("admin@example.invalid");
     setToken("not-a-valid-token");
     renderWithProviders(<Harness kind="semester" />, { route: "/admin/reports" });
@@ -114,7 +114,7 @@ describe("OrganizationSelect", () => {
     expect(calls).toEqual(["page=1", "page=2"]);
   });
 
-  it("empty: a disabled select that says there are none", async () => {
+  it("OrganizationSelect empty: a disabled select that says there are none", async () => {
     server.use(http.get(`${BASE}/admin/organizations`, () => HttpResponse.json({ success: true, data: { items: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 1 } } })));
     const { container } = setup("organization");
     expect(await screen.findByRole("option", { name: "No organizations available" })).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("OrganizationSelect", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("error: says so, offers a retry, and has no typed fallback", async () => {
+  it("OrganizationSelect error: says so, offers a retry, and has no typed fallback", async () => {
     setMockFailures(["listLookups"]);
     const { container } = setup("organization");
     expect(await screen.findByRole("alert")).toHaveTextContent("The organizations could not be loaded");
@@ -139,7 +139,7 @@ describe("OrganizationSelect", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have permission to load the organizations.");
   });
 
-  it("401: an invalid session sends the user to sign in", async () => {
+  it("OrganizationSelect 401: an invalid session sends the user to sign in", async () => {
     signInAs("admin@example.invalid");
     setToken("not-a-valid-token");
     renderWithProviders(<Harness kind="organization" />, { route: "/admin/reports" });

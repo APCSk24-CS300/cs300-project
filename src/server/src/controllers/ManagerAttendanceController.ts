@@ -50,6 +50,10 @@ export const function7Handler = (handler: (req: Request, res: Response, actor: s
 			await handler(req, res, String(res.locals.user.sub));
 		} catch (error) {
 			if (error instanceof Function7Error) return fail(res, error.status, error.code, error.message);
+			const constraint = (error as { constraint?: string } | null)?.constraint;
+			if (constraint === 'p1_activity_closed' || constraint === 'd2b_score_final') {
+				return fail(res,409,'INVALID_STATE','The scoring outcome is final');
+			}
 			console.error('[Function 7] operation failed', error instanceof Error ? error.name : 'Unknown error');
 			fail(res, 503, 'SERVICE_UNAVAILABLE', 'The operation is temporarily unavailable');
 		}

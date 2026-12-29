@@ -1,3 +1,4 @@
+import type { OfficialBase } from '../services/OfficialBase.ts';
 import type { PoolClient } from 'pg';
 import { paged, type PageParams } from '../helper/adminResponses.ts';
 import { verificationDeadlineInterval } from '../helper/verificationTime.ts';
@@ -10,12 +11,23 @@ export interface VersionParticipant {
 	attendedSessionIds: string[];
 	attendedCount: number;
 }
+export interface BaseScoreDecision {
+	studentId: string;
+	ruleKey: string;
+	state: 'effective' | 'held' | 'ineligible' | 'not_applicable' | 'suppressed' | 'duplicate';
+	points: number | null;
+	reason?: string;
+	officialBase?: OfficialBase;
+	recordId?: string;
+	eventRevision?: number;
+}
 export interface VersionSnapshot {
 	schemaVersion: 1;
 	evidence: ProposalEvidence;
 	sessions: { sessionId: string; startsAt: string; endsAt: string; location: string | null; registeredCount: number; attendedCount: number }[];
 	participants: VersionParticipant[];
-	confirmation?: { evidenceKey: string; counts: ConfirmationCounts; correctedRegistrationIds: string[]; credits: CreditDisposition[] };
+	confirmation?: { evidenceKey: string; counts: ConfirmationCounts; correctedRegistrationIds: string[]; credits: CreditDisposition[];
+		baseScores?: BaseScoreDecision[] };
 }
 
 export interface ConfirmationCounts {

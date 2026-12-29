@@ -7,10 +7,11 @@ type Detail = operations["getOwnParticipation"]["responses"][200]["content"]["ap
 type Semesters = operations["listOwnTrainingScoreSemesters"]["responses"][200]["content"]["application/json"];
 
 export const historyApi = {
-  async list(page: number, semesterId: string, activityId: string) {
+  async list(page: number, semesterId: string, keyword: string, semesterIds = "") {
     const query = new URLSearchParams({ page: String(page) });
     if (semesterId) query.set("semesterId", semesterId);
-    if (activityId) query.set("activityId", activityId);
+    if (keyword) query.set("q", keyword);
+    if (!semesterId && semesterIds) query.set("semesterIds", semesterIds);
     return unwrap(await api.get<List>(`/participation/me?${query}`));
   },
   async detail(registrationId: string) {

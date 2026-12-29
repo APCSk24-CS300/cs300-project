@@ -24,7 +24,7 @@ export class AiSettingsRepository implements SettingsSource {
 	 * {
 	 *   "ai.enabled": "true",
 	 *   "ai.monthly_budget_usd": "5.00",
-	 *   "ai.limit.5h.student": "40000",
+	 *   "ai.limit.5h.student": "200000",
 	 *   "ai.model.chat": "gemini-2.5-flash"
 	 * }
 	 */

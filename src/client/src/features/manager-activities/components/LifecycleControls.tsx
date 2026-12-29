@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { msg } from "@/i18n/message";
 import { useTranslations } from "next-intl";
@@ -12,7 +12,7 @@ import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { managerActivityService } from "@/features/manager-activities/services/manager-activity.service";
-import { STATUS_LABEL, type ManagerActivity, type VersionedActivity } from "@/features/manager-activities/types/manager-activities";
+import { type ManagerActivity, type VersionedActivity } from "@/features/manager-activities/types/manager-activities";
 
 type Props = {
   activity: ManagerActivity;
@@ -21,15 +21,17 @@ type Props = {
   canManage: boolean;
   onChanged: (next: VersionedActivity) => void;
   onReload: () => void;
+  publicationAction?: () => Promise<VersionedActivity>;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 type Problem = { kind: "error" | "warning"; text: string; reasons?: string[]; reload?: boolean } | null;
 
 /**
  * Publish and the lifecycle moves of UC-18 (step 6, A5 to A7): Draft to Published to Ongoing to Completed, or Cancelled. The buttons
- * shown are the moves the server listed in `allowedTransitions`; a refused publish lists every reason and leaves the draft alone.
+ * shown are the moves the server listed in `allowedTransitions`; publication awaits explicit scoring selection.
  */
-export function LifecycleControls({ activity, version, canManage, onChanged, onReload }: Props) {
+export function LifecycleControls({ activity, version, canManage, onChanged, onReload, publicationAction, onBusyChange }: Props) {
   const t = useTranslations("managerActivities.lifecycle");
   const [pending, setPending] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
@@ -41,6 +43,7 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
   async function run(label: string, action: () => Promise<VersionedActivity>, success: string) {
     if (pending) return;
     setPending(label);
+    onBusyChange?.(true);
     setProblem(null);
     setDone(null);
     try {
@@ -55,6 +58,7 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
       else setProblem({ kind: "error", text: error.message || toUserMessage(error, "load") });
     } finally {
       setPending(null);
+      onBusyChange?.(false);
     }
   }
 
@@ -64,14 +68,12 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
       <SurfaceCard className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
           <StatusBadge status={activity.status} />
-          <span className="text-sm text-text-muted">{tm(STATUS_LABEL[activity.status])}</span>
         </div>
         {canManage ? (
           <div className="flex flex-wrap items-center gap-2.5">
             {allowed.has("published") ? (
-              <Button type="button" size="sm" isLoading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", () => managerActivityService.publish(id, version), msg("managerActivities.lifecycle.published"))}>
-                {pending === "publish" ? t("publishing") : t("publish")}
-              </Button>
+              <Button type="button" size="sm" className="!rounded-md" disabled={!publicationAction || pending !== null} isLoading={pending === "published"}
+                onClick={() => { if (publicationAction) void run("published", publicationAction, msg("managerActivities.lifecycle.published")); }}>{t("publish")}</Button>
             ) : null}
             {allowed.has("ongoing") ? (
               <Button type="button" size="sm" variant="outline" isLoading={pending === "ongoing"} disabled={pending !== null} onClick={() => void run("ongoing", () => managerActivityService.transition(id, "ongoing", version), msg("managerActivities.lifecycle.markedOngoing"))}>

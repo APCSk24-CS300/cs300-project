@@ -27,6 +27,8 @@ export function limitBodySize(maxBytes: number): RequestHandler {
 }
 
 export interface AIRouteMiddleware {
+	ipLimit?: RequestHandler,                                    // per client address (design 7.5 layer A)
+	inFlight?: RequestHandler,                                   // one question in flight per user (contract step 2)
 	rateLimit: RequestHandler,                                   // per user, after the token check
 	loadIdentity: RequestHandler,                                // fills res.locals.identity
 	requirePermission: (permissionCode: string) => RequestHandler
@@ -35,7 +37,8 @@ export interface AIRouteMiddleware {
 /**
  * Routes of the AI assistant, mounted at /api/ai. `/prompt` is the phase 1 path, kept as
  * an alias of `/chat` until the client has moved (specs/003 contracts/ai-chat-api.md).
- * Check order: method, token, identity, permission, content type, rate limit, body size, controller.
+ * Check order: method, token, identity, permission, content type, per-IP limit, rate limit, body size, one in flight,
+ * controller (contracts/ai-chat-api.md shared checks and steps 1 and 2; the rate limit stays before the body size as in 002).
  */
 export function createAIRoute(controller: AIController, mw: AIRouteMiddleware): Router {
 	const router: Router = Router();
@@ -46,9 +49,20 @@ export function createAIRoute(controller: AIController, mw: AIRouteMiddleware): 
 		mw.loadIdentity,
 		mw.requirePermission('ai.chat'),
 		ValidatorMiddleware.validateContentType,
+		...(mw.ipLimit ? [mw.ipLimit] : []),
 		mw.rateLimit,
 		limitBodySize(AI_MAX_BODY_BYTES),
+		...(mw.inFlight ? [mw.inFlight] : []),
 		controller.prompt
+	);
+
+	// Usage bars and pause (FR-018): reads only, uses no units, so no rate limit or body checks.
+	router.all('/me/quota',
+		ValidatorMiddleware.validateMethod([HTTPMethod.GET]),
+		ValidatorMiddleware.validateAccessToken,
+		mw.loadIdentity,
+		mw.requirePermission('ai.chat'),
+		controller.quota
 	);
 
 	return router;

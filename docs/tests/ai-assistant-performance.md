@@ -22,7 +22,7 @@ AI_BENCH=1 AI_BENCH_CONCURRENCY=50 AI_BENCH_LATENCY_MS=2000 node --import tsx --
 
 ## 2. Real Gemini answer time
 
-`src/server/scripts/benchGeminiLatency.ts` calls the configured Gemini model (`gemini-3.5-flash-lite`, free tier) 10 times, one after another with a 2 s pause, using the production system prompt and no tools.
+A one-off local script (not committed to the repository) called the configured Gemini model (`gemini-3.5-flash-lite`, free tier) 10 times, one after another with a 2 s pause, using the production system prompt and no tools.
 
 | Calls | Succeeded | Failed | Min | p50 | p95 / Max |
 | --- | --- | --- | --- | --- | --- |
